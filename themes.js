@@ -8,6 +8,20 @@
    · token 名直接对应 CSS 变量 --<name>；6 位 hex 自动派生 --<name>-rgb。
    ════════════════════════════════════════════════════════════════ */
 
+var ZB_THEME_COMMON_CSS = [
+  '.sk-up,.sk-spark svg.sp-up,.idx-v.up,.fx-pos .c b.up,.fx-wallet b.up{color:var(--mkt-up);text-shadow:none}',
+  '.sk-dn,.sk-spark svg.sp-dn,.idx-v.dn,.fx-pos .c b.dn,.fx-wallet b.dn{color:var(--mkt-dn);text-shadow:none}',
+  '.idx-pct.up{color:var(--mkt-up);background:rgba(var(--mkt-up-rgb),.10);border-color:rgba(var(--mkt-up-rgb),.32)}',
+  '.idx-pct.dn{color:var(--mkt-dn);background:rgba(var(--mkt-dn-rgb),.10);border-color:rgba(var(--mkt-dn-rgb),.32)}',
+  '.idx-ft .ad i.bu{background:var(--mkt-up)}',
+  '.idx-ft .ad i.bd{background:var(--mkt-dn)}',
+  '.fx-act .btn.fx-short,.fx-act .btn.fx-short:hover{color:var(--on-acc)}',
+  '.stk-macro .mc.war .mbar i{background:var(--red)}',
+  '.stk-macro .mc.mag .mbar i{background:var(--cool)}',
+  '.stk-macro .mc.gre .mbar i{background:var(--violet)}',
+  '.stk-macro .mc.har .mbar i{background:var(--ok)}'
+].join('\n');
+
 var ZB_THEMES = [
   /* ── 1. 曜石鎏金（默认深色） ───────────────────────────────── */
   {
@@ -125,7 +139,7 @@ var ZB_THEMES = [
       'viz-acc': '#e2b974',
       'viz-acc2': '#7cc7d9'
     },
-    extra: ''
+    extra: ZB_THEME_COMMON_CSS
   },
 
   /* ── 2. 宣纸青瓷（清雅浅色） ───────────────────────────────── */
@@ -238,7 +252,7 @@ var ZB_THEMES = [
       'viz-acc': '#297866',
       'viz-acc2': '#bf5e39'
     },
-    extra: [
+    extra: ZB_THEME_COMMON_CSS + '\n' + [
       'html[data-scheme="light"]{color-scheme:light;--ink:var(--txt);--ink-hi:var(--txt-hi);--ink2:var(--txt2);--ink3:var(--dim)}',
       'html[data-scheme="light"] select,html[data-scheme="light"] input[type="checkbox"],html[data-scheme="light"] input[type="radio"]{color-scheme:light}',
       'html[data-scheme="light"] .brand b,html[data-scheme="light"] .cash b,html[data-scheme="light"] .statbar b{text-shadow:none}',

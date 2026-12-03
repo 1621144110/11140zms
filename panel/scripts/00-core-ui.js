@@ -94,7 +94,7 @@ function swallow(kind, where, e){
 
 /* 统一状态块（v3.7.0 的八态组件，v3.7.1 保留）。
    kind 取 loading / empty / filtered / offline / unsupported / error / ok / stale，
-   只有 .state.\${kind} 这一层决定颜色，标题文字自己也要说清状态，不能只靠颜色。 */
+   只有 .state.${kind} 这一层决定颜色，标题文字自己也要说清状态，不能只靠颜色。 */
 var STATE_ICON = {
   loading:'◴', empty:'◇', filtered:'◇', offline:'⚡',
   unsupported:'⊘', error:'!', ok:'✓', stale:'◷'
@@ -509,7 +509,7 @@ function showPane(paneId, opt){
    这里只负责：把 token 写成一份 <style>、通知引擎给悬浮窗外壳上色、
    记住选择。
    ======================================================== */
-var curThemeId = 'tactical';   // 默认外观：战术绿
+var curThemeId = 'obsidian';   // 默认外观：曜石鎏金
 
 function themeStyleEl(){
   var el = document.getElementById('zb-theme');
@@ -632,9 +632,7 @@ function renderThemeMenu(){
 
 function closeAppearanceMenus(){
   var tp = document.getElementById('thmPop');
-  var sp = document.getElementById('styPop');
   if(tp) tp.classList.remove('on');
-  if(sp) sp.classList.remove('on');
 }
 
 function bindTheme(){
@@ -643,8 +641,6 @@ function bindTheme(){
   if(!btn || !pop) return;
   btn.addEventListener('click', function(ev){
     ev.stopPropagation();
-    var sp = document.getElementById('styPop');
-    if(sp) sp.classList.remove('on');
     pop.classList.toggle('on');
   });
   document.addEventListener('click', function(ev){
@@ -656,117 +652,26 @@ bindTheme();
 applyTheme(curThemeId, false);
 bindUiPref();
 
-/* ========================================================
-   界面风格（材质层）
-   --------------------------------------------------------
-   主题决定「颜色」，风格决定「材质」。数据来自 src/styles.js
-   （build 时内联成上一段 <script>）。每套风格是一整段以
-   html[data-style="<id>"] 开头的静态 CSS，这里把它写进
-   <style id="zb-style">；默认风格的 CSS 是空串，等于把风格层关掉，
-   外观和以前完全一致。
-   风格与主题正交：玻璃可以配任何一套配色。
-   ======================================================== */
-var curStyleId = 'liquid';   // 默认材质：液态玻璃
-
-function styleStyleEl(){
-  var el = document.getElementById('zb-style');
-  if(!el){
-    el = document.createElement('style');
-    el.id = 'zb-style';
-    document.head.appendChild(el);
-  }
-  return el;
-}
-
-/**
- * 应用风格。
- * @param {string} id     风格 id
- * @param {boolean} notify 是否通知引擎（切换时为 true，启动恢复时为 false）
- */
-function applyStyle(id, notify){
-  var s = zbStyleById(id);
-  curStyleId = s.id;
-  styleStyleEl().textContent = zbStyleCss(s.id);
-  document.documentElement.setAttribute('data-style', s.id);
-  var nm = document.getElementById('styName');
-  if(nm) nm.textContent = s.name;
-  renderStyleMenu();
-  if(notify && ZB && typeof ZB.applyStyle === 'function'){
-    try{ ZB.applyStyle(s.id); }catch(e){ swallow('noisy', '应用外观', e); }
-  }
-  barPush();
-}
-
-function renderStyleMenu(){
-  var pop = document.getElementById('styPop');
-  if(!pop) return;
-  var html = '<div class="ti-hd">UI STYLE</div>';
-  for(var i=0;i<ZB_STYLES.length;i++){
-    var s = ZB_STYLES[i];
-    // 小样：玻璃是斜向高光，丝绒哑光是柔顺去框阶梯
-    var swBg = (s.id === 'liquid')
-      ? 'linear-gradient(135deg,rgba(255,255,255,.42),rgba(255,255,255,.06) 46%,rgba(var(--acc-rgb),.55))'
-      : 'linear-gradient(155deg,var(--panel2),var(--bg))';
-    var swExtra = (s.id === 'matte')
-      ? ';box-shadow:0 3px 10px rgba(0,0,0,.65);border-radius:6px'
-      : '';
-    html += '<div class="thm-item' + (s.id===curStyleId?' on':'') + '" data-style-id="' + esc(s.id) + '">'
-      + '<span class="sw"><i style="width:30px;height:20px;background:' + swBg + swExtra + '"></i></span>'
-      + '<span class="tx"><b>' + esc(s.name) + '</b><small>' + esc(s.note || s.en || '') + '</small></span>'
-      + '<span class="tick">&#10003;</span></div>';
-  }
-  pop.innerHTML = html;
-  var items = pop.querySelectorAll('.thm-item');
-  for(var j=0;j<items.length;j++){
-    items[j].addEventListener('click', function(){
-      applyStyle(this.getAttribute('data-style-id'), true);
-      document.getElementById('styPop').classList.remove('on');
-    });
-  }
-}
-
-function bindStyle(){
-  var btn = document.getElementById('styBtn');
-  var pop = document.getElementById('styPop');
-  if(!btn || !pop) return;
-  btn.addEventListener('click', function(ev){
-    ev.stopPropagation();
-    var tp = document.getElementById('thmPop');
-    if(tp) tp.classList.remove('on');
-    pop.classList.toggle('on');
-  });
-  document.addEventListener('click', function(ev){
-    if(!pop.contains(ev.target) && ev.target !== btn) pop.classList.remove('on');
-  });
-}
-
-bindStyle();
-applyStyle(curStyleId, false);
+/* 材质系统已取消：清除可能残留的 data-style 属性 */
+document.documentElement.removeAttribute('data-style');
 
 /* ========================================================
-   2.5b 外壳顶栏的三件套（只有悬浮窗形态用得上）
+   2.5b 外壳顶栏控件（只有悬浮窗形态用得上）
    --------------------------------------------------------
-   主题 / 风格 / 余额这三个控件原来在这一行的 .hd 里，现在搬到外壳标题栏上了。
-   外壳在父文档，面板在 iframe 里，DOM 搬不过去——所以外壳那三个是「显示屏」：
+   主题 / 余额这两个控件原来在这一行的 .hd 里，现在搬到外壳标题栏上了。
+   外壳在父文档，面板在 iframe 里，DOM 搬不过去——所以外壳是「显示屏」：
    真值由这里 postMessage 推下去，点按钮再把命令推回来开这里的菜单。
    楼层形态（没有外壳）什么都不做，这一行照旧留在面板里。
    ======================================================== */
 var BAR_ON = !!window.__ZB_FLOAT__;
 
-/* --------------------------------------------------------
-   与外壳的协议：信道名 + 协议版本 + 每会话令牌，三条都得对上。
-   令牌由引擎在 srcdoc 的 prelude 里塞进 window.__ZB_BRIDGE__，
-   外面拿不到，所以「知道信道名」并不足以伪造一条消息。
-   拿不到令牌（老外壳、楼层形态）时 BRIDGE.token 为空串——
-   这种时候 BAR_ON 本来就是 false，推送与接收都不启用。
-   -------------------------------------------------------- */
 var BRIDGE = (function(){
   var c = window.__ZB_BRIDGE__ || {};
   return {
     channel: c.channel || 'zb-assistant',
     version: c.version || 1,
     token: String(c.token || ''),
-    cmds: ['theme', 'style', 'state', 'ready']
+    cmds: ['theme', 'state', 'ready']
   };
 })();
 
@@ -786,7 +691,6 @@ function barPush(){
       type: 'state',
       payload: {
         theme: { id: curThemeId, name: barText('thmName'), scheme: (zbThemeById(curThemeId).scheme === 'light' ? 'light' : 'dark') },
-        style: { id: curStyleId, name: barText('styName') },
         money: barText('cash') || '--',
         warn: !!(box && box.classList.contains('warn'))
       }
@@ -794,10 +698,6 @@ function barPush(){
   }catch(e){ swallow('noisy', '标题栏联动', e); }
 }
 
-/* Esc 只退出全屏（v4.2.0）：全屏时按一下退出来，非全屏做什么都不做。
-   早先它还是「进入全屏」的快捷方式，手一抖就把窗口铺满，现在进全屏只走标题栏按钮。
-   按键不跨 iframe 冒泡——焦点在面板里时外壳所在的文档根本收不到 Esc，
-   所以回推一条带令牌的消息，让外壳自己去退；外壳不在（独立面板页）时自己走原生退出。 */
 function barAskFullExit(){
   if(!BAR_ON || !BRIDGE.token) return false;
   try{
@@ -830,22 +730,16 @@ function panelNativeFullToggle(){
 document.addEventListener('keydown', function(e){
   if(e.key !== 'Escape' && e.keyCode !== 27) return;
   var tp = document.getElementById('thmPop');
-  var sp = document.getElementById('styPop');
-  if((tp && tp.classList.contains('on')) || (sp && sp.classList.contains('on'))){
+  if(tp && tp.classList.contains('on')){
     closeAppearanceMenus();
     return;
   }
-  /* 选择窗开着时 Esc 只关窗，不吃全屏这一下 */
   if(battlePickIsOpen()) return;
-  /* 单向退出：先看面板自己是否原生全屏，不是的话再让外壳退；都不是就到此为止 */
   var D = document;
   if(D.fullscreenElement || D.webkitFullscreenElement){ panelNativeFullToggle(); return; }
   barAskFullExit();
 });
 
-/* 回推的目标源：同源时给出真实 origin，拿不到（file:// 之类）才退回 '*'。
-   file:// 下 location.origin 是字符串 "file://"，它不是合法目标源，
-   postMessage 会静默丢弃——只放行真正的 http(s) 源。 */
 function bridgeOrigin(){
   try{
     var o = window.location.origin;
@@ -854,17 +748,6 @@ function bridgeOrigin(){
   return '*';
 }
 
-/* 一条消息能不能信：来源方 + 信道/版本/令牌/类型，逐项核对。
-   来源方为什么不能只认 window.parent——实测出来的结构是这样：
-     顶层（酒馆主窗口）
-       ├─ 引擎 iframe：负责挂悬浮球、建浮窗外壳
-       └─ 面板 iframe：外壳里的那个 frame，它的 window.parent 是**顶层**
-   浮窗外壳是引擎用 stWin() 建在顶层文档里的，所以面板的父窗口是顶层；
-   而命令是引擎在自己的 iframe 里调 frame.contentWindow.postMessage 发出来的，
-   ev.source 是**引擎那个 iframe**，不是顶层。只认 parent 的话条条都被打回，
-   现象就是「点了完全没反应」，而且一条错都不报。
-   所以认「parent 本人，或 parent 名下的子框」，也就是同源可达的那几个窗口；
-   后面还有信道/版本/令牌/类型四道核对，安全不靠来源方单独兜。 */
 function barFromKnown(src){
   if(!src){ return false; }
   if(src === window.parent){ return true; }
@@ -896,14 +779,9 @@ function barAccept(ev){
 window.addEventListener('message', function(ev){
   var p = barAccept(ev);
   if(!p){ return; }
-  /* 先把自己推到已知位置：菜单是 .thm-pop，靠按钮的 click 开关，
-     这里点的是隐藏的原按钮，绑在上面的逻辑照常跑。 */
   if(p.cmd === 'theme'){
     var tb = document.getElementById('thmBtn');
     if(tb){ tb.click(); }
-  }else if(p.cmd === 'style'){
-    var sb = document.getElementById('styBtn');
-    if(sb){ sb.click(); }
   }else if(p.closeMenus){
     closeAppearanceMenus();
   }
@@ -914,10 +792,6 @@ barPush();
 
 /* ========================================================
    2.6 条目外观图浮窗
-   招募档案里不再挂缩略图（挤标题、还对不齐），只在有图的卡片上留一个「图」字标记；
-   鼠标停在卡片上时按鼠标位置浮出大图——和股市那条走势图是同一套做法：
-   固定定位 + 跟着鼠标走 + 贴近视口边缘时翻到另一侧。
-   位置一律用 clientX/clientY，楼层形态和悬浮窗形态都成立。
    ======================================================== */
 var uTipPt = { x: 0, y: 0 };
 
@@ -954,7 +828,6 @@ function showUnitTip(e, card){
       (n > 1 ? '<div class="u-n">共 ' + n + ' 张 · 点开条目看全部</div>' : '');
     var im = tip.querySelector('img');
     if(im){
-      // 图是异步来的：加载完（或失败）再量一次尺寸，否则第一次会按 0 宽高算位置
       im.addEventListener('error', function(){ tip.classList.add('bad'); placeUnitTip(); });
       im.addEventListener('load', function(){ placeUnitTip(); });
     }
@@ -980,7 +853,6 @@ function bindUnitTip(){
     else showUnitTip(e, card);
   });
   list.addEventListener('mouseleave', hideUnitTip);
-  // 滚动、切页签、重新检索时都要收起来，否则浮窗会留在原地
   window.addEventListener('scroll', hideUnitTip, true);
   document.querySelectorAll('.tab,.ctr').forEach(function(t){ t.addEventListener('click', hideUnitTip); });
 }
@@ -1001,11 +873,10 @@ async function boot(){
     return;
   }
   $('ver').textContent = ZB.version || 'v1.0';
-  // 恢复上次选的主题与风格；引擎存的是全局设置，换聊天也保持一致
+  // 恢复上次选的主题；引擎存的是全局设置，换聊天也保持一致
   try{
     var st0 = (typeof ZB.settings === 'function') ? ZB.settings() : null;
     applyTheme((st0 && st0.theme) || curThemeId, false);
-    applyStyle((st0 && st0.style) || curStyleId, false);
     // 升级后旧设置里存的 themeCss 可能还是上个版本的 token，对比刷新一次，让悬浮窗外壳立即同步最新调色
     var th0 = zbThemeById(curThemeId);
     var freshTok0 = zbThemeTokens(th0, ':root');
@@ -1027,9 +898,7 @@ function waitIndexAndStart(){
       catch(e){ st = { ok:false, error: String(e && e.message ? e.message : e) }; }
       if(st && st.ok){ resolve(); startPanes(); return; }
       bootTries++;
-      // 第一次失败就立刻把原因摆出来，不要让人对着全 0 发呆
       showIndexError(st || {});
-      // 之后在后台静默重试，世界书绑上了会自己活过来
       if(bootTries < 30){
         clearTimeout(bootTimer);
         bootTimer = setTimeout(tick, Math.min(1500 + bootTries * 500, 6000));
@@ -1050,7 +919,6 @@ function startPanes(){
   try{ renderStock(); }catch(e){ swallow('noisy', '刷新界面', e); }
   try{ renderGroup(); }catch(e){ swallow('noisy', '刷新界面', e); }
   $('pager').style.display = '';
-  /* 页面都铺好了再把上次那一页摆回来：第一次进来没有存档，就停在默认的招募页。 */
   try{ uiRestore(); }catch(e){ swallow('noisy', '恢复界面', e); }
 }
 
@@ -1112,17 +980,9 @@ function refreshCash(){
   if(state.pane === 'p-stock') renderStock();
 }
 
-/* 顶栏那枚 CREDITS 以前只在手动操作后刷（refreshCash）。可钱也会自己动——价一跳到线，
-   止盈/止损就在脉冲里平仓并退回保证金，爆仓同理，而那条路径只调 fxPatch，
-   结果是卡片数字对了、顶栏还停在开仓那一刻。这里只写这一格，不重绘别的区域，
-   每跳一次调一次也不会闪；值没变就直接返回。
-   悬浮窗顶上那枚 CREDITS 是引擎按 barPush() 推过去的，所以改完顺手推一次——
-   只推一串字符串，不重排面板。 */
 function cashPaintTop(money){
   var el = $('cash');
   if(!el) return;
-  /* 合约终端那条路已经把钱包算在手里了（fxState 的 free 就是钱包余额），传进来就不必再问一次；
-     股市终端那条路自己取。ZB.ledger() 在索引还没就绪时会抛，这时安静不动，等下一次脉冲。 */
   var m = (typeof money === 'number') ? money : null;
   if(m === null){
     try{ m = ZB.ledger().money; }catch(e){ return; }
