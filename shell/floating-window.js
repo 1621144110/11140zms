@@ -113,7 +113,7 @@ const FLOAT_CSS = [
   '#zb-term-float .zb-f-tools{margin-left:auto;display:flex;align-items:center;gap:6px;position:relative;z-index:2}',
   '#zb-term-float .zb-f-chip{display:flex;align-items:center;gap:5px;height:26px;padding:0 10px;',
   'border:1px solid var(--ctl-bd,var(--line2,#343b4c));border-radius:999px;background:rgba(var(--ctl-bg-rgb,var(--sunk-rgb,8,9,13)),.72);',
-  'color:var(--txt2,#98a1b3);font-family:inherit;font-size:10px;letter-spacing:.04em;line-height:1;',
+  'color:var(--txt2,#98a1b3);font-family:inherit;font-size:11px;letter-spacing:.04em;line-height:1;',
   'cursor:pointer;white-space:nowrap;transition:color .15s,border-color .15s,background .15s}',
   '#zb-term-float .zb-f-chip:hover{color:var(--hd-acc,var(--acc,#e2b974));',
   'border-color:rgba(var(--hd-acc-rgb,var(--acc-rgb,226,185,116)),.5);background:rgba(var(--hd-acc-rgb,var(--acc-rgb,226,185,116)),.10)}',
@@ -121,7 +121,7 @@ const FLOAT_CSS = [
   '#zb-term-float .zb-f-cash{display:flex;align-items:center;gap:6px;height:26px;padding:0 10px;',
   'border:1px solid rgba(var(--warn-rgb,240,184,92),.30);border-radius:999px;',
   'background:linear-gradient(180deg,rgba(var(--warn-rgb,240,184,92),.10),rgba(var(--warn-rgb,240,184,92),.03))}',
-  '#zb-term-float .zb-f-cash span{font-size:8px;letter-spacing:.18em;color:var(--warn-fg,#f6dfb0);opacity:.8}',
+  '#zb-term-float .zb-f-cash span{font-size:10px;letter-spacing:.14em;color:var(--warn-fg,#f6dfb0);opacity:.85}',
   '#zb-term-float .zb-f-cash b{font-family:var(--font-num,"JetBrains Mono","Cascadia Mono",Consolas,monospace);font-size:12px;font-weight:700;',
   'color:var(--warn,#f0b85c);font-variant-numeric:tabular-nums}',
   '#zb-term-float .zb-f-cash.warn{border-color:rgba(var(--red-rgb,232,99,111),.45);background:rgba(var(--red-rgb,232,99,111),.10)}',
@@ -177,6 +177,8 @@ const FLOAT_CSS = [
   '#zb-term-float .zb-f-ink[aria-checked="true"] .zb-f-ink-knob{transform:translateX(18px);background:#ffffff}',
   '#zb-term-float .zb-f-ink-knob::after{content:"";position:absolute;inset:4.5px;border-radius:50% 50% 50% 50% / 58% 58% 42% 42%;background:var(--hd-acc,var(--acc,#e2b974));transition:transform .34s cubic-bezier(.22,1.24,.36,1)}',
   '#zb-term-float .zb-f-ink[aria-checked="true"] .zb-f-ink-knob::after{transform:scale(.72)}',
+  '#zb-term-float :where(.zb-f-btn,.zb-f-chip,.zb-f-ink):focus-visible{outline:2px solid var(--hd-acc,var(--acc,#e2b974));outline-offset:2px}',
+  '#zb-term-float.zb-theme-switching,#zb-term-float.zb-theme-switching *:not(.zb-f-ink):not(.zb-f-ink *){transition:none!important}',
   /* 浅色主题外壳适配（宣纸青瓷） */
   '#zb-term-float[data-scheme="light"]{box-shadow:0 24px 60px -24px rgba(var(--shade-rgb,43,41,36),.26),0 0 0 1px rgba(var(--shell-line-rgb,var(--acc-rgb,41,120,102)),.10)}',
   '#zb-term-float[data-scheme="light"] .zb-f-bar{background-image:linear-gradient(120deg,rgba(var(--hd-bg-rgb,247,244,236),.96) 0%,rgba(var(--hd-bg2-rgb,239,234,224),.92) 60%,rgba(var(--hd-acc-rgb,41,120,102),.07) 100%)}',
@@ -221,10 +223,17 @@ function applyShellTheme(W) {
     ensureShellThemeStyle(W).textContent = css;
     const host = W.document.getElementById(FLOAT_ID);
     if (host) {
+      const prevTheme = host.getAttribute('data-theme');
+      const switching = !!(prevTheme && S.theme && prevTheme !== S.theme);
+      if (switching) host.classList.add('zb-theme-switching');
       if (S.theme) host.setAttribute('data-theme', S.theme);
       host.setAttribute('data-scheme', S.themeScheme === 'light' ? 'light' : 'dark');
       const ink = host.querySelector('.zb-f-ink');
       if (ink) ink.setAttribute('aria-checked', S.themeScheme === 'light' ? 'true' : 'false');
+      if (switching) {
+        void host.offsetHeight;
+        W.requestAnimationFrame(function () { host.classList.remove('zb-theme-switching'); });
+      }
     }
   } catch(e){ swallow('invariant', '读写设置', e); }
 }
@@ -470,6 +479,7 @@ function floatSyncFull(host) {
   btn.classList.toggle('on', on);
   btn.innerHTML = on ? '&#10529;' : '&#10530;';
   btn.setAttribute('title', on ? '退出全屏（Esc）' : '全屏（Esc）');
+  btn.setAttribute('aria-label', on ? '退出全屏' : '全屏');
   btn.setAttribute('aria-pressed', on ? 'true' : 'false');
 }
 
@@ -550,6 +560,7 @@ function bindBarButtons(W, host) {
       if (!wasMin) saveGeom(host);          // 先把当前几何存住
       host.classList.toggle('zb-min', !wasMin);
       btn.innerHTML = wasMin ? '&#8211;' : '&#9633;';
+      btn.setAttribute('aria-label', wasMin ? '折叠' : '展开');
       if (wasMin) applyGeom(host, loadGeom(W));
       else host.style.height = '';
       syncFab();
@@ -642,22 +653,22 @@ function ensureFloat(W) {
     + '<i class="zb-f-dot"></i>'
     + '<span class="zb-f-title">招募终端</span>'
     + '<div class="zb-f-btns">'
-    + '<button class="zb-f-btn" data-act="reload" title="重新载入界面">&#8635;</button>'
-    + '<button class="zb-f-btn" data-act="recenter" title="回到默认位置">&#9974;</button>'
-    + '<button class="zb-f-btn" data-act="full" title="全屏（Esc）" aria-pressed="false">&#10530;</button>'
-    + '<button class="zb-f-btn" data-act="min" title="折叠">&#8211;</button>'
-    + '<button class="zb-f-btn" data-act="close" title="关闭">&#10005;</button>'
+    + '<button class="zb-f-btn" type="button" data-act="reload" title="重新载入界面" aria-label="重新载入界面">&#8635;</button>'
+    + '<button class="zb-f-btn" type="button" data-act="recenter" title="回到默认位置" aria-label="回到默认位置">&#9974;</button>'
+    + '<button class="zb-f-btn" type="button" data-act="full" title="全屏（Esc）" aria-label="全屏" aria-pressed="false">&#10530;</button>'
+    + '<button class="zb-f-btn" type="button" data-act="min" title="折叠" aria-label="折叠">&#8211;</button>'
+    + '<button class="zb-f-btn" type="button" data-act="close" title="关闭" aria-label="关闭">&#10005;</button>'
     + '</div>'
     + '<div class="zb-f-tools">'
-    + '<button class="zb-f-ink" type="button" data-ink="theme" role="switch" aria-checked="false" title="一键切换深浅主题（曜石鎏金 ↔ 宣纸青瓷）"><span class="zb-f-ink-fill" aria-hidden="true"></span><span class="zb-f-ink-knob" aria-hidden="true"></span></button>'
-    + '<button class="zb-f-chip" data-chip="theme" title="切换视觉主题"><i>&#9670;</i>'
+    + '<button class="zb-f-ink" type="button" data-ink="theme" role="switch" aria-checked="false" aria-label="一键切换深浅主题" title="一键切换深浅主题（曜石鎏金 ↔ 宣纸青瓷）"><span class="zb-f-ink-fill" aria-hidden="true"></span><span class="zb-f-ink-knob" aria-hidden="true"></span></button>'
+    + '<button class="zb-f-chip" type="button" data-chip="theme" aria-label="切换视觉主题" title="切换视觉主题"><i>&#9670;</i>'
     + '<span class="zb-f-chip-t">曜石鎏金</span></button>'
     + '<span class="zb-f-cash"><span>CREDITS</span><b>--</b></span>'
     + '</div>'
     + '</div>'
     + '<div class="zb-f-body"><iframe class="zb-f-frame" title="招募终端"></iframe></div>'
     + '<div class="zb-f-grip" title="拖动缩放"></div>'
-    + '<div class="zb-f-toast"></div>';
+    + '<div class="zb-f-toast" role="status" aria-live="polite" aria-atomic="true"></div>';
 
   D.body.appendChild(host);
   // 节点刚建出来，属性只能现在打（applyShellStyle 同时照顾外壳与悬浮球）
@@ -713,6 +724,7 @@ const FAB_CSS = [
   '#zb-term-fab:hover{transform:translateY(-1px) scale(1.05);border-color:rgba(var(--acc-rgb,226,185,116),.78);',
   'box-shadow:0 12px 30px -10px rgba(0,0,0,.68),0 0 18px -2px rgba(var(--acc-rgb,226,185,116),.42),inset 0 1px 0 rgba(255,255,255,.12)}',
   '#zb-term-fab:active{transform:scale(.95)}',
+  '#zb-term-fab:focus-visible{outline:2px solid var(--acc,#e2b974);outline-offset:3px}',
   '#zb-term-fab.zb-dragging{cursor:grabbing;transition:none;box-shadow:0 14px 32px -10px rgba(0,0,0,.72)}',
   '#zb-term-fab.zb-peek::before{content:"";position:absolute;top:-4px;bottom:-4px;left:-10px;right:-10px}',
   '#zb-term-fab .zb-fab-tab{display:none;position:absolute;inset:0;pointer-events:none;border-radius:inherit;',
@@ -966,6 +978,15 @@ function bindFab(W, el) {
     W.addEventListener('mousemove', move);
     W.addEventListener('mouseup', up);
   });
+  // 键盘无障碍：聚焦悬浮球后按 Enter / Space 打开或收起终端
+  scope.listen(el, 'keydown', function (ev) {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    ev.preventDefault();
+    openTerminal().then(syncFab).catch(function (e) {
+      console.error(e);
+      toastr.error('打开失败：' + (e && e.message ? e.message : e));
+    });
+  });
   // 被拖到屏幕外（换了显示器/改缩放）时，右键一键归位
   scope.listen(el, 'contextmenu', function (ev) {
     ev.preventDefault();
@@ -998,6 +1019,7 @@ function syncFab() {
     if (badge) badge.textContent = n > 99 ? '99+' : String(n);
     const tip = el.querySelector('.zb-fab-tip');
     if (tip) tip.textContent = open ? '收起招募终端' : '招募终端';
+    el.setAttribute('aria-label', open ? '收起招募终端' : '打开招募终端');
   } catch(e){ swallow('noisy', 'n = (Engine.ledger() || {}', e); }
 }
 
@@ -1014,6 +1036,9 @@ function ensureFab(W) {
 
     el = D.createElement('div');
     el.id = FAB_ID;
+    el.setAttribute('role', 'button');
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('aria-label', '打开招募终端');
     el.innerHTML = '<span class="zb-fab-tab" aria-hidden="true"><i class="zb-fab-rib"></i></span>'
       + '<span class="zb-fab-ico">' + FAB_NEST_HTML + '</span>'
       + '<span class="zb-fab-badge">0</span>'

@@ -51,8 +51,15 @@ function uiRestore(){
 
 function toast(msg, type){
   var box = document.getElementById('toast');
+  if(!box) return;
+  if(!box.getAttribute('aria-live')){
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-live', 'polite');
+    box.setAttribute('aria-atomic', 'false');
+  }
   var el = document.createElement('div');
   el.className = 'tst ' + (type||'');
+  el.setAttribute('role', (type === 'err' || type === 'warn') ? 'alert' : 'status');
   el.textContent = msg;
   box.appendChild(el);
   setTimeout(function(){
@@ -591,12 +598,18 @@ function bindUiPref(){
 
 function applyTheme(id, notify){
   var t = zbThemeById(id);
+  var switching = !!(notify && curThemeId && curThemeId !== t.id);
+  if(switching) document.documentElement.classList.add('zb-theme-switching');
   curThemeId = t.id;
   var scheme = (t.scheme === 'light') ? 'light' : 'dark';
   var tokens = zbThemeTokens(t, ':root');
   themeStyleEl().textContent = tokens + (t.extra ? '\n' + t.extra : '');
   document.documentElement.setAttribute('data-theme', t.id);
   document.documentElement.setAttribute('data-scheme', scheme);
+  if(switching){
+    void document.documentElement.offsetHeight;
+    requestAnimationFrame(function(){ document.documentElement.classList.remove('zb-theme-switching'); });
+  }
   var nm = document.getElementById('thmName');
   if(nm) nm.textContent = t.name;
   renderThemeMenu();
@@ -651,6 +664,14 @@ function bindTheme(){
 bindTheme();
 applyTheme(curThemeId, false);
 bindUiPref();
+(function initLiveRegions(){
+  var t = document.getElementById('toast');
+  if(t){ t.setAttribute('role','status'); t.setAttribute('aria-live','polite'); t.setAttribute('aria-atomic','false'); }
+  ['s-match','luckyout'].forEach(function(id){
+    var el = document.getElementById(id);
+    if(el){ el.setAttribute('aria-live','polite'); el.setAttribute('aria-atomic','true'); }
+  });
+})();
 
 /* 材质系统已取消：清除可能残留的 data-style 属性 */
 document.documentElement.removeAttribute('data-style');
