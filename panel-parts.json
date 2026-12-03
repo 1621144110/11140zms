@@ -11,7 +11,8 @@
     "panel/styles/01-lists-recruit-roster.css",
     "panel/styles/02-stock-cards-overlays.css",
     "panel/styles/03-workshops.css",
-    "panel/styles/04-fx-and-workbench.css"
+    "panel/styles/04-fx-and-workbench.css",
+    "panel/styles/05-ui-moments.css"
   ],
   "views": [
     "panel/views/00-shell.html",
@@ -45,6 +46,7 @@
     "panel/scripts/15-pillar.js",
     "panel/scripts/16-crest.js",
     "panel/scripts/17-mingqi-units-bind.js",
-    "panel/scripts/18-fx-and-boot.js"
+    "panel/scripts/18-fx-and-boot.js",
+    "panel/scripts/19-ui-moments.js"
   ]
 }

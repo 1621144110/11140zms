@@ -1,0 +1,327 @@
+/* ==========================================================================
+   UI Moments · 交互微动效层 (adapted from guanmo-ai/ui-moments, MIT License)
+   深度适配双旗舰主题：曜石鎏金 (obsidian) / 宣纸青瓷 (porcelain)
+   ========================================================================== */
+
+:root {
+  --um-spring: cubic-bezier(.22, 1.24, .36, 1);
+  --um-ease: cubic-bezier(.2, .8, .2, 1);
+  --um-press-dur: 45ms;
+}
+
+/* 1. 全局物理按压与焦点环 (interaction.css) */
+.term :where(button, [role="tab"], [role="switch"]) {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.term :where(button, [role="tab"], [role="switch"]):focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.term :where(.btn, .thm-btn, .m-x):not(:disabled):active {
+  transform: scale(.965);
+  transition: transform var(--um-press-dur) var(--um-ease), opacity var(--um-press-dur) var(--um-ease);
+}
+
+/* 2. 墨滴双主题开关 (Ink Switch) */
+.um-ink {
+  position: relative;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--ctl-bd, var(--line2));
+  border-radius: 999px;
+  background: var(--sunk);
+  overflow: hidden;
+  isolation: isolate;
+  vertical-align: middle;
+  transition: border-color .28s var(--um-ease), box-shadow .28s var(--um-ease);
+}
+.um-ink:hover {
+  border-color: rgba(var(--acc-rgb), .55);
+  box-shadow: 0 0 0 3px rgba(var(--acc-rgb), .12);
+}
+.um-ink-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--acc);
+  clip-path: circle(0px at 12px 50%);
+  transition: clip-path .48s var(--um-ease);
+}
+.um-ink[aria-checked="true"] .um-ink-fill {
+  clip-path: circle(42px at 32px 50%);
+}
+.um-ink-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--panel);
+  box-shadow: 0 2px 6px rgba(var(--shade-rgb, 4, 5, 7), .36);
+  transform: translateX(0);
+  transition: transform .46s var(--um-spring), background .28s var(--um-ease);
+}
+.um-ink[aria-checked="true"] .um-ink-knob {
+  transform: translateX(20px);
+  background: #ffffff;
+}
+.um-ink-knob::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%;
+  background: var(--acc);
+  transform: scale(1);
+  transition: transform .36s var(--um-spring), opacity .28s var(--um-ease);
+}
+.um-ink[aria-checked="true"] .um-ink-knob::after {
+  transform: scale(.72);
+}
+
+/* 3. 翻页滑块标签 (Leaf Tabs) */
+.subnav .subg {
+  position: relative;
+  perspective: 320px;
+}
+.subnav .subg .um-tab-leaf {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: var(--radius-sm, 6px);
+  background: rgba(var(--acc-rgb), .14);
+  border: 1px solid rgba(var(--acc-rgb), .34);
+  box-shadow: 0 2px 10px -4px rgba(var(--acc-rgb), .32);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transform: translate3d(var(--um-tx, 0px), 0, 0);
+  width: var(--um-tw, 0px);
+  transition:
+    transform .42s var(--um-spring),
+    width .38s var(--um-spring),
+    opacity .2s var(--um-ease);
+  will-change: transform, width;
+}
+.subnav .subg .um-tab-leaf.ready {
+  opacity: 1;
+}
+.subnav .subg .um-tab-leaf.flipping {
+  animation: um-leaf-flip .36s var(--um-ease);
+}
+@keyframes um-leaf-flip {
+  0%   { filter: brightness(1); }
+  45%  { filter: brightness(1.16); }
+  100% { filter: brightness(1); }
+}
+.subnav .subg .tab {
+  position: relative;
+  z-index: 1;
+}
+
+/* 4. 长按确认防误触 (Hold to Confirm) */
+.btn.um-hold {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: transform .22s var(--um-spring), border-color .2s var(--um-ease), color .2s var(--um-ease);
+}
+.btn.um-hold::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgba(var(--red-rgb, 232, 99, 111), .24);
+  transform-origin: left center;
+  transform: scaleX(var(--um-hold-p, 0));
+  transition: transform 80ms linear;
+  pointer-events: none;
+}
+.btn.um-hold.um-holding {
+  transform: scale(.97);
+  border-color: rgba(var(--red-rgb, 232, 99, 111), .72) !important;
+}
+.btn.um-hold.um-holding::before {
+  transition: none;
+}
+.btn.um-hold.um-hold-done {
+  animation: um-hold-pop .32s var(--um-spring);
+}
+@keyframes um-hold-pop {
+  0%   { transform: scale(.94); }
+  55%  { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+.um-hold-tip {
+  position: fixed;
+  z-index: 9999;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--pop-bg, var(--panel));
+  border: 1px solid rgba(var(--red-rgb, 232, 99, 111), .48);
+  color: var(--red);
+  font-size: 10.5px;
+  letter-spacing: .04em;
+  pointer-events: none;
+  box-shadow: 0 10px 24px -12px rgba(var(--shade-rgb, 4, 5, 7), .7);
+  transform: translate(-50%, -100%);
+  animation: um-tip-in .22s var(--um-spring);
+}
+@keyframes um-tip-in {
+  from { opacity: 0; transform: translate(-50%, calc(-100% + 6px)) scale(.92); }
+  to   { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+}
+
+/* 5. 星芒粒子爆发 (Like Burst) */
+.um-burst-host {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9998;
+  width: 0;
+  height: 0;
+}
+.um-burst-ring {
+  position: absolute;
+  left: -16px;
+  top: -16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid var(--acc);
+  opacity: .85;
+  animation: um-ring-out .48s var(--um-ease) forwards;
+}
+@keyframes um-ring-out {
+  0%   { transform: scale(.35); opacity: .9; }
+  100% { transform: scale(1.85); opacity: 0; }
+}
+.um-burst-dot {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--um-c, var(--acc));
+  animation: um-dot-fly .56s var(--um-ease) forwards;
+}
+@keyframes um-dot-fly {
+  0%   { transform: translate(0, 0) scale(1); opacity: 1; }
+  75%  { opacity: .9; }
+  100% { transform: translate(var(--um-dx, 0px), var(--um-dy, 0px)) scale(.15); opacity: 0; }
+}
+
+/* 6. 复制按钮态变反馈 (Copy Morph) */
+.btn.um-copied {
+  border-color: rgba(var(--ok-rgb, 82, 199, 154), .62) !important;
+  color: var(--ok) !important;
+  background: rgba(var(--ok-rgb, 82, 199, 154), .12) !important;
+  transition: all .24s var(--um-ease);
+}
+
+/* 7. 原创加载动效：纸张折叠 (Paper Fold) & 信号回转 (Signal Return) */
+.um-paper-fold {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  width: var(--size, 36px);
+  aspect-ratio: 1;
+  color: var(--color, var(--acc));
+  perspective: calc(var(--size, 36px) * 1.7);
+  transform-style: preserve-3d;
+  --period: 2.2s;
+}
+.um-paper-fold .leaf {
+  grid-area: 1 / 1;
+  width: 55%;
+  height: 65%;
+  border: 1px solid currentColor;
+  border-radius: 8% 18% 16% 9%;
+  background: rgba(var(--acc-rgb), .18);
+  transform-origin: 8% 88%;
+  transform: translate(18%, var(--shift)) rotateZ(-38deg) rotateY(0deg);
+  animation: um-open-leaf var(--period) cubic-bezier(.58, .03, .24, .99) var(--delay) infinite;
+}
+.um-paper-fold .leaf-back   { --shift: 14%;  --delay: -0.03s; opacity: .45; }
+.um-paper-fold .leaf-middle { --shift: 0%;   --delay: calc(var(--period) * -.065); opacity: .72; }
+.um-paper-fold .leaf-front  { --shift: -14%; --delay: calc(var(--period) * -.13);  opacity: 1; }
+@keyframes um-open-leaf {
+  0%, 15%, 90%, 100% { transform: translate(18%, var(--shift)) rotateZ(-38deg) rotateY(0deg); }
+  49% { transform: translate(22%, calc(var(--shift) * 1.55 - 12%)) rotateZ(-52deg) rotateY(-68deg); }
+  72% { transform: translate(18%, var(--shift)) rotateZ(-34deg) rotateY(8deg); }
+}
+
+.um-signal-return {
+  display: inline-block;
+  position: relative;
+  width: var(--size, 44px);
+  aspect-ratio: 1;
+  color: var(--color, var(--acc));
+  --period: 2.4s;
+}
+.um-signal-return .route {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  clip-path: var(--rail);
+  opacity: .28;
+}
+.um-signal-return .route-out  { --rail: polygon(10% 61%, 30.5% 61%, 57.5% 28%, 90% 28%, 90% 30%, 58.5% 30%, 31.5% 63%, 10% 63%); }
+.um-signal-return .route-back { --rail: polygon(10% 72%, 39.5% 72%, 66.5% 39%, 90% 39%, 90% 41%, 67.5% 41%, 40.5% 74%, 10% 74%); }
+.um-signal-return .terminal {
+  position: absolute;
+  top: var(--top);
+  left: var(--left);
+  width: 13%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  transform: translate(-50%, -50%);
+  animation: um-return-ping var(--period) ease-out var(--delay) infinite;
+}
+.um-signal-return .terminal-start { --top: 67.5%; --left: 10%; --delay: 0s; }
+.um-signal-return .terminal-end   { --top: 34.5%; --left: 90%; --delay: calc(var(--period) * -.5); }
+.um-signal-return .signal {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 12%;
+  height: 5%;
+  border-radius: 50%;
+  background: currentColor;
+  offset-path: polygon(10% 62%, 31% 62%, 58% 29%, 90% 29%, 90% 40%, 67% 40%, 40% 73%, 10% 73%);
+  animation: um-return-trip var(--period) linear infinite;
+}
+@keyframes um-return-trip {
+  0%, 8%   { offset-distance: 0%; }
+  48%, 58% { offset-distance: 50%; }
+  96%, 100%{ offset-distance: 100%; }
+}
+@keyframes um-return-ping {
+  0%, 88%  { transform: translate(-50%, -50%) scale(.8); opacity: .85; }
+  18%, 76% { transform: translate(-50%, -50%) scale(1.6); opacity: .18; }
+}
+
+/* 8. 减弱动效无障碍适配 */
+@media (prefers-reduced-motion: reduce) {
+  :root { --um-press-dur: 0s; }
+  .um-ink-fill,
+  .um-ink-knob,
+  .um-ink-knob::after,
+  .subnav .subg .um-tab-leaf,
+  .btn.um-hold,
+  .btn.um-hold::before {
+    transition-duration: 0.01ms !important;
+  }
+  .um-paper-fold *,
+  .um-signal-return *,
+  .um-burst-ring,
+  .um-burst-dot {
+    animation: none !important;
+  }
+}
