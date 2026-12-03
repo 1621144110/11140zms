@@ -169,6 +169,14 @@ const FLOAT_CSS = [
   'background:var(--pop-acc,var(--acc,#e2b974))}',
   '#zb-term-float .zb-f-toast.on{opacity:1}',
 
+  '#zb-term-float .zb-f-ink{position:relative;flex:0 0 auto;width:40px;height:22px;padding:0;border:1px solid var(--ctl-bd,var(--line2,#343b4c));border-radius:999px;background:rgba(var(--ctl-bg-rgb,var(--sunk-rgb,8,9,13)),.82);overflow:hidden;isolation:isolate;cursor:pointer;transition:border-color .24s,box-shadow .24s}',
+  '#zb-term-float .zb-f-ink:hover{border-color:rgba(var(--hd-acc-rgb,var(--acc-rgb,226,185,116)),.58);box-shadow:0 0 0 3px rgba(var(--hd-acc-rgb,var(--acc-rgb,226,185,116)),.14)}',
+  '#zb-term-float .zb-f-ink-fill{position:absolute;inset:0;background:var(--hd-acc,var(--acc,#e2b974));clip-path:circle(0px at 11px 50%);transition:clip-path .46s cubic-bezier(.2,.8,.2,1)}',
+  '#zb-term-float .zb-f-ink[aria-checked="true"] .zb-f-ink-fill{clip-path:circle(38px at 29px 50%)}',
+  '#zb-term-float .zb-f-ink-knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--panel,#151821);box-shadow:0 2px 6px rgba(0,0,0,.38);transform:translateX(0);transition:transform .44s cubic-bezier(.22,1.24,.36,1),background .24s}',
+  '#zb-term-float .zb-f-ink[aria-checked="true"] .zb-f-ink-knob{transform:translateX(18px);background:#ffffff}',
+  '#zb-term-float .zb-f-ink-knob::after{content:"";position:absolute;inset:4.5px;border-radius:50% 50% 50% 50% / 58% 58% 42% 42%;background:var(--hd-acc,var(--acc,#e2b974));transition:transform .34s cubic-bezier(.22,1.24,.36,1)}',
+  '#zb-term-float .zb-f-ink[aria-checked="true"] .zb-f-ink-knob::after{transform:scale(.72)}',
   /* 浅色主题外壳适配（宣纸青瓷） */
   '#zb-term-float[data-scheme="light"]{box-shadow:0 24px 60px -24px rgba(var(--shade-rgb,43,41,36),.26),0 0 0 1px rgba(var(--shell-line-rgb,var(--acc-rgb,41,120,102)),.10)}',
   '#zb-term-float[data-scheme="light"] .zb-f-bar{background-image:linear-gradient(120deg,rgba(var(--hd-bg-rgb,247,244,236),.96) 0%,rgba(var(--hd-bg2-rgb,239,234,224),.92) 60%,rgba(var(--hd-acc-rgb,41,120,102),.07) 100%)}',
@@ -215,6 +223,8 @@ function applyShellTheme(W) {
     if (host) {
       if (S.theme) host.setAttribute('data-theme', S.theme);
       host.setAttribute('data-scheme', S.themeScheme === 'light' ? 'light' : 'dark');
+      const ink = host.querySelector('.zb-f-ink');
+      if (ink) ink.setAttribute('aria-checked', S.themeScheme === 'light' ? 'true' : 'false');
     }
   } catch(e){ swallow('invariant', '读写设置', e); }
 }
@@ -333,7 +343,7 @@ function bindDrag(W, host, handle, mode) {
   handle.addEventListener('pointerdown', function (ev) {
     if (ev.button !== 0 && ev.pointerType === 'mouse') return;
     // 按在标题栏按钮上时不要开始拖动，否则点按会被拖拽吞掉
-    if (ev.target && ev.target.closest && ev.target.closest('.zb-f-btn,.zb-f-chip,.zb-f-tools')) return;
+    if (ev.target && ev.target.closest && ev.target.closest('.zb-f-btn,.zb-f-chip,.zb-f-ink,.zb-f-tools')) return;
 
     const r = host.getBoundingClientRect();
     const start = { mx: ev.clientX, my: ev.clientY, x: r.left, y: r.top, w: r.width, h: r.height };
@@ -395,7 +405,12 @@ function barApplyState(host, d) {
   if (d.theme) {
     set('.zb-f-chip[data-chip="theme"] .zb-f-chip-t', d.theme.name || '主题');
     if (d.theme.id) host.setAttribute('data-theme', d.theme.id);
-    if (d.theme.scheme) host.setAttribute('data-scheme', d.theme.scheme === 'light' ? 'light' : 'dark');
+    if (d.theme.scheme) {
+      const isLight = d.theme.scheme === 'light';
+      host.setAttribute('data-scheme', isLight ? 'light' : 'dark');
+      const ink = host.querySelector('.zb-f-ink');
+      if (ink) ink.setAttribute('aria-checked', isLight ? 'true' : 'false');
+    }
   }
   if (typeof d.money === 'string') set('.zb-f-cash b', d.money);
   const cash = pick('.zb-f-cash');
@@ -513,6 +528,12 @@ function bindBarButtons(W, host) {
 
   scope.listen(W.document, 'click', function (ev) {
     const t = ev.target;
+    const ink = t && t.closest ? t.closest('.zb-f-ink') : null;
+    if (ink && host.contains(ink)) {
+      barCommand(host, 'theme', { toggle: true });
+      ev.stopPropagation();
+      return;
+    }
     const chip = t && t.closest ? t.closest('.zb-f-chip') : null;
     if (chip && host.contains(chip)) {
       barCommand(host, chip.getAttribute('data-chip'));
@@ -628,6 +649,7 @@ function ensureFloat(W) {
     + '<button class="zb-f-btn" data-act="close" title="关闭">&#10005;</button>'
     + '</div>'
     + '<div class="zb-f-tools">'
+    + '<button class="zb-f-ink" type="button" data-ink="theme" role="switch" aria-checked="false" title="一键切换深浅主题（曜石鎏金 ↔ 宣纸青瓷）"><span class="zb-f-ink-fill" aria-hidden="true"></span><span class="zb-f-ink-knob" aria-hidden="true"></span></button>'
     + '<button class="zb-f-chip" data-chip="theme" title="切换视觉主题"><i>&#9670;</i>'
     + '<span class="zb-f-chip-t">曜石鎏金</span></button>'
     + '<span class="zb-f-cash"><span>CREDITS</span><b>--</b></span>'
