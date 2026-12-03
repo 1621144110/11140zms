@@ -508,6 +508,34 @@
     loaderHtml: loaderHtml,
   };
 
+
+  /* ==========================================================================
+     13. 翘板开关（Rocker Switch · 改造终端测试模式）
+     ========================================================================== */
+  function initTestModeRocker() {
+    var wrap = document.getElementById('gaia-test-wrap');
+    var cb = document.getElementById('gaia-test-mode');
+    if (!wrap || !cb || wrap.querySelector('.um-rocker')) return;
+
+    wrap.classList.add('um-has-rocker');
+    var rocker = document.createElement('span');
+    rocker.className = 'um-rocker';
+    rocker.setAttribute('aria-hidden', 'true');
+    rocker.innerHTML =
+      '<span class="um-rocker-face">'
+      + '<svg class="on" viewBox="0 0 16 16"><path d="M8 3v10"/></svg>'
+      + '<svg class="off" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.8"/></svg>'
+      + '</span>';
+
+    cb.insertAdjacentElement('afterend', rocker);
+
+    function sync() {
+      wrap.classList.toggle('on', !!cb.checked);
+    }
+    cb.addEventListener('change', sync);
+    sync();
+  }
+
   function bootMoments() {
     initInkSwitch();
     initLeafTabs();
@@ -518,6 +546,7 @@
     initActionFeedback();
     initBadgeAndCashMotion();
     initCardSheen();
+    initTestModeRocker();
   }
 
   if (document.readyState === 'loading') {

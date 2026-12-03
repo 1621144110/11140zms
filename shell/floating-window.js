@@ -697,24 +697,23 @@ function floatIsOpen(W) {
    所以入口做成一个固定悬浮球：随时可见、可拖、位置记得住。 */
 /* 悬浮球图标：一个「循环 + 箭头」的圆环线稿，内联成 SVG，填色走一条主题渐变，
    换主题时自己跟着调色板走。原来那张 96x96 的 PNG 是写死颜色的，主题一换就打架。 */
-const FAB_ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true">'
-  + '<defs><linearGradient id="zb-fab-grad" class="zb-fab-grad" x1="0" y1="0" x2="1" y2="1">'
-  + '<stop class="zb-g1" offset="0"/><stop class="zb-g2" offset=".38"/>'
-  + '<stop class="zb-g3" offset=".72"/><stop class="zb-g4" offset="1"/>'
-  + '</linearGradient></defs>'
-  + '<path fill="url(#zb-fab-grad) #e2b974" d="' + 'M12 4c4.41 0 8 3.59 8 8s-3.59 8-8 8s-8-3.59-8-8s3.59-8 8-8m.06 9.34v2.14a3.46 3.46 0 0 1-2.54-1.01c-1.12-1.12-1.3-2.8-.59-4.13l-1.1-1.1c-1.28 1.94-1.07 4.59.64 6.29A4.95 4.95 0 0 0 12 17h.06v2l2.83-2.83zm3.48-4.88c-.99-.99-2.3-1.46-3.6-1.45V5L9.11 7.83l2.83 2.83V8.51H12c.9 0 1.79.34 2.48 1.02c1.12 1.12 1.3 2.8.59 4.13l1.1 1.1a5.03 5.03 0 0 0-.63-6.3' + '" opacity=".3"/>'
-  + '<path fill="url(#zb-fab-grad) #e2b974" d="' + 'M12 4c4.41 0 8 3.59 8 8s-3.59 8-8 8s-8-3.59-8-8s3.59-8 8-8m0-2C6.48 2 2 6.48 2 12s4.48 10 10 10s10-4.48 10-10S17.52 2 12 2m.06 11.34v2.14a3.46 3.46 0 0 1-2.54-1.01c-1.12-1.12-1.3-2.8-.59-4.13l-1.1-1.1c-1.28 1.94-1.07 4.59.64 6.29A4.95 4.95 0 0 0 12 17h.06v2l2.83-2.83zm3.48-4.88c-.99-.99-2.3-1.46-3.6-1.45V5L9.11 7.83l2.83 2.83V8.51H12c.9 0 1.79.34 2.48 1.02c1.12 1.12 1.3 2.8.59 4.13l1.1 1.1a5.03 5.03 0 0 0-.63-6.3' + '"/>'
-  + '</svg>';
+const FAB_NEST_HTML = '<span class="zb-fab-nest" aria-hidden="true">'
+  + '<span class="zb-fab-box zb-fab-b1"></span>'
+  + '<span class="zb-fab-box zb-fab-b2"></span>'
+  + '<span class="zb-fab-box zb-fab-b3"></span>'
+  + '<span class="zb-fab-core"></span>'
+  + '</span>';
 const FAB_CSS = [
-  '#zb-term-fab{position:fixed;z-index:2147482990;width:48px;height:48px;border-radius:50%;box-sizing:border-box;',
+  '#zb-term-fab{position:fixed;z-index:2147482990;width:48px;height:48px;border-radius:14px;box-sizing:border-box;',
   'display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;touch-action:none;',
-  'background:none;border:0;color:var(--acc,#e2b974);',
-  'filter:drop-shadow(0 4px 10px rgba(0,0,0,.5)) drop-shadow(0 0 10px rgba(var(--acc-rgb,226,185,116),.42));',
-  'font-family:var(--font-ui,inherit);transition:left .24s cubic-bezier(.2,.9,.3,1),top .24s cubic-bezier(.2,.9,.3,1),width .22s ease,height .22s ease,border-radius .22s ease,transform .16s cubic-bezier(.2,.9,.3,1),filter .22s}',
-  '#zb-term-fab:hover{transform:translateY(-1px) scale(1.05);',
-  'filter:drop-shadow(0 6px 14px rgba(0,0,0,.58)) drop-shadow(0 0 16px rgba(var(--acc-rgb,226,185,116),.78))}',
-  '#zb-term-fab:active{transform:scale(.94)}',
-  '#zb-term-fab.zb-dragging{cursor:grabbing;transition:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.58))}',
+  'background:linear-gradient(180deg,rgba(var(--panel-rgb,21,24,33),.94),rgba(var(--sunk-rgb,8,9,13),.96));',
+  'border:1px solid rgba(var(--acc-rgb,226,185,116),.46);color:var(--acc,#e2b974);',
+  'box-shadow:0 10px 26px -10px rgba(0,0,0,.62),0 0 0 1px rgba(var(--acc-rgb,226,185,116),.14),inset 0 1px 0 rgba(255,255,255,.08);',
+  'font-family:var(--font-ui,inherit);transition:left .24s cubic-bezier(.2,.9,.3,1),top .24s cubic-bezier(.2,.9,.3,1),width .22s ease,height .22s ease,border-radius .22s ease,transform .16s cubic-bezier(.2,.9,.3,1),box-shadow .22s,border-color .22s}',
+  '#zb-term-fab:hover{transform:translateY(-1px) scale(1.05);border-color:rgba(var(--acc-rgb,226,185,116),.78);',
+  'box-shadow:0 12px 30px -10px rgba(0,0,0,.68),0 0 18px -2px rgba(var(--acc-rgb,226,185,116),.42),inset 0 1px 0 rgba(255,255,255,.12)}',
+  '#zb-term-fab:active{transform:scale(.95)}',
+  '#zb-term-fab.zb-dragging{cursor:grabbing;transition:none;box-shadow:0 14px 32px -10px rgba(0,0,0,.72)}',
   '#zb-term-fab.zb-peek::before{content:"";position:absolute;top:-4px;bottom:-4px;left:-10px;right:-10px}',
   '#zb-term-fab .zb-fab-tab{display:none;position:absolute;inset:0;pointer-events:none;border-radius:inherit;',
   'background:linear-gradient(180deg,var(--panel,#151821),var(--sunk,#08090d));',
@@ -723,35 +722,30 @@ const FAB_CSS = [
   '#zb-term-fab .zb-fab-rib{position:absolute;left:50%;top:11px;bottom:11px;width:3px;transform:translateX(-50%);border-radius:99px;',
   'background:linear-gradient(180deg,var(--acc,#e2b974),var(--acc2,#8fa3bf));',
   'box-shadow:0 0 8px rgba(var(--acc-rgb,226,185,116),.65)}',
-  '#zb-term-fab.zb-dock{width:20px;height:56px;filter:drop-shadow(0 4px 12px rgba(0,0,0,.52))}',
+  '#zb-term-fab.zb-dock{width:20px;height:56px;background:none;border:0;box-shadow:none;filter:drop-shadow(0 4px 12px rgba(0,0,0,.52))}',
   '#zb-term-fab.zb-dock:hover{transform:none;filter:drop-shadow(0 6px 16px rgba(0,0,0,.62))}',
   '#zb-term-fab.zb-dock.zb-dock-left{border-radius:0 10px 10px 0}',
   '#zb-term-fab.zb-dock.zb-dock-right{border-radius:10px 0 0 10px}',
   '#zb-term-fab.zb-dock .zb-fab-tab{display:block}',
   '#zb-term-fab.zb-dock.zb-dock-left .zb-fab-tab{border-left:0}',
   '#zb-term-fab.zb-dock.zb-dock-right .zb-fab-tab{border-right:0}',
-  '#zb-term-fab .zb-fab-ico{width:120%;height:120%;flex:none;pointer-events:none;display:flex;',
-  'align-items:center;justify-content:center;color:inherit;opacity:.94;transition:opacity .18s}',
-  '#zb-term-fab .zb-fab-ico svg{width:100%;height:100%;display:block;overflow:visible}',
-  '#zb-term-fab:hover .zb-fab-ico,#zb-term-fab.zb-on .zb-fab-ico{opacity:1}',
-  '#zb-term-fab .zb-fab-ico{animation:zb-fab-spin 9s linear infinite}',
-  '#zb-term-fab .zb-fab-ico svg{animation:zb-fab-spin 6s linear infinite;animation-play-state:paused}',
-  '#zb-term-fab:hover .zb-fab-ico svg,#zb-term-fab.zb-on .zb-fab-ico svg{animation-play-state:running}',
-  '@keyframes zb-fab-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}',
-  '#zb-term-fab .zb-fab-grad stop{animation:zb-fab-flow 7s linear infinite}',
-  '#zb-term-fab .zb-fab-grad .zb-g1{stop-color:var(--acc-bd,#7a5f32);animation-delay:0s}',
-  '#zb-term-fab .zb-fab-grad .zb-g2{stop-color:var(--acc,#e2b974);animation-delay:-1.75s}',
-  '#zb-term-fab .zb-fab-grad .zb-g3{stop-color:var(--acc2,#8fa3bf);animation-delay:-3.5s}',
-  '#zb-term-fab .zb-fab-grad .zb-g4{stop-color:var(--cool,#7cc7d9);animation-delay:-5.25s}',
-  '@keyframes zb-fab-flow{0%{stop-color:var(--acc-bd,#7a5f32)}25%{stop-color:var(--acc,#e2b974)}',
-  '50%{stop-color:var(--acc2,#8fa3bf)}75%{stop-color:var(--cool,#7cc7d9)}',
-  '100%{stop-color:var(--acc-bd,#7a5f32)}}',
-  '@media (prefers-reduced-motion:reduce){#zb-term-fab .zb-fab-ico,',
-  '#zb-term-fab .zb-fab-ico svg,',
-  '#zb-term-fab .zb-fab-grad stop{animation:none}}',
-  '@media (prefers-reduced-motion:reduce){#zb-term-fab{transition:none}}',
-  '#zb-term-fab.zb-on{filter:drop-shadow(0 4px 10px rgba(0,0,0,.52))',
-  ' drop-shadow(0 0 18px rgba(var(--acc-rgb,226,185,116),.85))}',
+  '#zb-term-fab .zb-fab-ico{width:34px;height:34px;flex:none;pointer-events:none;display:grid;place-items:center;color:inherit;position:relative}',
+  '#zb-term-fab .zb-fab-nest{position:relative;display:block;width:32px;height:32px;--fab-p:2.2s}',
+  '#zb-term-fab .zb-fab-box{position:absolute;inset:0;margin:auto;width:82%;aspect-ratio:1;box-sizing:border-box;',
+  'border:1.8px solid currentColor;border-radius:16%;animation:zb-fab-nest var(--fab-p) cubic-bezier(.3,.6,.4,1) infinite}',
+  '#zb-term-fab .zb-fab-b2{animation-delay:calc(var(--fab-p) * -.33)}',
+  '#zb-term-fab .zb-fab-b3{animation-delay:calc(var(--fab-p) * -.66)}',
+  '#zb-term-fab .zb-fab-core{position:absolute;inset:0;margin:auto;width:4.5px;height:4.5px;border-radius:1.5px;background:currentColor;opacity:.85}',
+  '#zb-term-fab:hover .zb-fab-nest,#zb-term-fab.zb-on .zb-fab-nest{--fab-p:1.6s}',
+  '@keyframes zb-fab-nest{0%{transform:scale(.18) rotate(0deg);opacity:0}22%{opacity:1}100%{transform:scale(1) rotate(90deg);opacity:0}}',
+  '@media (prefers-reduced-motion:reduce){',
+  '#zb-term-fab{transition:none}',
+  '#zb-term-fab .zb-fab-box{animation:none;opacity:1}',
+  '#zb-term-fab .zb-fab-b1{transform:scale(.96)}',
+  '#zb-term-fab .zb-fab-b2{transform:scale(.64);opacity:.72}',
+  '#zb-term-fab .zb-fab-b3{transform:scale(.34);opacity:.48}}',
+  '#zb-term-fab.zb-on{border-color:rgba(var(--acc-rgb,226,185,116),.86);',
+  'box-shadow:0 10px 26px -10px rgba(0,0,0,.64),0 0 20px rgba(var(--acc-rgb,226,185,116),.48)}',
   '#zb-term-fab.zb-dock .zb-fab-ico{display:none}',
   '#zb-term-fab .zb-fab-badge{position:absolute;right:-6px;top:-6px;min-width:18px;height:18px;padding:0 4px;',
   'box-sizing:border-box;border-radius:999px;background:var(--acc,#e2b974);color:var(--on-acc,#141008);',
@@ -1021,7 +1015,7 @@ function ensureFab(W) {
     el = D.createElement('div');
     el.id = FAB_ID;
     el.innerHTML = '<span class="zb-fab-tab" aria-hidden="true"><i class="zb-fab-rib"></i></span>'
-      + '<span class="zb-fab-ico">' + FAB_ICON_SVG + '</span>'
+      + '<span class="zb-fab-ico">' + FAB_NEST_HTML + '</span>'
       + '<span class="zb-fab-badge">0</span>'
       + '<span class="zb-fab-tip">招募终端</span>';
     D.body.appendChild(el);
