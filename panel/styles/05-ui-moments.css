@@ -1,5 +1,5 @@
 /* ==========================================================================
-   UI Moments · 交互微动效层 (adapted from guanmo-ai/ui-moments, MIT License)
+   UI Moments · 交互微动效与原创加载器 (adapted from guanmo-ai/ui-moments, MIT License)
    深度适配双旗舰主题：曜石鎏金 (obsidian) / 宣纸青瓷 (porcelain)
    ========================================================================== */
 
@@ -18,12 +18,15 @@
   outline: 2px solid var(--acc);
   outline-offset: 2px;
 }
-.term :where(.btn, .thm-btn, .m-x):not(:disabled):active {
-  transform: scale(.965);
+.term :where(.btn, .thm-btn, .m-x, .um-step-btn):not(:disabled):active {
+  transform: scale(.96);
   transition: transform var(--um-press-dur) var(--um-ease), opacity var(--um-press-dur) var(--um-ease);
 }
 
-/* 2. 墨滴双主题开关 (Ink Switch) */
+/* 2. 墨滴双主题开关 (Ink Switch — 仅非悬浮模式下显示在主题胶囊左侧) */
+html.zb-float .um-ink {
+  display: none !important;
+}
 .um-ink {
   position: relative;
   flex: 0 0 auto;
@@ -81,48 +84,158 @@
   transform: scale(.72);
 }
 
-/* 3. 翻页滑块标签 (Leaf Tabs) */
+/* 3. 翻页滑块标签 (Leaf Tabs — 胶囊单层滑移，消除原 UI 重叠边框) */
 .subnav .subg {
   position: relative;
   perspective: 320px;
 }
 .subnav .subg .um-tab-leaf {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
+  top: 0;
   left: 0;
-  border-radius: var(--radius-sm, 6px);
+  border-radius: 999px;
   background: rgba(var(--acc-rgb), .14);
-  border: 1px solid rgba(var(--acc-rgb), .34);
-  box-shadow: 0 2px 10px -4px rgba(var(--acc-rgb), .32);
+  border: 1px solid rgba(var(--acc-rgb), .42);
+  box-shadow: 0 4px 14px -6px rgba(var(--acc-rgb), .45);
   pointer-events: none;
   z-index: 0;
   opacity: 0;
-  transform: translate3d(var(--um-tx, 0px), 0, 0);
+  transform: translate3d(var(--um-tx, 0px), var(--um-ty, 0px), 0);
   width: var(--um-tw, 0px);
+  height: var(--um-th, 0px);
+  box-sizing: border-box;
   transition:
     transform .42s var(--um-spring),
     width .38s var(--um-spring),
-    opacity .2s var(--um-ease);
+    height .3s var(--um-ease),
+    opacity .18s var(--um-ease);
   will-change: transform, width;
 }
 .subnav .subg .um-tab-leaf.ready {
   opacity: 1;
 }
 .subnav .subg .um-tab-leaf.flipping {
-  animation: um-leaf-flip .36s var(--um-ease);
+  animation: um-leaf-flip .34s var(--um-ease);
 }
 @keyframes um-leaf-flip {
   0%   { filter: brightness(1); }
-  45%  { filter: brightness(1.16); }
+  45%  { filter: brightness(1.18); }
   100% { filter: brightness(1); }
 }
 .subnav .subg .tab {
   position: relative;
   z-index: 1;
 }
+.subnav .subg.um-has-leaf .tab[aria-selected="true"],
+.subnav .subg.um-has-leaf .tab.on {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
 
-/* 4. 长按确认防误触 (Hold to Confirm) */
+/* 4. 左侧主导航磁吸光轨 (Magnetic Rail Indicator) */
+.tabs#cts {
+  position: relative;
+}
+.tabs#cts .um-rail-ind {
+  position: absolute;
+  left: 2px;
+  top: 0;
+  width: 3px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, var(--acc), var(--acc2));
+  box-shadow: 0 0 10px rgba(var(--acc-rgb), .65);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, var(--um-ry, 0px), 0);
+  height: var(--um-rh, 20px);
+  transition: transform .42s var(--um-spring), height .32s var(--um-ease), opacity .2s;
+  z-index: 2;
+}
+.tabs#cts .um-rail-ind.ready {
+  opacity: 1;
+}
+
+/* 5. 滚轮步进器 (Odometer Stepper) */
+.um-step-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--ctl-bd, var(--line2));
+  background: var(--sunk);
+  vertical-align: middle;
+  transition: border-color .2s var(--um-ease), box-shadow .2s var(--um-ease);
+}
+.um-step-wrap:focus-within {
+  border-color: rgba(var(--acc-rgb), .62);
+  box-shadow: 0 0 0 2px rgba(var(--acc-rgb), .14);
+}
+.um-step-wrap > input[type="number"] {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+  min-width: 44px;
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+}
+.um-step-wrap > input[type="number"]::-webkit-inner-spin-button,
+.um-step-wrap > input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.um-step-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(var(--acc-rgb), .08);
+  color: var(--txt2);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+  transition: background .16s var(--um-ease), color .16s var(--um-ease), transform .16s var(--um-spring);
+}
+.um-step-btn:hover {
+  background: rgba(var(--acc-rgb), .2);
+  color: var(--acc);
+}
+.um-step-bump {
+  animation: um-bump .22s var(--um-spring);
+}
+@keyframes um-bump {
+  0%   { transform: scale(1); }
+  45%  { transform: scale(1.12); color: var(--acc); }
+  100% { transform: scale(1); }
+}
+
+/* 6. 档位滑块气泡 (Detent Slider Bubble) */
+.um-range-tip {
+  position: fixed;
+  z-index: 9999;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--acc);
+  color: var(--on-acc, #141008);
+  font-family: var(--font-num, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  box-shadow: 0 8px 20px -8px rgba(var(--shade-rgb, 4, 5, 7), .75);
+  transition: opacity .16s var(--um-ease);
+}
+
+/* 7. 长按确认防误触 (Hold to Confirm) */
 .btn.um-hold {
   position: relative;
   overflow: hidden;
@@ -137,7 +250,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: rgba(var(--red-rgb, 232, 99, 111), .24);
+  background: rgba(var(--red-rgb, 232, 99, 111), .26);
   transform-origin: left center;
   transform: scaleX(var(--um-hold-p, 0));
   transition: transform 80ms linear;
@@ -145,7 +258,7 @@
 }
 .btn.um-hold.um-holding {
   transform: scale(.97);
-  border-color: rgba(var(--red-rgb, 232, 99, 111), .72) !important;
+  border-color: rgba(var(--red-rgb, 232, 99, 111), .75) !important;
 }
 .btn.um-hold.um-holding::before {
   transition: none;
@@ -178,7 +291,7 @@
   to   { opacity: 1; transform: translate(-50%, -100%) scale(1); }
 }
 
-/* 5. 星芒粒子爆发 (Like Burst) */
+/* 8. 星芒粒子爆发 (Like Burst) */
 .um-burst-host {
   position: fixed;
   pointer-events: none;
@@ -217,22 +330,73 @@
   100% { transform: translate(var(--um-dx, 0px), var(--um-dy, 0px)) scale(.15); opacity: 0; }
 }
 
-/* 6. 复制按钮态变反馈 (Copy Morph) */
+/* 9. 纸飞机发送动效 (Paper Plane Send) */
+.um-plane-fly {
+  position: fixed;
+  z-index: 9998;
+  width: 18px;
+  height: 18px;
+  color: var(--acc);
+  pointer-events: none;
+  animation: um-plane-takeoff .64s cubic-bezier(.22, .68, .26, 1) forwards;
+}
+@keyframes um-plane-takeoff {
+  0%   { transform: translate(-50%, -50%) scale(.75) rotate(-12deg); opacity: 0; }
+  18%  { opacity: 1; transform: translate(-30%, -65%) scale(1.05) rotate(-18deg); }
+  100% { transform: translate(42px, -46px) scale(.55) rotate(-26deg); opacity: 0; }
+}
+
+/* 10. 复制态变 / 通知铃轻摇 / 余额跳动 / 卡片磁吸微光 */
 .btn.um-copied {
   border-color: rgba(var(--ok-rgb, 82, 199, 154), .62) !important;
   color: var(--ok) !important;
   background: rgba(var(--ok-rgb, 82, 199, 154), .12) !important;
   transition: all .24s var(--um-ease);
 }
+.tbadge.um-bell-ring {
+  animation: um-bell .46s var(--um-spring);
+  transform-origin: center top;
+}
+@keyframes um-bell {
+  0%   { transform: scale(1) rotate(0deg); }
+  20%  { transform: scale(1.24) rotate(-14deg); }
+  45%  { transform: scale(1.18) rotate(12deg); }
+  70%  { transform: scale(1.08) rotate(-6deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.cash.um-cash-flash {
+  animation: um-cash-pulse .5s var(--um-ease);
+}
+@keyframes um-cash-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(var(--warn-rgb, 240, 184, 92), .45); }
+  100% { box-shadow: 0 0 0 10px rgba(var(--warn-rgb, 240, 184, 92), 0); }
+}
+@media (hover: hover) and (pointer: fine) {
+  .um-sheen {
+    background-image: radial-gradient(
+      240px circle at var(--um-mx, -200px) var(--um-my, -200px),
+      rgba(var(--acc-rgb), .07),
+      transparent 70%
+    );
+  }
+}
 
-/* 7. 原创加载动效：纸张折叠 (Paper Fold) & 信号回转 (Signal Return) */
-.um-paper-fold {
-  display: inline-grid;
-  place-items: center;
+/* ==========================================================================
+   8 款 UI Moments 原创纯 CSS 加载动效 (guanmo-ai/ui-moments/loaders)
+   ========================================================================== */
+.um-loader {
+  display: inline-block;
   position: relative;
   width: var(--size, 36px);
   aspect-ratio: 1;
   color: var(--color, var(--acc));
+  vertical-align: middle;
+}
+
+/* L1: 纸张折叠 (paper-fold) */
+.um-paper-fold {
+  display: inline-grid;
+  place-items: center;
   perspective: calc(var(--size, 36px) * 1.7);
   transform-style: preserve-3d;
   --period: 2.2s;
@@ -257,14 +421,8 @@
   72% { transform: translate(18%, var(--shift)) rotateZ(-34deg) rotateY(8deg); }
 }
 
-.um-signal-return {
-  display: inline-block;
-  position: relative;
-  width: var(--size, 44px);
-  aspect-ratio: 1;
-  color: var(--color, var(--acc));
-  --period: 2.4s;
-}
+/* L2: 信号回转 (signal-return) */
+.um-signal-return { --period: 2.4s; }
 .um-signal-return .route {
   position: absolute;
   inset: 0;
@@ -307,21 +465,209 @@
   18%, 76% { transform: translate(-50%, -50%) scale(1.6); opacity: .18; }
 }
 
-/* 8. 减弱动效无障碍适配 */
+/* L3: 双星绕行 (orbit-pair) */
+.um-orbit-pair { --period: 1.8s; }
+.um-orbit-pair .path {
+  position: absolute;
+  inset: 18%;
+  border-radius: 50%;
+  border: calc(var(--size, 36px) * .035) solid currentColor;
+  opacity: .22;
+}
+.um-orbit-pair .star {
+  position: absolute;
+  inset: 0;
+  animation: um-pair-turn var(--period) cubic-bezier(.45, .05, .55, .95) infinite;
+}
+.um-orbit-pair .star::before {
+  content: "";
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  width: 16%;
+  aspect-ratio: 1;
+  margin-left: -8%;
+  border-radius: 50%;
+  background: currentColor;
+  animation: um-pair-size calc(var(--period) / 2) ease-in-out infinite;
+}
+.um-orbit-pair .star-b { animation-direction: reverse; }
+@keyframes um-pair-turn { to { transform: rotate(1turn); } }
+@keyframes um-pair-size { 0%, 100% { transform: scale(1); } 50% { transform: scale(.55); } }
+
+/* L4: 翻转沙漏 (sand-turn) */
+.um-sand-turn {
+  --period: 2.4s;
+  animation: um-sand-flip var(--period) cubic-bezier(.6, 0, .3, 1) infinite;
+}
+.um-sand-turn .cap {
+  position: absolute;
+  left: 24%;
+  right: 24%;
+  height: 7%;
+  border-radius: 100px;
+  background: currentColor;
+}
+.um-sand-turn .cap-top { top: 14%; }
+.um-sand-turn .cap-bottom { bottom: 14%; }
+.um-sand-turn .bulb {
+  position: absolute;
+  left: 29%;
+  right: 29%;
+  height: 29%;
+  background: currentColor;
+  opacity: .2;
+}
+.um-sand-turn .bulb-top { top: 21%; clip-path: polygon(0 0, 100% 0, 58% 100%, 42% 100%); }
+.um-sand-turn .bulb-bottom { bottom: 21%; clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%); }
+.um-sand-turn .sand { position: absolute; left: 33%; right: 33%; background: currentColor; }
+.um-sand-turn .sand-top {
+  top: 23%;
+  height: 25%;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: bottom;
+  animation: um-sand-drain var(--period) linear infinite;
+}
+.um-sand-turn .sand-bottom {
+  bottom: 21%;
+  height: 25%;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  transform-origin: bottom;
+  animation: um-sand-fill var(--period) linear infinite;
+}
+.um-sand-turn .stream {
+  position: absolute;
+  left: 49%;
+  width: 2%;
+  top: 49%;
+  height: 28%;
+  background: currentColor;
+  animation: um-sand-stream var(--period) linear infinite;
+}
+@keyframes um-sand-drain  { 0% { transform: scale(1); } 70%, 100% { transform: scale(0); } }
+@keyframes um-sand-fill   { 0% { transform: scale(0); } 70%, 100% { transform: scale(1); } }
+@keyframes um-sand-stream { 0%, 68% { opacity: .8; } 70%, 100% { opacity: 0; } }
+@keyframes um-sand-flip   { 0%, 72% { transform: rotate(0); } 100% { transform: rotate(.5turn); } }
+
+/* L5: 潮环 (tide-ring) */
+@property --um-sweep { syntax: '<percentage>'; inherits: false; initial-value: 10%; }
+.um-tide-ring { --period: 1.6s; }
+.um-tide-ring .track,
+.um-tide-ring .arc {
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  border: calc(var(--size, 36px) * .08) solid currentColor;
+}
+.um-tide-ring .track { opacity: .16; }
+.um-tide-ring .arc {
+  -webkit-mask: conic-gradient(#000 var(--um-sweep), transparent 0);
+  mask: conic-gradient(#000 var(--um-sweep), transparent 0);
+  animation: um-tide-sweep var(--period) cubic-bezier(.55, .1, .35, .95) infinite,
+             um-tide-turn calc(var(--period) * 1.5) linear infinite;
+}
+@keyframes um-tide-sweep { 0%, 100% { --um-sweep: 8%; } 50% { --um-sweep: 72%; } }
+@keyframes um-tide-turn  { to { transform: rotate(1turn); } }
+
+/* L6: 点阵波 (dot-field) */
+.um-dot-field {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9%;
+  padding: 20%;
+  box-sizing: border-box;
+  --period: 1.4s;
+}
+.um-dot-field .cell {
+  border-radius: 50%;
+  background: currentColor;
+  aspect-ratio: 1;
+  animation: um-field-wave var(--period) ease-in-out infinite;
+}
+.um-dot-field .cell-1 { animation-delay: calc(var(--period) * .1); }
+.um-dot-field .cell-2 { animation-delay: calc(var(--period) * .2); }
+.um-dot-field .cell-3 { animation-delay: calc(var(--period) * .3); }
+.um-dot-field .cell-4 { animation-delay: calc(var(--period) * .4); }
+@keyframes um-field-wave {
+  0%, 60%, 100% { transform: scale(.45); opacity: .35; }
+  25% { transform: scale(1); opacity: 1; }
+}
+
+/* L7: 摆锤 (pendulum) */
+.um-pendulum { --period: 1.1s; }
+.um-pendulum .pivot {
+  position: absolute;
+  top: 14%;
+  left: 30%;
+  right: 30%;
+  height: 4%;
+  border-radius: 100px;
+  background: currentColor;
+  opacity: .35;
+}
+.um-pendulum .arm {
+  position: absolute;
+  top: 16%;
+  left: 49%;
+  width: 2%;
+  height: 48%;
+  background: currentColor;
+  transform-origin: 50% 0;
+  animation: um-swing var(--period) ease-in-out infinite alternate;
+}
+.um-pendulum .arm::after {
+  content: "";
+  position: absolute;
+  bottom: -9%;
+  left: 50%;
+  width: calc(var(--size, 36px) * .17);
+  aspect-ratio: 1;
+  margin-left: calc(var(--size, 36px) * -.085);
+  border-radius: 50%;
+  background: currentColor;
+}
+@keyframes um-swing { from { transform: rotate(38deg); } to { transform: rotate(-38deg); } }
+
+/* L8: 回字 (nested-squares) */
+.um-nested-squares { --period: 2.1s; }
+.um-nested-squares .box {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 70%;
+  aspect-ratio: 1;
+  border: calc(var(--size, 36px) * .035) solid currentColor;
+  border-radius: 14%;
+  animation: um-nest var(--period) cubic-bezier(.3, .6, .4, 1) infinite;
+}
+.um-nested-squares .box-2 { animation-delay: calc(var(--period) * -.33); }
+.um-nested-squares .box-3 { animation-delay: calc(var(--period) * -.66); }
+@keyframes um-nest {
+  0%   { transform: scale(.15) rotate(0deg); opacity: 0; }
+  20%  { opacity: 1; }
+  100% { transform: scale(1) rotate(90deg); opacity: 0; }
+}
+
+/* 减弱动效无障碍适配 */
 @media (prefers-reduced-motion: reduce) {
   :root { --um-press-dur: 0s; }
   .um-ink-fill,
   .um-ink-knob,
   .um-ink-knob::after,
   .subnav .subg .um-tab-leaf,
+  .tabs#cts .um-rail-ind,
   .btn.um-hold,
   .btn.um-hold::before {
     transition-duration: 0.01ms !important;
   }
-  .um-paper-fold *,
-  .um-signal-return *,
+  .um-loader,
+  .um-loader *,
+  .um-loader *::before,
+  .um-loader *::after,
   .um-burst-ring,
-  .um-burst-dot {
+  .um-burst-dot,
+  .um-plane-fly,
+  .tbadge.um-bell-ring {
     animation: none !important;
   }
 }

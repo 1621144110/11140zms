@@ -390,9 +390,9 @@ function renderLucky(r){
   var u = r.unit || {};
   var form = (u.form && u.form !== '原版') ? '（' + u.form + '）' : '';
   var meta = [u.work, u.type].filter(Boolean).join(' · ');
-  var sent = r.sent && r.sent.ok
-    ? '已发送到对话' + (r.sent.via === 'api' ? '（走接口）' : '')
-    : ('发送失败：' + ((r.sent && r.sent.error) || '未知'));
+  var sent = (r.sent && r.sent.ok)
+    ? '已填入输入框（不自动发送）'
+    : '已抽到并入账（未自动发送）';
   box.innerHTML = '<div class="luck">'
     + '<span class="lk-tag">抽到</span>'
     + '<span class="lk-name">' + esc(u.name || '') + form + '</span>'
@@ -406,7 +406,7 @@ async function doLucky(){
   if(!btn || btn.disabled) return;
   var old = btn.innerHTML;
   btn.disabled = true;
-  btn.innerHTML = '抽奖中…';
+  btn.innerHTML = (window.ZBMoments ? window.ZBMoments.loaderHtml('orbit-pair', 15) + ' ' : '') + '抽奖中…';
   var r;
   try{ r = await ZB.luckySend(); }
   catch(e){ r = { ok:false, msg:String(e && e.message ? e.message : e) }; }
@@ -418,8 +418,7 @@ async function doLucky(){
     return;
   }
   try{ refreshCash(); }catch(e){ swallow('noisy', '刷新界面', e); }
-  toast('抽到「' + r.unit.name + '」', 'ok');
-  if(!(r.sent && r.sent.ok)) toast('已抽到，但发到对话失败：' + ((r.sent && r.sent.error) || ''), 'err');
+  toast('抽到「' + r.unit.name + '」' + (r.sent && r.sent.ok ? '（已填入输入框）' : ''), 'ok');
   try{ if(state.pane === 'p-roster') renderRoster(); }catch(e){ swallow('noisy', '刷新界面', e); }
 }
 
