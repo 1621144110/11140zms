@@ -88,50 +88,44 @@ function panelSrcDoc(token) {
 }
 
 const FLOAT_CSS = [
-  // 外壳只用 token，具体取值由主题注入到 #zb-term-float 上（见 applyShellTheme）。
-  // 每个 var() 都留了兜底值，支持区域槽位（--shell-* / --hd-* / --pop-*）并向后兼容基础 token。
+  // 外壳完全重置：极简双主题（曜石鎏金 / 宣纸青瓷），无材质层叠加。
   '#zb-term-float{position:fixed;z-index:2147483000;display:flex;flex-direction:column;',
-  'background:linear-gradient(180deg,var(--shell-bg,var(--panel,#0d1720)),var(--shell-bg2,var(--bg,#070c11)));',
-  'border:1px solid var(--shell-bd,var(--line2,#223741));border-radius:var(--radius,12px);',
-  'overflow:hidden;box-shadow:0 30px 80px -30px #000,0 0 0 1px rgba(var(--shell-line-rgb,var(--acc-rgb,62,224,200)),.10);',
-  'color:var(--txt,#c6d7e0);min-width:380px;min-height:260px;',
-  'font-family:var(--font-ui,"Inter","Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif);-webkit-font-smoothing:antialiased}',
+  'background:linear-gradient(180deg,var(--shell-bg,var(--panel,#151821)),var(--shell-bg2,var(--bg,#0b0c10)));',
+  'border:1px solid var(--shell-bd,var(--line2,#343b4c));border-radius:var(--radius,10px);',
+  'overflow:hidden;box-shadow:0 30px 76px -28px rgba(var(--shade-rgb,4,5,7),.92),0 0 0 1px rgba(var(--shell-line-rgb,var(--acc-rgb,226,185,116)),.08),inset 0 1px 0 rgba(255,255,255,.05);',
+  'color:var(--txt,#e6e9f0);min-width:380px;min-height:260px;',
+  'font-family:var(--font-ui,"Inter","SF Pro Text","Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif);-webkit-font-smoothing:antialiased}',
 
-  /* 标题栏：默认走 token 合成顶栏渐变与强调光晕；液态玻璃保留微环境光，哑光切回纯平实色 */
   '#zb-term-float .zb-f-bar{position:relative;display:flex;align-items:center;gap:8px;',
-  'padding:0 8px 0 12px;height:38px;flex:0 0 auto;cursor:move;user-select:none;',
-  'background-color:var(--hd-bg,transparent);',
-  'background-image:linear-gradient(120deg,rgba(var(--hd-acc-rgb,var(--acc-rgb,62,224,200)),var(--hd-glow-a,.09)) 0%,rgba(var(--hd-bg2-rgb,var(--hd-bg-rgb,var(--bg-rgb,7,12,17))),var(--hd-bg2-a,0)) 58%,rgba(var(--hd-acc2-rgb,var(--hd-acc-rgb,var(--acc-rgb,62,224,200))),var(--hd-glow2-a,.02)) 100%)}',
-  '#zb-term-float[data-scheme="light"] .zb-f-bar{background-image:linear-gradient(120deg,rgba(var(--hd-bg-rgb,251,228,234),.94) 0%,rgba(var(--hd-bg2-rgb,247,232,214),.90) 62%,rgba(var(--hd-acc2-rgb,181,209,184),.22) 100%)}',
-  '#zb-term-float .zb-f-bar::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:1px;',
-  'background:linear-gradient(90deg,var(--hd-acc,var(--acc,#3ee0c8)),rgba(var(--hd-acc-rgb,var(--acc-rgb,62,224,200)),0) 72%);opacity:.45}',
-  '#zb-term-float .zb-f-dot{width:7px;height:7px;border-radius:50%;background:var(--hd-acc,var(--acc,#3ee0c8));',
-  'box-shadow:0 0 0 3px rgba(var(--hd-acc-rgb,var(--acc-rgb,62,224,200)),.14),0 0 10px var(--hd-acc,var(--acc,#3ee0c8));',
-  'animation:zb-f-pulse 2.6s ease-in-out infinite}',
-  '@keyframes zb-f-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.86)}}',
-  '#zb-term-float .zb-f-title{font-size:10.5px;letter-spacing:.2em;color:var(--hd-txt,var(--txt-hi,#eaf7f5));',
-  'font-weight:700;white-space:nowrap;text-shadow:0 0 16px rgba(var(--hd-acc-rgb,var(--acc-rgb,62,224,200)),.4)}',
-  /* 四个窗口按钮绝对居中：左边是标题、右边是三件套，两边宽度不相等，
-     用 flex 居中永远会偏，只能脱出文档流自己定位。 */
+  'padding:0 10px 0 14px;height:40px;flex:0 0 auto;cursor:move;user-select:none;',
+  'background-color:var(--hd-bg,var(--bg2,#11131a));',
+  'background-image:linear-gradient(120deg,rgba(var(--hd-acc-rgb,var(--acc-rgb,226,185,116)),var(--hd-glow-a,.07)) 0%,rgba(var(--hd-bg2-rgb,var(--hd-bg-rgb,var(--bg2-rgb,17,19,26))),var(--hd-bg2-a,.50)) 56%,rgba(var(--hd-acc2-rgb,var(--acc2-rgb,143,163,191)),var(--hd-glow2-a,.03)) 100%)}',
+  '#zb-term-float .zb-f-bar::after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:1px;',
+  'background:linear-gradient(90deg,var(--hd-acc,var(--acc,#e2b974)),rgba(var(--hd-acc-rgb,var(--acc-rgb,226,185,116)),0) 70%);opacity:.35}',
+  '#zb-term-float .zb-f-dot{width:7px;height:7px;border-radius:50%;background:var(--hd-acc,var(--acc,#e2b974));',
+  'box-shadow:0 0 0 3px rgba(var(--hd-acc-rgb,var(--acc-rgb,226,185,116)),.16);',
+  'animation:zb-f-pulse 3s ease-in-out infinite}',
+  '@keyframes zb-f-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.88)}}',
+  '#zb-term-float .zb-f-title{font-size:11px;letter-spacing:.18em;color:var(--hd-txt,var(--txt-hi,#f7f9fc));',
+  'font-weight:700;white-space:nowrap}',
   '#zb-term-float .zb-f-btns{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);',
-  'display:flex;align-items:center;gap:3px;z-index:2}',
+  'display:flex;align-items:center;gap:4px;z-index:2}',
   '#zb-term-float .zb-f-tools{margin-left:auto;display:flex;align-items:center;gap:6px;position:relative;z-index:2}',
-  '#zb-term-float .zb-f-chip{display:flex;align-items:center;gap:5px;height:26px;padding:0 9px;',
-  'border:1px solid var(--ctl-bd,var(--line2,#223741));border-radius:999px;background:rgba(var(--ctl-bg-rgb,var(--sunk-rgb,8,18,26)),.6);',
-  'color:var(--txt2,#82a0af);font-family:inherit;font-size:9.5px;letter-spacing:.06em;line-height:1;',
+  '#zb-term-float .zb-f-chip{display:flex;align-items:center;gap:5px;height:26px;padding:0 10px;',
+  'border:1px solid var(--ctl-bd,var(--line2,#343b4c));border-radius:999px;background:rgba(var(--ctl-bg-rgb,var(--sunk-rgb,8,9,13)),.72);',
+  'color:var(--txt2,#98a1b3);font-family:inherit;font-size:10px;letter-spacing:.04em;line-height:1;',
   'cursor:pointer;white-space:nowrap;transition:color .15s,border-color .15s,background .15s}',
-  '#zb-term-float .zb-f-chip:hover{color:var(--hd-acc,var(--acc,#3ee0c8));',
-  'border-color:rgba(var(--hd-acc-rgb,var(--acc-rgb,62,224,200)),.5);background:rgba(var(--hd-acc-rgb,var(--acc-rgb,62,224,200)),.10)}',
-  '#zb-term-float .zb-f-chip i{font-style:normal;color:var(--hd-acc,var(--acc,#3ee0c8));font-size:8px}',
-  '#zb-term-float .zb-f-cash{display:flex;align-items:center;gap:6px;height:26px;padding:0 9px;',
-  'border:1px solid rgba(var(--warn-rgb,196,158,80),.28);border-radius:999px;',
-  'background:linear-gradient(180deg,rgba(var(--warn-rgb,196,158,80),.10),rgba(var(--warn-rgb,196,158,80),.03))}',
-  '#zb-term-float .zb-f-cash span{font-size:8px;letter-spacing:.18em;color:var(--warn-fg,#cbb47a);opacity:.75}',
+  '#zb-term-float .zb-f-chip:hover{color:var(--hd-acc,var(--acc,#e2b974));',
+  'border-color:rgba(var(--hd-acc-rgb,var(--acc-rgb,226,185,116)),.5);background:rgba(var(--hd-acc-rgb,var(--acc-rgb,226,185,116)),.10)}',
+  '#zb-term-float .zb-f-chip i{font-style:normal;color:var(--hd-acc,var(--acc,#e2b974));font-size:8px}',
+  '#zb-term-float .zb-f-cash{display:flex;align-items:center;gap:6px;height:26px;padding:0 10px;',
+  'border:1px solid rgba(var(--warn-rgb,240,184,92),.30);border-radius:999px;',
+  'background:linear-gradient(180deg,rgba(var(--warn-rgb,240,184,92),.10),rgba(var(--warn-rgb,240,184,92),.03))}',
+  '#zb-term-float .zb-f-cash span{font-size:8px;letter-spacing:.18em;color:var(--warn-fg,#f6dfb0);opacity:.8}',
   '#zb-term-float .zb-f-cash b{font-family:var(--font-num,"JetBrains Mono","Cascadia Mono",Consolas,monospace);font-size:12px;font-weight:700;',
-  'color:var(--warn,#f0c060);font-variant-numeric:tabular-nums}',
-  '#zb-term-float .zb-f-cash.warn{border-color:rgba(255,84,104,.45);background:rgba(255,84,104,.10)}',
-  '#zb-term-float .zb-f-cash.warn b{color:#ff5468}',
-  /* 窄窗：先砍字再砍标签。窗口下限 380px，左右两摊加上居中那四个按钮塞不下。 */
+  'color:var(--warn,#f0b85c);font-variant-numeric:tabular-nums}',
+  '#zb-term-float .zb-f-cash.warn{border-color:rgba(var(--red-rgb,232,99,111),.45);background:rgba(var(--red-rgb,232,99,111),.10)}',
+  '#zb-term-float .zb-f-cash.warn b{color:var(--red,#e8636f)}',
   '#zb-term-float.zb-f-narrow .zb-f-chip-t{display:none}',
   '#zb-term-float.zb-f-narrow .zb-f-chip{padding:0 7px}',
   '#zb-term-float.zb-f-narrow .zb-f-cash span{display:none}',
@@ -140,113 +134,46 @@ const FLOAT_CSS = [
   '#zb-term-float.zb-f-tiny .zb-f-bar{padding-left:8px}',
   '#zb-term-float .zb-f-sp{flex:1}',
   '#zb-term-float .zb-f-btn{display:grid;place-items:center;background:transparent;',
-  'border:1px solid transparent;color:var(--txt2,#82a0af);width:24px;height:24px;line-height:1;',
-  'font-size:12px;cursor:pointer;border-radius:calc(var(--radius-sm,6px) - 1px);',
+  'border:1px solid transparent;color:var(--txt2,#98a1b3);width:24px;height:24px;line-height:1;',
+  'font-size:12px;cursor:pointer;border-radius:var(--radius-sm,6px);',
   'font-family:inherit;padding:0;transition:color .15s,background .15s,border-color .15s}',
-  '#zb-term-float .zb-f-btn:hover{color:var(--hd-acc,var(--acc,#3ee0c8));border-color:rgba(var(--hd-acc-rgb,var(--acc-rgb,62,224,200)),.45);',
-  'background:rgba(var(--hd-acc-rgb,var(--acc-rgb,62,224,200)),.12)}',
-  '#zb-term-float .zb-f-btn:last-of-type:hover{color:#ff5468;border-color:rgba(255,84,104,.5);',
-  'background:rgba(255,84,104,.14)}',
+  '#zb-term-float .zb-f-btn:hover{color:var(--hd-acc,var(--acc,#e2b974));border-color:rgba(var(--hd-acc-rgb,var(--acc-rgb,226,185,116)),.42);',
+  'background:rgba(var(--hd-acc-rgb,var(--acc-rgb,226,185,116)),.10)}',
+  '#zb-term-float .zb-f-btn:last-of-type:hover{color:var(--red,#e8636f);border-color:rgba(var(--red-rgb,232,99,111),.48);',
+  'background:rgba(var(--red-rgb,232,99,111),.12)}',
 
   '#zb-term-float .zb-f-body{flex:1;min-height:0;position:relative}',
-  '#zb-term-float .zb-f-frame{display:block;width:100%;height:100%;border:0;background:var(--canvas-bg,var(--bg,#070c11))}',
+  '#zb-term-float .zb-f-frame{display:block;width:100%;height:100%;border:0;background:var(--canvas-bg,var(--bg,#0b0c10))}',
   '#zb-term-float .zb-f-grip{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;',
-  'background-image:repeating-linear-gradient(135deg,transparent 0 3px,var(--line3,#1b2d37) 3px 4px);',
-  'background-position:bottom right;opacity:.55;transition:opacity .15s}',
+  'background-image:repeating-linear-gradient(135deg,transparent 0 3px,var(--line2,#343b4c) 3px 4px);',
+  'background-position:bottom right;opacity:.5;transition:opacity .15s}',
   '#zb-term-float .zb-f-grip:hover{opacity:1}',
   '#zb-term-float.zb-min{min-height:0}',
   '#zb-term-float.zb-dragging,#zb-term-float.zb-dragging *{user-select:none!important}',
   '#zb-term-float.zb-dragging .zb-f-frame{pointer-events:none}',
   '#zb-term-float.zb-min .zb-f-body,#zb-term-float.zb-min .zb-f-grip{display:none}',
   '#zb-term-float.zb-hidden{display:none}',
-  /* 全屏（v3.11.0）：原生 Fullscreen API 不可用时退成「铺满视口」，两条路共用同一个按钮与同一个开关状态。 */
   '#zb-term-float.zb-full{position:fixed!important;left:0!important;top:0!important;',
   'width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;',
   'border-radius:0!important}',
   '#zb-term-float.zb-full .zb-f-grip{display:none}',
   '#zb-term-float.zb-full .zb-f-bar{cursor:default}',
-  '#zb-term-float .zb-f-btn.on{color:var(--hd-acc,var(--acc,#3ee0c8));border-color:rgba(var(--hd-acc-rgb,var(--acc-rgb,62,224,200)),.5);',
-  'background:rgba(var(--hd-acc-rgb,var(--acc-rgb,62,224,200)),.14)}',
+  '#zb-term-float .zb-f-btn.on{color:var(--hd-acc,var(--acc,#e2b974));border-color:rgba(var(--hd-acc-rgb,var(--acc-rgb,226,185,116)),.48);',
+  'background:rgba(var(--hd-acc-rgb,var(--acc-rgb,226,185,116)),.14)}',
   '#zb-term-float .zb-f-toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);',
-  'display:flex;align-items:center;gap:8px;background:var(--pop-bg2,var(--sunk,#08121a));',
-  'border:1px solid var(--ctl-bd,var(--line2,#223741));color:var(--txt,#c6d7e0);border-radius:999px;',
+  'display:flex;align-items:center;gap:8px;background:var(--pop-bg,var(--panel,#151821));',
+  'border:1px solid var(--pop-bd,var(--line2,#343b4c));color:var(--txt,#e6e9f0);border-radius:999px;',
   'font-size:11px;padding:5px 13px;z-index:9;pointer-events:none;opacity:0;letter-spacing:.03em;',
-  'box-shadow:0 14px 30px -18px #000;transition:opacity .2s}',
+  'box-shadow:0 14px 30px -18px rgba(var(--shade-rgb,4,5,7),.9);transition:opacity .2s}',
   '#zb-term-float .zb-f-toast::before{content:"";width:5px;height:5px;border-radius:50%;',
-  'background:var(--pop-acc,var(--acc,#3ee0c8));box-shadow:0 0 8px var(--pop-acc,var(--acc,#3ee0c8))}',
+  'background:var(--pop-acc,var(--acc,#e2b974))}',
   '#zb-term-float .zb-f-toast.on{opacity:1}',
 
-  /* ---------- 液态玻璃：外壳 ----------
-     面板 iframe 里 body 是透明的，真正能起雾的只有这一层：只有宿主页面
-     上的元素才够得着页面后面的东西。磨砂版把底色抬到接近不透明（.90）：
-     透光但不透视，同时把 --canvas-glow* 三路画布光晕铺上来，悬浮态也能看见主题环境光。
-     颜色 token 由主题注入（作用域已被换成 #zb-term-float）。 */
-  '#zb-term-float[data-style="liquid"]{',
-  '--radius:calc(var(--th-radius,8px) * 1.1);--radius-md:calc(var(--th-radius-md,6px) * 1.1);--radius-sm:calc(var(--th-radius-sm,4px) * 1.1);',
-  'background:linear-gradient(158deg,rgba(255,255,255,.065),rgba(255,255,255,.018) 40%,rgba(255,255,255,.01) 70%,rgba(255,255,255,.035)),',
-  'radial-gradient(760px 420px at 10% -8%,rgba(var(--canvas-glow-rgb,var(--acc-rgb,92,230,86)),var(--canvas-glow-a,.18)),transparent 70%),',
-  'radial-gradient(680px 360px at 94% 2%,rgba(var(--canvas-glow2-rgb,var(--acc2-rgb,124,150,139)),var(--canvas-glow2-a,.14)),transparent 72%),',
-  'radial-gradient(900px 520px at 50% 112%,rgba(var(--canvas-glow3-rgb,var(--canvas-glow-rgb,var(--acc-rgb,92,230,86))),var(--canvas-glow3-a,.10)),transparent 74%),',
-  'linear-gradient(180deg,rgba(var(--shell-bg-rgb,var(--panel-rgb,22,28,26)),.88),rgba(var(--shell-bg2-rgb,var(--bg-rgb,11,14,13)),.92));',
-  'border:1px solid color-mix(in oklab,var(--shell-bd,rgba(255,255,255,.16)) 72%,rgba(255,255,255,.12));border-radius:var(--radius,12px);',
-  '-webkit-backdrop-filter:blur(34px) saturate(125%);backdrop-filter:blur(34px) saturate(125%);',
-  'box-shadow:0 34px 90px -26px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.24),',
-  'inset 0 -1px 0 rgba(255,255,255,.08),0 0 0 1px rgba(var(--shell-line-rgb,var(--acc-rgb,92,230,86)),.10)}',
-  '#zb-term-float[data-style="liquid"] .zb-f-bar{',
-  'background-color:rgba(var(--hd-bg-rgb,var(--bg-rgb,11,14,13)),.66);',
-  'background-image:linear-gradient(120deg,rgba(var(--hd-acc-rgb,var(--acc-rgb,92,230,86)),var(--hd-glow-a,.12)),rgba(var(--hd-bg2-rgb,var(--hd-bg-rgb,var(--bg-rgb,11,14,13))),var(--hd-bg2-a,.35)) 56%,rgba(var(--hd-acc2-rgb,var(--hd-acc-rgb,var(--acc-rgb,92,230,86))),var(--hd-glow2-a,.10)));',
-  'border-radius:var(--radius,12px) var(--radius,12px) 0 0}',
-  '#zb-term-float[data-style="liquid"] .zb-f-bar::after{background:linear-gradient(90deg,rgba(var(--hd-acc-rgb,255,255,255),.35),rgba(255,255,255,0) 72%)}',
-  '#zb-term-float[data-style="liquid"] .zb-f-btn{border-radius:999px}',
-  '#zb-term-float[data-style="liquid"] .zb-f-chip{',
-  'background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16)}',
-  '#zb-term-float[data-style="liquid"] .zb-f-cash{',
-  'background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.02));',
-  'border-color:rgba(255,255,255,.16)}',
-  /* iframe 必须透明，否则外壳的模糊被一块不透明的画布盖住，玻璃就白做了 */
-  '#zb-term-float[data-style="liquid"] .zb-f-frame{background:transparent}',
-  '#zb-term-float[data-style="liquid"] .zb-f-grip{border-radius:0 0 var(--radius,12px) 0;opacity:.4}',
-  '#zb-term-float[data-style="liquid"] .zb-f-toast{',
-  'border:1px solid rgba(255,255,255,.16);',
-  'background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02)),rgba(var(--pop-bg2-rgb,var(--sunk-rgb,7,9,8)),.94);',
-  '-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}',
-
-  /* ---------- 丝绒哑光：外壳 ---------- */
-  '#zb-term-float[data-style="matte"]{',
-  '--radius:calc(var(--th-radius,8px) * 0.9);--radius-md:calc(var(--th-radius-md,6px) * 0.9);--radius-sm:calc(var(--th-radius-sm,4px) * 0.9);',
-  'background:radial-gradient(760px 420px at 10% -8%,rgba(var(--canvas-glow-rgb,var(--acc-rgb,92,230,86)),calc(var(--canvas-glow-a,.14) * 0.48)),transparent 70%),',
-  'radial-gradient(680px 360px at 94% 2%,rgba(var(--canvas-glow2-rgb,var(--acc2-rgb,124,150,139)),calc(var(--canvas-glow2-a,.10) * 0.42)),transparent 72%),',
-  'linear-gradient(180deg,var(--shell-bg,var(--panel,#161c1a)),var(--shell-bg2,var(--bg,#0b0e0d)));',
-  'border:1px solid var(--matte-shell-bd,color-mix(in oklab,var(--shell-bd,rgba(255,255,255,.12)) 55%,transparent));border-radius:var(--radius,10px);',
-  'box-shadow:0 32px 84px -24px rgba(0,0,0,.94)}',
-  '#zb-term-float[data-style="matte"] .zb-f-bar{background-color:var(--hd-bg,var(--bg,#0b0e0d));background-image:linear-gradient(120deg,rgba(var(--hd-acc-rgb,var(--acc-rgb,92,230,86)),calc(var(--hd-glow-a,.08) * 0.65)) 0%,rgba(var(--hd-bg2-rgb,var(--hd-bg-rgb,var(--bg-rgb,11,14,13))),var(--hd-bg2-a,.85)) 56%,rgba(var(--hd-acc2-rgb,var(--hd-acc-rgb,var(--acc-rgb,92,230,86))),calc(var(--hd-glow2-a,.04) * 0.65)) 100%);border-radius:var(--radius,10px) var(--radius,10px) 0 0}',
-  '#zb-term-float[data-style="matte"] .zb-f-bar::after{opacity:.18}',
-  '#zb-term-float[data-style="matte"] .zb-f-title{text-shadow:none}',
-  '#zb-term-float[data-style="matte"] .zb-f-chip{background:var(--ctl-bg,var(--panel,#161c1a));color:var(--ink2,var(--txt2,#96a39d));border-color:transparent}',
-  '#zb-term-float[data-style="matte"] .zb-f-chip:hover{background:var(--card-hover,var(--panel2,#1e2623));color:var(--hd-acc,var(--acc,#5ce656));border-color:transparent}',
-  '#zb-term-float[data-style="matte"] .zb-f-cash{background:rgba(var(--warn-rgb,235,176,53),.09);border-color:transparent}',
-  '#zb-term-float[data-style="matte"] .zb-f-grip{border-radius:0 0 var(--radius,10px) 0}',
-  '#zb-term-float[data-style="matte"] .zb-f-toast{background:var(--pop-bg,var(--panel2,#1e2623));border:1px solid var(--matte-pop-bd,color-mix(in oklab,var(--pop-bd,rgba(255,255,255,.12)) 55%,transparent))}',
-
-  /* ---------- 浅色主题外壳适配（data-scheme="light"） ---------- */
-  '#zb-term-float[data-scheme="light"]{box-shadow:0 24px 64px -26px rgba(var(--shade-rgb,36,24,27),.36),0 0 0 1px rgba(var(--shell-line-rgb,var(--acc-rgb,191,66,101)),.14)}',
-  '#zb-term-float[data-scheme="light"] .zb-f-title{text-shadow:none}',
-  '#zb-term-float[data-scheme="light"] .zb-f-chip{background:rgba(var(--ctl-bg-rgb,255,253,251),.86);border-color:var(--ctl-bd,#dfc1c9);color:var(--txt2,#5a484d)}',
-  '#zb-term-float[data-scheme="light"] .zb-f-btn{color:var(--txt2,#5a484d)}',
-  '#zb-term-float[data-scheme="light"][data-style="liquid"]{',
-  'background:linear-gradient(158deg,rgba(255,255,255,.52),rgba(255,255,255,.16) 44%,rgba(var(--shell-bg2-rgb,248,239,232),.36)),',
-  'radial-gradient(760px 420px at 10% -8%,rgba(var(--canvas-glow-rgb,var(--acc-rgb,191,66,101)),var(--canvas-glow-a,.38)),transparent 70%),',
-  'radial-gradient(680px 360px at 94% 2%,rgba(var(--canvas-glow2-rgb,var(--acc2-rgb,52,102,75)),var(--canvas-glow2-a,.32)),transparent 72%),',
-  'radial-gradient(900px 520px at 50% 112%,rgba(var(--canvas-glow3-rgb,var(--canvas-glow-rgb,var(--acc-rgb,252,229,204))),var(--canvas-glow3-a,.26)),transparent 74%),',
-  'rgba(var(--shell-bg-rgb,255,253,251),.84);',
-  'border-color:rgba(var(--shell-bd-rgb,228,196,204),.72);',
-  'box-shadow:0 28px 72px -26px rgba(var(--shade-rgb,36,24,27),.32),inset 0 1px 0 rgba(255,255,255,.92),0 0 0 1px rgba(var(--shell-line-rgb,var(--acc-rgb,191,66,101)),.12)}',
-  '#zb-term-float[data-scheme="light"][data-style="liquid"] .zb-f-bar{background-color:rgba(var(--hd-bg-rgb,251,228,234),.82);background-image:linear-gradient(120deg,rgba(var(--hd-bg-rgb,251,228,234),.52),rgba(var(--hd-bg2-rgb,247,232,214),var(--hd-bg2-a,.60)) 58%,rgba(var(--hd-acc2-rgb,var(--hd-acc-rgb,52,102,75)),var(--hd-glow2-a,.12)))}',
-  '#zb-term-float[data-scheme="light"][data-style="liquid"] .zb-f-chip{background:rgba(255,255,255,.78);border-color:rgba(var(--ctl-bd-rgb,223,193,201),.75)}',
-  '#zb-term-float[data-scheme="light"][data-style="liquid"] .zb-f-cash{background:rgba(255,255,255,.75);border-color:rgba(var(--warn-rgb,158,93,9),.32)}',
-  '#zb-term-float[data-scheme="light"][data-style="liquid"] .zb-f-toast{background:rgba(var(--pop-bg-rgb,255,253,251),.95);border-color:rgba(var(--pop-bd-rgb,214,90,123),.28)}',
-  '#zb-term-float[data-scheme="light"][data-style="matte"]{border-color:var(--matte-shell-bd,color-mix(in oklab,var(--shell-bd,rgba(var(--shade-rgb,36,24,27),.14)) 60%,transparent));box-shadow:0 24px 64px -24px rgba(var(--shade-rgb,36,24,27),.28)}',
-  '#zb-term-float[data-scheme="light"][data-style="matte"] .zb-f-toast{border-color:var(--matte-pop-bd,color-mix(in oklab,var(--pop-bd,rgba(var(--shade-rgb,36,24,27),.14)) 55%,transparent))}',
+  /* 浅色主题外壳适配（宣纸青瓷） */
+  '#zb-term-float[data-scheme="light"]{box-shadow:0 24px 60px -24px rgba(var(--shade-rgb,43,41,36),.26),0 0 0 1px rgba(var(--shell-line-rgb,var(--acc-rgb,41,120,102)),.10)}',
+  '#zb-term-float[data-scheme="light"] .zb-f-bar{background-image:linear-gradient(120deg,rgba(var(--hd-bg-rgb,247,244,236),.96) 0%,rgba(var(--hd-bg2-rgb,239,234,224),.92) 60%,rgba(var(--hd-acc-rgb,41,120,102),.07) 100%)}',
+  '#zb-term-float[data-scheme="light"] .zb-f-chip{background:rgba(var(--ctl-bg-rgb,255,255,255),.90);border-color:var(--ctl-bd,#cfc7b7);color:var(--txt2,#55615d)}',
+  '#zb-term-float[data-scheme="light"] .zb-f-btn{color:var(--txt2,#55615d)}',
 ].join('');
 
 function ensureFloatStyle(W) {
@@ -297,13 +224,11 @@ function applyShellTheme(W) {
    面板 iframe 内部用的是同一套 id，两边的玻璃才对得上。 */
 function applyShellStyle(W) {
   if (!W || !W.document) return;
-  let id = 'liquid';
-  try { id = readSettings().style || 'liquid'; } catch(e){ swallow('invariant', '读写设置', e); }
   try {
     const host = W.document.getElementById(FLOAT_ID);
-    if (host) host.setAttribute('data-style', id);
+    if (host) host.removeAttribute('data-style');
     const fab = W.document.getElementById(FAB_ID);
-    if (fab) fab.setAttribute('data-style', id);
+    if (fab) fab.removeAttribute('data-style');
   } catch(e){ swallow('noisy', '摆放浮窗', e); }
 }
 
@@ -471,14 +396,6 @@ function barApplyState(host, d) {
     set('.zb-f-chip[data-chip="theme"] .zb-f-chip-t', d.theme.name || '主题');
     if (d.theme.id) host.setAttribute('data-theme', d.theme.id);
     if (d.theme.scheme) host.setAttribute('data-scheme', d.theme.scheme === 'light' ? 'light' : 'dark');
-  }
-  if (d.style) {
-    set('.zb-f-chip[data-chip="style"] .zb-f-chip-t', d.style.name || '风格');
-    if (d.style.id) {
-      host.setAttribute('data-style', d.style.id);
-      const fab = host.ownerDocument.getElementById(FAB_ID);
-      if (fab) fab.setAttribute('data-style', d.style.id);
-    }
   }
   if (typeof d.money === 'string') set('.zb-f-cash b', d.money);
   const cash = pick('.zb-f-cash');
@@ -712,9 +629,7 @@ function ensureFloat(W) {
     + '</div>'
     + '<div class="zb-f-tools">'
     + '<button class="zb-f-chip" data-chip="theme" title="切换视觉主题"><i>&#9670;</i>'
-    + '<span class="zb-f-chip-t">战术绿</span></button>'
-    + '<button class="zb-f-chip" data-chip="style" title="切换界面风格"><i>&#9672;</i>'
-    + '<span class="zb-f-chip-t">液态玻璃</span></button>'
+    + '<span class="zb-f-chip-t">曜石鎏金</span></button>'
     + '<span class="zb-f-cash"><span>CREDITS</span><b>--</b></span>'
     + '</div>'
     + '</div>'
@@ -765,120 +680,72 @@ const FAB_ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24
   + '<stop class="zb-g1" offset="0"/><stop class="zb-g2" offset=".38"/>'
   + '<stop class="zb-g3" offset=".72"/><stop class="zb-g4" offset="1"/>'
   + '</linearGradient></defs>'
-  + '<path fill="url(#zb-fab-grad) #3ee0c8" d="' + 'M12 4c4.41 0 8 3.59 8 8s-3.59 8-8 8s-8-3.59-8-8s3.59-8 8-8m.06 9.34v2.14a3.46 3.46 0 0 1-2.54-1.01c-1.12-1.12-1.3-2.8-.59-4.13l-1.1-1.1c-1.28 1.94-1.07 4.59.64 6.29A4.95 4.95 0 0 0 12 17h.06v2l2.83-2.83zm3.48-4.88c-.99-.99-2.3-1.46-3.6-1.45V5L9.11 7.83l2.83 2.83V8.51H12c.9 0 1.79.34 2.48 1.02c1.12 1.12 1.3 2.8.59 4.13l1.1 1.1a5.03 5.03 0 0 0-.63-6.3' + '" opacity=".3"/>'
-  + '<path fill="url(#zb-fab-grad) #3ee0c8" d="' + 'M12 4c4.41 0 8 3.59 8 8s-3.59 8-8 8s-8-3.59-8-8s3.59-8 8-8m0-2C6.48 2 2 6.48 2 12s4.48 10 10 10s10-4.48 10-10S17.52 2 12 2m.06 11.34v2.14a3.46 3.46 0 0 1-2.54-1.01c-1.12-1.12-1.3-2.8-.59-4.13l-1.1-1.1c-1.28 1.94-1.07 4.59.64 6.29A4.95 4.95 0 0 0 12 17h.06v2l2.83-2.83zm3.48-4.88c-.99-.99-2.3-1.46-3.6-1.45V5L9.11 7.83l2.83 2.83V8.51H12c.9 0 1.79.34 2.48 1.02c1.12 1.12 1.3 2.8.59 4.13l1.1 1.1a5.03 5.03 0 0 0-.63-6.3' + '"/>'
+  + '<path fill="url(#zb-fab-grad) #e2b974" d="' + 'M12 4c4.41 0 8 3.59 8 8s-3.59 8-8 8s-8-3.59-8-8s3.59-8 8-8m.06 9.34v2.14a3.46 3.46 0 0 1-2.54-1.01c-1.12-1.12-1.3-2.8-.59-4.13l-1.1-1.1c-1.28 1.94-1.07 4.59.64 6.29A4.95 4.95 0 0 0 12 17h.06v2l2.83-2.83zm3.48-4.88c-.99-.99-2.3-1.46-3.6-1.45V5L9.11 7.83l2.83 2.83V8.51H12c.9 0 1.79.34 2.48 1.02c1.12 1.12 1.3 2.8.59 4.13l1.1 1.1a5.03 5.03 0 0 0-.63-6.3' + '" opacity=".3"/>'
+  + '<path fill="url(#zb-fab-grad) #e2b974" d="' + 'M12 4c4.41 0 8 3.59 8 8s-3.59 8-8 8s-8-3.59-8-8s3.59-8 8-8m0-2C6.48 2 2 6.48 2 12s4.48 10 10 10s10-4.48 10-10S17.52 2 12 2m.06 11.34v2.14a3.46 3.46 0 0 1-2.54-1.01c-1.12-1.12-1.3-2.8-.59-4.13l-1.1-1.1c-1.28 1.94-1.07 4.59.64 6.29A4.95 4.95 0 0 0 12 17h.06v2l2.83-2.83zm3.48-4.88c-.99-.99-2.3-1.46-3.6-1.45V5L9.11 7.83l2.83 2.83V8.51H12c.9 0 1.79.34 2.48 1.02c1.12 1.12 1.3 2.8.59 4.13l1.1 1.1a5.03 5.03 0 0 0-.63-6.3' + '"/>'
   + '</svg>';
 const FAB_CSS = [
-  /* 无底盘：整颗球就是那圈循环箭头本身。
-     上一版是「深色圆盘 + 描边 + 内圈 + 外呼吸环」四层同心圆把 28px 的图标围在中间，
-     远看像一颗黑色纽扣。现在四层全拆掉（底色 / 边框 / 内圈伪元素 / 外呼吸环都不再画），
-     只留图标发光——图标自己就是按钮的形状。
-     颜色走 --acc：主题一换，整颗球跟着换色，不存在「盘面跟主题偏色」的问题了。 */
   '#zb-term-fab{position:fixed;z-index:2147482990;width:48px;height:48px;border-radius:50%;box-sizing:border-box;',
   'display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;touch-action:none;',
-  'background:none;border:0;color:var(--acc,#3ee0c8);',
-  // 阴影只做「浮起」的暗示，不带任何实心圆：0 0 0 1px 那圈实线也去掉，否则又成了一层描边。
-  'filter:drop-shadow(0 4px 10px rgba(0,0,0,.55)) drop-shadow(0 0 10px rgba(var(--acc-rgb,62,224,200),.45));',
+  'background:none;border:0;color:var(--acc,#e2b974);',
+  'filter:drop-shadow(0 4px 10px rgba(0,0,0,.5)) drop-shadow(0 0 10px rgba(var(--acc-rgb,226,185,116),.42));',
   'font-family:var(--font-ui,inherit);transition:left .24s cubic-bezier(.2,.9,.3,1),top .24s cubic-bezier(.2,.9,.3,1),width .22s ease,height .22s ease,border-radius .22s ease,transform .16s cubic-bezier(.2,.9,.3,1),filter .22s}',
   '#zb-term-fab:hover{transform:translateY(-1px) scale(1.05);',
-  'filter:drop-shadow(0 6px 14px rgba(0,0,0,.6)) drop-shadow(0 0 16px rgba(var(--acc-rgb,62,224,200),.85))}',
+  'filter:drop-shadow(0 6px 14px rgba(0,0,0,.58)) drop-shadow(0 0 16px rgba(var(--acc-rgb,226,185,116),.78))}',
   '#zb-term-fab:active{transform:scale(.94)}',
-  '#zb-term-fab.zb-dragging{cursor:grabbing;transition:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}',
+  '#zb-term-fab.zb-dragging{cursor:grabbing;transition:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.58))}',
   '#zb-term-fab.zb-peek::before{content:"";position:absolute;top:-4px;bottom:-4px;left:-10px;right:-10px}',
   '#zb-term-fab .zb-fab-tab{display:none;position:absolute;inset:0;pointer-events:none;border-radius:inherit;',
-  'background:linear-gradient(180deg,rgba(var(--panel-rgb,13,23,32),.94),rgba(var(--sunk-rgb,8,18,26),.96));',
-  'border:1px solid rgba(var(--acc-rgb,62,224,200),.42);',
-  'box-shadow:0 8px 24px -8px rgba(0,0,0,.72),0 0 12px rgba(var(--acc-rgb,62,224,200),.18)}',
+  'background:linear-gradient(180deg,var(--panel,#151821),var(--sunk,#08090d));',
+  'border:1px solid rgba(var(--acc-rgb,226,185,116),.40);',
+  'box-shadow:0 8px 24px -8px rgba(0,0,0,.68),0 0 10px rgba(var(--acc-rgb,226,185,116),.16)}',
   '#zb-term-fab .zb-fab-rib{position:absolute;left:50%;top:11px;bottom:11px;width:3px;transform:translateX(-50%);border-radius:99px;',
-  'background:linear-gradient(180deg,var(--acc,#3ee0c8),var(--acc2,#159f96));',
-  'box-shadow:0 0 8px rgba(var(--acc-rgb,62,224,200),.75)}',
-  '#zb-term-fab.zb-dock{width:20px;height:56px;filter:drop-shadow(0 4px 12px rgba(0,0,0,.55))}',
-  '#zb-term-fab.zb-dock:hover{transform:none;filter:drop-shadow(0 6px 16px rgba(0,0,0,.65))}',
+  'background:linear-gradient(180deg,var(--acc,#e2b974),var(--acc2,#8fa3bf));',
+  'box-shadow:0 0 8px rgba(var(--acc-rgb,226,185,116),.65)}',
+  '#zb-term-fab.zb-dock{width:20px;height:56px;filter:drop-shadow(0 4px 12px rgba(0,0,0,.52))}',
+  '#zb-term-fab.zb-dock:hover{transform:none;filter:drop-shadow(0 6px 16px rgba(0,0,0,.62))}',
   '#zb-term-fab.zb-dock.zb-dock-left{border-radius:0 10px 10px 0}',
   '#zb-term-fab.zb-dock.zb-dock-right{border-radius:10px 0 0 10px}',
   '#zb-term-fab.zb-dock .zb-fab-tab{display:block}',
   '#zb-term-fab.zb-dock.zb-dock-left .zb-fab-tab{border-left:0}',
   '#zb-term-fab.zb-dock.zb-dock-right .zb-fab-tab{border-right:0}',
-  /* 图标撑满整颗球：48px 的容器塞 120% 的 svg。
-     多出来的 20% 不是为了溢出，是为了抵消图形自己的留白——SVG 的 viewBox 是 0 0 24 24，
-     而圆环只画在 2→22 之间（直径 20/24），直接设 100% 时四边各差 4px，球边上永远空一圈。
-     放大 1.2 倍之后圆环外沿正好落到 48px 的边线上，才是真的要的「撑满」。 */
   '#zb-term-fab .zb-fab-ico{width:120%;height:120%;flex:none;pointer-events:none;display:flex;',
   'align-items:center;justify-content:center;color:inherit;opacity:.94;transition:opacity .18s}',
   '#zb-term-fab .zb-fab-ico svg{width:100%;height:100%;display:block;overflow:visible}',
   '#zb-term-fab:hover .zb-fab-ico,#zb-term-fab.zb-on .zb-fab-ico{opacity:1}',
-  /* 图标顺时针自转：静止的「循环箭头」像一块死图，转起来才像在跑。
-     基础转速很慢（9 秒一圈），余光能看见、盯着看又不闹。
-     hover 与展开态再叠一层同向自转（6 秒一圈），两层合成约 3.6 秒一圈——
-     所以是两段「同方向、不同周期」的动画叠出快慢，而不是发包时去改 duration：
-     改 duration 会让浏览器按「已过时间 ÷ 新时长」重算进度，图标会原地闪一下角度。
-     外层那层平时是 paused：暂停把当前角度原地冻住，进出都没有跳变。
-     reduced-motion 下整段关掉，晕动敏感的用户看到的是一枚静止图标。 */
   '#zb-term-fab .zb-fab-ico{animation:zb-fab-spin 9s linear infinite}',
   '#zb-term-fab .zb-fab-ico svg{animation:zb-fab-spin 6s linear infinite;animation-play-state:paused}',
   '#zb-term-fab:hover .zb-fab-ico svg,#zb-term-fab.zb-on .zb-fab-ico svg{animation-play-state:running}',
   '@keyframes zb-fab-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}',
-  /* 渐变流动：球里那圈箭头填的是一条主题渐变，四个 stop 沿调色板依次滚动。
-     四个 stop 共用一条 keyframes、只错开负延迟（0 / -1.75 / -3.5 / -5.25 秒 = 1/4 周期的整数倍），
-     颜色于是绕着圈跑，而不是四个点同时明灭。
-     负延迟让 t=0 时动画色恰好等于各自的静态 stop-color：挂载那一刻、以及 reduced-motion
-     关掉动画之后，颜色都不会跳一下。
-     7 秒一轮，比自转的 9 秒快一档：渐变在流、图标在转，两个周期错开才不会看成一整块在晃。
-     四站取 --acc-bd（压暗强调色）/ --acc / --acc2 / --violet：三套主题的三档强调色是同一个色，
-     少了那站压暗色，渐变就退化成纯色了。 */
   '#zb-term-fab .zb-fab-grad stop{animation:zb-fab-flow 7s linear infinite}',
-  '#zb-term-fab .zb-fab-grad .zb-g1{stop-color:var(--acc-bd,#1d4f4f);animation-delay:0s}',
-  '#zb-term-fab .zb-fab-grad .zb-g2{stop-color:var(--acc,#3ee0c8);animation-delay:-1.75s}',
-  '#zb-term-fab .zb-fab-grad .zb-g3{stop-color:var(--acc2,#159f96);animation-delay:-3.5s}',
-  '#zb-term-fab .zb-fab-grad .zb-g4{stop-color:var(--violet,#a78bfa);animation-delay:-5.25s}',
-  '@keyframes zb-fab-flow{0%{stop-color:var(--acc-bd,#1d4f4f)}25%{stop-color:var(--acc,#3ee0c8)}',
-  '50%{stop-color:var(--acc2,#159f96)}75%{stop-color:var(--violet,#a78bfa)}',
-  '100%{stop-color:var(--acc-bd,#1d4f4f)}}',
+  '#zb-term-fab .zb-fab-grad .zb-g1{stop-color:var(--acc-bd,#7a5f32);animation-delay:0s}',
+  '#zb-term-fab .zb-fab-grad .zb-g2{stop-color:var(--acc,#e2b974);animation-delay:-1.75s}',
+  '#zb-term-fab .zb-fab-grad .zb-g3{stop-color:var(--acc2,#8fa3bf);animation-delay:-3.5s}',
+  '#zb-term-fab .zb-fab-grad .zb-g4{stop-color:var(--cool,#7cc7d9);animation-delay:-5.25s}',
+  '@keyframes zb-fab-flow{0%{stop-color:var(--acc-bd,#7a5f32)}25%{stop-color:var(--acc,#e2b974)}',
+  '50%{stop-color:var(--acc2,#8fa3bf)}75%{stop-color:var(--cool,#7cc7d9)}',
+  '100%{stop-color:var(--acc-bd,#7a5f32)}}',
   '@media (prefers-reduced-motion:reduce){#zb-term-fab .zb-fab-ico,',
   '#zb-term-fab .zb-fab-ico svg,',
   '#zb-term-fab .zb-fab-grad stop{animation:none}}',
   '@media (prefers-reduced-motion:reduce){#zb-term-fab{transition:none}}',
-  /* 展开态原来靠外圈呼吸环提示，环没了，改由图标自己发亮：
-     光晕扩大一档，等于「这颗球现在是亮的」，不额外加任何形状。 */
-  '#zb-term-fab.zb-on{filter:drop-shadow(0 4px 10px rgba(0,0,0,.55))',
-  ' drop-shadow(0 0 18px rgba(var(--acc-rgb,62,224,200),.9))}',
+  '#zb-term-fab.zb-on{filter:drop-shadow(0 4px 10px rgba(0,0,0,.52))',
+  ' drop-shadow(0 0 18px rgba(var(--acc-rgb,226,185,116),.85))}',
   '#zb-term-fab.zb-dock .zb-fab-ico{display:none}',
   '#zb-term-fab .zb-fab-badge{position:absolute;right:-6px;top:-6px;min-width:18px;height:18px;padding:0 4px;',
-  'box-sizing:border-box;border-radius:999px;background:var(--acc,#3ee0c8);color:var(--on-acc,#06110f);',
-  'border:1px solid rgba(0,0,0,.35);font-size:9.5px;font-weight:700;line-height:16px;text-align:center;display:none;',
-  'box-shadow:0 0 14px rgba(var(--acc-rgb,62,224,200),.8)}',
+  'box-sizing:border-box;border-radius:999px;background:var(--acc,#e2b974);color:var(--on-acc,#141008);',
+  'border:1px solid rgba(0,0,0,.3);font-size:9.5px;font-weight:700;line-height:16px;text-align:center;display:none;',
+  'box-shadow:0 0 12px rgba(var(--acc-rgb,226,185,116),.7)}',
   '#zb-term-fab.zb-dock .zb-fab-badge{min-width:15px;height:15px;padding:0 3px;font-size:8.5px;line-height:13px;top:-4px;z-index:2}',
   '#zb-term-fab.zb-dock.zb-dock-right .zb-fab-badge{right:auto;left:-5px}',
   '#zb-term-fab.zb-dock.zb-dock-left .zb-fab-badge{right:-5px}',
   '#zb-term-fab.zb-has .zb-fab-badge{display:block}',
   '#zb-term-fab .zb-fab-tip{position:absolute;right:calc(100% + 12px);top:50%;transform:translateY(-50%);',
-  'white-space:nowrap;background:var(--sunk,#08121a);border:1px solid var(--line2,#223741);',
-  'color:var(--txt,#c6d7e0);font-size:11px;padding:4px 11px;border-radius:999px;',
+  'white-space:nowrap;background:var(--pop-bg,var(--panel,#151821));border:1px solid var(--pop-bd,var(--line2,#343b4c));',
+  'color:var(--txt,#e6e9f0);font-size:11px;padding:4px 11px;border-radius:999px;',
   'opacity:0;pointer-events:none;transition:opacity .16s;letter-spacing:.05em;',
-  'box-shadow:0 14px 30px -18px #000}',
+  'box-shadow:0 14px 30px -18px rgba(0,0,0,.85)}',
   '#zb-term-fab:hover .zb-fab-tip{opacity:1}',
-  // 球靠到左半屏时提示改到右边，免得跑出视口
   '#zb-term-fab.zb-flip .zb-fab-tip{right:auto;left:calc(100% + 12px)}',
-  /* ---------- 液态玻璃：悬浮球 ----------
-     上一版这里给球铺了一层玻璃底（渐变 + 近不透明底色 + blur + 白边），
-     无底盘之后那层玻璃自己也成了「一圈黑」的来源，同样撤掉。
-     材质风格现在只作用于提示气泡——球本身只剩图标，没有任何底色可谈。 */
-  '#zb-term-fab[data-style="liquid"]{background:none;border:0;box-shadow:none;',
-  '-webkit-backdrop-filter:none;backdrop-filter:none}',
-  '#zb-term-fab[data-style="liquid"]:hover{background:none;border:0;box-shadow:none}',
-  '#zb-term-fab[data-style="liquid"] .zb-fab-tip{',
-  'border:1px solid rgba(255,255,255,.16);',
-  'background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02)),rgba(var(--sunk-rgb,8,18,26),.93);',
-  '-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}',
-  '#zb-term-fab.zb-dock[data-style="liquid"] .zb-fab-tab{',
-  'background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),rgba(var(--sunk-rgb,8,18,26),.82);',
-  'border-color:rgba(255,255,255,.22);',
-  '-webkit-backdrop-filter:blur(18px) saturate(130%);backdrop-filter:blur(18px) saturate(130%);',
-  'box-shadow:0 10px 26px -8px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.22)}',
-  '#zb-term-fab[data-style="matte"] .zb-fab-tip{',
-  'border:1px solid rgba(255,255,255,.06);background:var(--panel2,#16221f)}',
-  '#zb-term-fab.zb-dock[data-style="matte"] .zb-fab-tab{',
-  'background:var(--panel2,#16221f);border-color:rgba(255,255,255,.08)}',
 ].join('');
 
 function ensureFabStyle(W) {
