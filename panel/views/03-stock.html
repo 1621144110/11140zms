@@ -1,0 +1,208 @@
+    <!-- 股市 -->
+    <div class="pane" id="p-stock">
+      <div class="ph">
+        <div class="ph-tx">
+          <h2><span class="ph-n">03</span>金融市场</h2>
+          <p>现货股市与保证金多空合约共用主账户钱包余额；实时行情每 10 秒更新一次。</p>
+        </div>
+        <div class="ph-act">
+          <div class="gsub ph-seg" id="stk-sub">
+            <button data-stksub="classic" class="on">股市终端</button>
+            <button data-stksub="fx">合约终端</button>
+          </div>
+        </div>
+      </div>
+      <div id="stk-sub-classic">
+      <div class="statbar stk-stat">
+        <div><span>持仓只数</span><b id="s-held">0</b></div>
+        <div><span>持仓市值</span><b id="s-val">0</b></div>
+        <div><span>钱包余额</span><b id="s-cash">--</b></div>
+        <div><span>持仓盈亏</span><b id="s-pnl">0</b></div>
+        <div><span>融资负债</span><b id="s-debt">0</b></div>
+      </div>
+      <div class="stk-macro" id="stk-macro" title="四个全局隐藏因子（0~100），每根 K 线自然波动，新闻事件会推它们一把">
+        <div class="mc war"><span>战火</span><b id="mc-war">40</b><div class="mbar"><i id="mb-war"></i></div></div>
+        <div class="mc mag"><span>魔风</span><b id="mc-mag">40</b><div class="mbar"><i id="mb-mag"></i></div></div>
+        <div class="mc gre"><span>贪婪</span><b id="mc-gre">45</b><div class="mbar"><i id="mb-gre"></i></div></div>
+        <div class="mc har"><span>和谐</span><b id="mc-har">60</b><div class="mbar"><i id="mb-har"></i></div></div>
+      </div>
+      <div class="stk-ticker" id="stk-ticker"><span id="stk-ticker-tx">等待开市…</span></div>
+      <div class="stk-top">
+      <div class="stk-top-l toolbar-card" style="margin-bottom:0">
+      <div class="row" style="margin-bottom:8px">
+        <span class="dim" style="align-self:center;flex:none">市场模式</span>
+        <select class="sel" id="stk-mode" style="min-width:140px;flex:none" title="三档难度：只改波动、新闻真假与风控参数，不动行情和持仓"></select>
+        <span class="dim" id="stk-mode-blurb" style="align-self:center;min-width:0;flex:1 1 180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+      </div>
+      <div class="stk-act-row">
+        <button class="btn pri" id="btn-stk-live" title="立刻推进一步本地行情（每 10 秒自动跳一次，2 次跳动合成一根 K 线）">推进一根</button>
+        <button class="btn" id="btn-stk-ipo" title="把自己势力的公司挂牌上市，首发 100 CR/股">上市</button>
+        <button class="btn" id="btn-stk-trade" title="选股票、报数量，成交后决定「只填文案」还是「直接发送」">批量下单</button>
+        <button class="btn" id="btn-stk-settle" title="把这一轮的股市结算并进编制摘要，随摘要一起注入；不再单独发一条消息">并入摘要</button>
+        <button class="btn" id="btn-stk-tpl" title="改「结算」填进输入框的那句话">结算文案</button>
+        <label class="dim" style="display:flex;gap:5px;align-items:center;cursor:pointer">
+          <input type="checkbox" id="stk-auto" style="accent-color:var(--acc)"> 实时推进
+        </label>
+        <span class="dim" id="stk-round"></span>
+        <span class="dim" id="stk-pace" title="与合约终端共用跳动速率与暂停"></span>
+        <span class="stk-tail">
+          <button class="btn pill" id="btn-stk-news" title="看本轮的特殊事件">事件<b class="nbadge" id="stk-news-n">0</b></button>
+          <button class="btn danger" id="btn-stk-reset" title="清空本聊天的行情与持仓，回到开市价并重掷宏观因子">重置</button>
+        </span>
+      </div>
+      </div>
+      <div class="idx" title="按各公司总股本加权的综合指数：基期 1000 点，涨跌相对上一轮收盘">
+        <div class="idx-hd">
+          <span class="idx-code">ZBI</span>
+          <span class="idx-nm">招募书综合指数</span>
+          <button class="idx-live" id="stk-live" title="每 10 秒跳一次价；点一下暂停或恢复"><i></i><span id="stk-live-tx">实时</span></button>
+        </div>
+        <div class="idx-main">
+          <b class="idx-v" id="ix-v">1000.00</b>
+          <span class="idx-pct fl" id="ix-pct">0.0%</span>
+        </div>
+        <svg class="idx-spark" id="ix-spark" viewBox="0 0 240 36" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="idx-ft">
+          <span class="dir" id="ix-dir">本轮大方向 <b>待开市</b></span>
+          <span class="ad" id="ix-ad" title="涨跌家数"><i class="bu"></i><i class="bf"></i><i class="bd"></i></span>
+        </div>
+      </div>
+      </div>
+      <!-- 这两行说明（自动更新挂在哪些事件、价格由模型给）平时用不上，按用户要求隐藏；
+           留着节点是因为渲染函数还在往里写，删了会报错 -->
+      <div class="note" id="stk-wire" style="margin-top:6px;display:none"></div>
+      <div id="stk-trade" class="wcard" style="display:none;margin-top:8px">
+        <div class="row">
+          <select class="sel" id="tk-code" style="min-width:220px" aria-label="买卖标的"></select>
+          <input class="inp" id="tk-qty" type="number" min="1" step="1" value="100" style="width:110px" title="股数">
+          <button class="btn" id="tk-buy">买</button>
+          <button class="btn" id="tk-sell">卖</button>
+          <button class="btn" id="tk-max" title="把现金花到买不满一股，零头会标出来">买满</button>
+        </div>
+        <div class="note" id="tk-stat" style="margin-top:6px"></div>
+        <div class="note" style="margin-top:6px">确认后要发出去的文案：</div>
+        <pre id="tk-prev" style="white-space:pre-wrap;word-break:break-word;margin:4px 0 0;padding:8px 10px;
+          background:var(--sunk);border:1px solid var(--line2);border-radius:var(--radius-md);
+          font-family:var(--font-mono);font-size:11px;line-height:1.6;color:var(--ink2)"></pre>
+        <div class="row" style="margin-top:8px">
+          <button class="btn pri" id="tk-ok">确认</button>
+          <button class="btn" id="tk-cancel">取消</button>
+        </div>
+      </div>
+      <div id="stk-tpl-box" class="wcard" style="display:none;margin-top:8px">
+        <textarea class="inp" id="stk-tpl" rows="6" spellcheck="false" aria-label="股市结算文案模板"
+          style="width:100%;resize:vertical;font-family:var(--font-mono);font-size:11px;line-height:1.6"></textarea>
+        <div class="row" style="margin-top:6px">
+          <button class="btn pri" id="btn-stk-tpl-save">保存</button>
+          <button class="btn" id="btn-stk-tpl-reset" title="改回出厂文案">恢复默认</button>
+          <button class="btn" id="btn-stk-tpl-close">收起</button>
+        </div>
+        <div class="note" style="margin-top:6px">按当前持仓预览：</div>
+        <pre id="stk-tpl-prev" style="white-space:pre-wrap;word-break:break-word;margin:4px 0 0;padding:8px 10px;
+          background:var(--sunk);border:1px solid var(--line2);border-radius:var(--radius-md);
+          font-family:var(--font-mono);font-size:11px;line-height:1.6;color:var(--ink2)"></pre>
+      </div>
+      <div class="row" id="stk-sortbar" style="margin-top:8px;gap:6px"></div>
+      <div id="stklist"></div>
+      <div id="stk-orphan" style="display:none"></div>
+      <!-- 本轮特殊事件：从页面底部搬到右上角的「事件」按钮里，点开才展开 -->
+      <div id="stk-news-pop" class="stk-news-pop">
+        <div class="hd">本轮特殊事件<span class="dim" id="stk-news-hd"></span></div>
+        <div id="stknews" class="stk-news-body"></div>
+      </div>
+      <div id="stk-tip" class="stk-tip"></div>
+      <div id="lg-menu" class="lg-menu">
+        <div class="hd">杠杆：动用本金的几倍</div>
+        <button data-mult="2">2X · 一倍融资</button>
+        <button data-mult="5">5X · 四倍融资</button>
+        <button data-mult="10">10X · 九倍融资（很容易爆仓）</button>
+        <button data-mult="100" class="warn">100X · 九十九倍融资（跳一下就爆）</button>
+      </div>
+      </div>
+      <div id="stk-sub-fx" style="display:none">
+        <div class="fx-top">
+          <div class="fx-brand"><b>合约交易终端</b><span>保证金 · 多空双向 · MARGIN DESK</span></div>
+          <span class="fx-sim"><i></i>实时模拟</span>
+        </div>
+        <div class="fx-stat">
+          <div><span>账户总权益</span><b id="fx-equity">0.00</b></div>
+          <div><span>可用资金 · 钱包</span><b id="fx-free">0.00</b></div>
+          <div><span>浮动盈亏</span><b id="fx-float">0.00</b></div>
+          <div><span>占用保证金</span><b id="fx-used">0.00</b></div>
+        </div>
+        <div class="fx-wallet-bar"><div class="fx-wallet" id="fx-wallet-note"></div></div>
+        <div class="fx-grid">
+          <div class="fx-col">
+            <div class="fx-hd">自选行情<span>代码 / CR</span></div>
+            <div class="fx-watch" id="fx-watch-list"></div>
+            <div class="fx-watch-ft">买入做多：价格上涨时盈利；卖出做空：价格下跌时盈利。</div>
+          </div>
+          <div class="fx-col fx-mid">
+            <div class="fx-mid-hd">
+              <div class="fx-mid-l"><b id="fx-pair">--/CR</b><span class="dim" id="fx-pair-name"></span></div>
+              <div class="fx-mid-px"><b id="fx-mid-price">0.000</b><span id="fx-mid-pct"></span></div>
+            </div>
+            <div class="fx-mid-sub">
+              <span id="fx-mid-sub">每 10 秒刷新</span>
+              <span class="dim" id="fx-chart-note"></span>
+              <span class="fx-pace" id="fx-pace">
+                <button class="btn" type="button" data-fxpace="1" title="暂停或继续这一页的跳动">暂停</button>
+                <button class="btn on" type="button" data-fxspeed="1">1×</button>
+                <button class="btn" type="button" data-fxspeed="2">2×</button>
+                <button class="btn" type="button" data-fxspeed="5">5×</button>
+                <button class="btn" type="button" data-fxspeed="10">10×</button>
+              </span>
+            </div>
+            <svg class="fx-chart" id="fx-chart" viewBox="0 0 640 300" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div class="fx-tip" id="fx-tip" aria-hidden="true"></div>
+            <div class="fx-chart-ft"><span>过去 ← → 现在</span><span id="fx-chart-leg"></span></div>
+          </div>
+          <div class="fx-col">
+            <div class="fx-hd">开仓下单<span>NEW ORDER</span></div>
+            <div class="fx-form">
+              <label class="fx-lb">交易品种</label>
+              <select class="sel" id="fx-order-pair" style="width:100%" aria-label="交易品种"></select>
+              <label class="fx-lb">投入保证金 <em>CR</em></label>
+              <div class="fx-rowin">
+                <input class="inp" id="fx-margin" type="number" min="100" step="100" value="10000" aria-label="投入保证金" style="flex:1 1 auto;min-width:0">
+              </div>
+              <div class="fx-ratios">
+                <button class="btn" type="button" data-fxratio="0.1" title="用可用资金的 10% 做保证金">10%</button>
+                <button class="btn" type="button" data-fxratio="0.25" title="用可用资金的 25% 做保证金">25%</button>
+                <button class="btn" type="button" data-fxratio="0.5" title="用可用资金的 50% 做保证金">50%</button>
+                <button class="btn" id="fx-margin-max" type="button" title="把可用资金花到刚好够开这一笔（已预留手续费）">MAX</button>
+              </div>
+              <label class="fx-lb">杠杆 <b id="fx-lev-tx">20X</b></label>
+              <input class="fx-range" id="fx-lev" type="range" min="0" max="8" step="1" value="4" aria-label="杠杆倍数">
+              <div class="fx-ticks"><span>1X</span><span>5X</span><span>20X</span><span>50X</span><span>100X</span></div>
+              <div class="fx-calc">
+                <div><span>名义仓位 <em>CR</em></span><b id="fx-notional">0.00</b></div>
+                <div><span>折合份额 <em>按现价</em></span><b id="fx-shares">0.00</b></div>
+                <div><span>开仓手续费 <em id="fx-feerate">0.012%</em></span><b id="fx-fee">0.00 CR</b></div>
+                <div><span>预计强平距离 <em>逆向</em></span><b id="fx-sweep">0.00%</b></div>
+                <div><span>做多强平价</span><b id="fx-liq-long">0.000</b></div>
+                <div><span>做空强平价</span><b id="fx-liq-short">0.000</b></div>
+              </div>
+              <div class="fx-act">
+                <button class="btn fx-long" id="fx-long">做多 / 买入</button>
+                <button class="btn fx-short" id="fx-short">做空 / 卖出</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="fx-sec-hd">
+          <span class="fx-tabs" id="fx-tabs">
+            <button class="btn on" type="button" data-fxtab="pos">持仓 <b class="nbadge" id="fx-pos-n">0</b></button>
+            <button class="btn" type="button" data-fxtab="log">日志 <b class="nbadge" id="fx-log-n">0</b></button>
+          </span>
+          <span class="fx-sec-act" id="fx-act-pos">
+            <button class="btn" id="btn-fx-closeall">全部平仓</button>
+          </span>
+          <span class="fx-sec-act" id="fx-act-log" style="display:none">
+            <button class="btn" id="btn-fx-clearlog" title="只清这张日志，不动仓位与资金">清空日志</button>
+          </span>
+        </div>
+        <div id="fx-pane-pos"><div id="fx-pos-list"></div></div>
+        <div id="fx-pane-log" style="display:none"><div id="fx-log" class="fx-log"></div></div>
+      </div>
+    </div>

@@ -1,0 +1,41 @@
+    <!-- 虚拟对战 -->
+    <div class="pane" id="p-battle">
+      <div class="ph">
+        <div class="ph-tx">
+          <h2><span class="ph-n">07</span>虚拟对战</h2>
+          <p>编排多阵营参战编制，实时比对双方战力指标并一键发送至对话推演。</p>
+        </div>
+        <div class="ph-act">
+          <button class="btn" id="btn-battle-addcamp" title="新增参战阵营（上限 6 支）">＋ 阵营</button>
+          <button class="btn" id="btn-battle-tpl" title="编辑「开始虚拟对战」所使用的输出文案模板">✎ 文案</button>
+          <button class="btn dang" id="btn-battle-clear" title="重置为两个空白阵营">清空</button>
+        </div>
+      </div>
+      <div class="bat-top">
+        <span class="dim" id="battle-sum">—</span>
+      </div>
+
+      <div class="battle-scale" aria-hidden="true"><i class="l" id="bs-l"></i><i class="r" id="bs-r"></i><span class="mid"></span></div>
+
+      <div id="battle-camps"></div>
+
+      <div class="bat-go">
+        <button class="btn pri" id="btn-battle-go" title="按当前编成生成对战指令并发送至对话">▶ 开始虚拟对战</button>
+        <span class="dim">各参战阵营配置至少一名单位即可发起推演；触发后将自动生成战报指令并填入输入框发送。</span>
+        <span class="dim" id="battle-why"></span>
+      </div>
+
+      <div id="battle-tpl-box" style="display:none;margin-top:12px">
+        <textarea class="inp" id="battle-tpl" rows="12" spellcheck="false" aria-label="对战文案模板"
+          style="width:100%;resize:vertical;font-family:var(--font-mono);font-size:11px;line-height:1.55;margin-top:6px"></textarea>
+        <div class="row" style="margin-top:5px">
+          <button class="btn pri" id="btn-battle-tpl-save">保存</button>
+          <button class="btn" id="btn-battle-tpl-reset" title="改回出厂文案">恢复默认</button>
+          <button class="btn" id="btn-battle-tpl-close">收起</button>
+        </div>
+        <div class="note" style="margin-top:6px">实际会发出去的样子：</div>
+        <pre id="battle-tpl-prev" style="white-space:pre-wrap;word-break:break-word;margin:4px 0 0;padding:8px 10px;
+          background:var(--sunk);border:1px solid var(--line);border-radius:var(--radius-sm);font-family:var(--font-mono);font-size:11px;
+          line-height:1.55;max-height:260px;overflow:auto"></pre>
+      </div>
+    </div>

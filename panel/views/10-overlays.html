@@ -1,0 +1,26 @@
+<div id="toast" role="status" aria-live="polite" aria-atomic="false"></div>
+
+<!-- 站内对话框：确认 / 输入共用一套，键盘与读屏都能走 -->
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-t" aria-describedby="dlg-m">
+  <div class="dlg-mask" id="dlg-mask"></div>
+  <div class="dlg-bd">
+    <div class="dlg-hd"><b id="dlg-t">确认</b></div>
+    <div class="dlg-m" id="dlg-m"></div>
+    <div class="dlg-in" id="dlg-inwrap"><input class="inp" id="dlg-in" type="text" autocomplete="off" aria-label="对话框输入框"></div>
+    <div class="dlg-ft">
+      <button class="btn" type="button" id="dlg-no">取消</button>
+      <button class="btn pri" type="button" id="dlg-yes">确定</button>
+    </div>
+  </div>
+</div>
+<div id="u-tip" class="u-tip"></div>
+
+<div class="sheet" id="sheet">
+  <div class="sheet-hd">
+    <b id="sh-name">—</b>
+    <span class="chip" id="sh-form">—</span>
+    <div class="x" id="sh-x">×</div>
+  </div>
+  <div class="sheet-bd" id="sh-body"></div>
+  <div class="act" id="sh-act"></div>
+</div>

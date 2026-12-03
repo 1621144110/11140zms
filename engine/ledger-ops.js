@@ -1,0 +1,197 @@
+  /* ---------- 账本 ---------- */
+  function rosterRows(L) {
+    const d = must();
+    const rows = [];
+    for (const name of Object.keys(L.roster)) {
+      const qty = Number(L.roster[name]) || 0;
+      if (qty <= 0) continue;
+      const dd = drawnOf(L, name);
+      const u = unitInIndex(d, name);
+      if (!u) {
+        /* 自己捏的单位不在世界书里，别把它算成「世界书已变更」 */
+        const cu = customUnitDef(name);
+        if (cu) {
+          const calc = typeof unitCalc === 'function' ? unitCalc(cu) : null;
+          const cuPr = calc ? calc.price : CUSTOM_UNIT_PRICE;
+          const cuPw = calc ? calc.power : 0;
+          rows.push({
+            name: cu.name, qty: qty, price: cuPr, power: cuPw,
+            basePower: calc ? calc.basePower : cuPw,
+            stats: calc ? calc.stats : {},
+            warBonus: calc ? calc.warBonus : {},
+            work: cu.origin || '自建编制', type: '自定义单位', form: '原版', family: '',
+            rank: typeof unitTierDef === 'function' ? unitTierDef(cu.tier).name : '',
+            custom: true, drawn: dd,
+          });
+          continue;
+        }
+        rows.push({ name: name, qty: qty, price: 0, power: 0, work: '（世界书已变更）', type: '未知', form: '原版', missing: true, drawn: dd });
+        continue;
+      }
+      const warRes = typeof gaiaWarApplyStats === 'function'
+        ? gaiaWarApplyStats(u.stats, u.power)
+        : { basePower: u.power, power: u.power, stats: u.stats, bonusMap: {} };
+      rows.push({
+        name: u.name, qty: qty, price: u.price, power: warRes.power, basePower: warRes.basePower,
+        stats: warRes.stats, warBonus: warRes.bonusMap,
+        work: u.work, type: u.type, form: u.form, family: u.family, rank: u.rank || '', i: u.i,
+        drawn: dd,
+      });
+    }
+    rows.sort((a, b) => (b.price * b.qty) - (a.price * a.qty));
+    return rows;
+  }
+
+  function ledger() {
+    const L = readLedger();
+    const roster = rosterRows(L);
+    let count = 0, power = 0, listed = 0, drawnCost = 0;
+    for (const r of roster) {
+      count += r.qty;
+      power += (r.power || 0) * r.qty;
+      listed += (r.price || 0) * r.qty;
+      drawnCost += (r.drawn || 0) * LUCKY_COST;
+    }
+    return {
+      money: L.money, spent: L.spent, count: count, power: power, listed: listed,
+      drawnCost: drawnCost, drawnCount: (L.drawn ? Object.keys(L.drawn).reduce((a, k) => a + (Number(L.drawn[k]) || 0), 0) : 0),
+      roster: roster,
+    };
+  }
+
+  function recruit(i, n) {
+    const d = must();
+    const u = d.units[Number(i)];
+    if (!u) return { ok: false, msg: '条目不存在' };
+
+    const qty = Math.max(1, Math.min(9999, Math.floor(Number(n) || 1)));
+    const L = readLedger();
+    const cost = (u.price || 0) * qty;
+
+    if (cost > L.money) {
+      return { ok: false, msg: '资金不足：需要 ' + fmtMoney(cost) + ' CR，持有 ' + fmtMoney(L.money) + ' CR' };
+    }
+
+    L.money -= cost;
+    L.spent += cost;
+    L.roster[u.name] = (Number(L.roster[u.name]) || 0) + qty;
+    writeLedger(L);
+    return { ok: true, cost: cost, money: L.money, qty: qty };
+  }
+
+  function recruitByName(name, n) {
+    const d = must();
+    const u = unitInIndex(d, name);
+    if (!u) return { ok: false, msg: '该单位已不在世界书中' };
+    return recruit(u.i, n);
+  }
+
+  function refund(name, n) {
+    const d = must();
+    const want = Math.max(1, Math.floor(Number(n) || 1));
+    const L = readLedger();
+    const have = Number(L.roster[name]) || 0;
+    if (have <= 0) return { ok: false, msg: '编制中没有该单位' };
+
+    const u = unitInIndex(d, name);
+    /* 自定义单位按自建公式/手动单价退：它在世界书里查不到价。 */
+    const unitPrice = u ? (u.price || 0) : (customUnitDef(name) ? (typeof customUnitPrice === 'function' ? customUnitPrice(name) : CUSTOM_UNIT_PRICE) : 0);
+    const take = Math.min(want, have);
+
+    // 先退「花钱买的」份额（按设定价），再退抽奖来的（按实付 500），
+    // 这样任何组合下退款都不会超过实付，抽奖也没法倒卖。
+    const dd = drawnOf(L, name);
+    const drawTake = Math.max(0, take - (have - dd));
+    const paidTake = take - drawTake;
+    const back = unitPrice * paidTake + LUCKY_COST * drawTake;
+
+    if (drawTake > 0) bumpDrawn(L, name, -drawTake);
+    L.roster[name] = have - take;
+    if (L.roster[name] <= 0) delete L.roster[name];
+    L.money += back;
+    L.spent = Math.max(0, L.spent - back);
+    writeLedger(L);
+    legionPrune();
+    try { if (typeof presencePrune === 'function') presencePrune(); } catch (e) {}
+    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) {}
+    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) {}
+    return { ok: true, refund: back, money: L.money, qty: take, drawQty: drawTake };
+  }
+
+  function setMoney(n) {
+    const L = readLedger();
+    L.money = Math.max(0, Math.floor(Number(n) || 0));
+    writeLedger(L);
+    return L.money;
+  }
+
+  function addMoney(n) {
+    const L = readLedger();
+    const delta = Math.floor(Number(n) || 0);
+    L.money = Math.max(0, L.money + delta);
+    writeLedger(L);
+    return L.money;
+  }
+
+  function clearRoster() {
+    const d = must();
+    const L = readLedger();
+    let back = 0;
+    for (const name of Object.keys(L.roster)) {
+      const qty = Number(L.roster[name]) || 0;
+      if (qty <= 0) continue;
+      const u = unitInIndex(d, name);
+      const dd = drawnOf(L, name);
+      const paidQty = Math.max(0, qty - dd);
+      const pr = u ? (u.price || 0) : (customUnitDef(name) ? (typeof customUnitPrice === 'function' ? customUnitPrice(name) : CUSTOM_UNIT_PRICE) : 0);
+      back += pr * paidQty + LUCKY_COST * dd;
+    }
+    L.money += back;
+    L.spent = 0;
+    L.roster = {};
+    L.drawn = {};
+    writeLedger(L);
+    legionPrune();
+    try { if (typeof presencePrune === 'function') presencePrune(); } catch (e) {}
+    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) {}
+    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) {}
+    return { refund: back, money: L.money };
+  }
+
+  /**
+   * 幸运抽奖：花 500 CR 从全部单位里等概率抽 1 个，直接进编制。
+   * 抽到什么都算数——这是彩票，不是购物。
+   */
+  function luckyDraw(opt) {
+    const o = opt || {};
+    const d = must();
+    const L = readLedger();
+    const cost = Math.max(1, Math.floor(Number(o.cost) || LUCKY_COST));
+    if (L.money < cost) {
+      return { ok: false, msg: '资金不足：抽奖需要 ' + fmtMoney(cost) + ' CR，持有 ' + fmtMoney(L.money) + ' CR' };
+    }
+    const pool = d.units;
+    if (!pool.length) return { ok: false, msg: '当前数据库里没有可抽取的单位' };
+
+    // opt.pick 只在测试里用，正常调用一律走随机
+    const u = typeof o.pick === 'function' ? o.pick(pool) : pool[Math.floor(Math.random() * pool.length)];
+    if (!u) return { ok: false, msg: '抽奖失败：没有抽到单位' };
+
+    L.money -= cost;
+    L.spent += cost;
+    L.roster[u.name] = (Number(L.roster[u.name]) || 0) + 1;
+    bumpDrawn(L, u.name, 1);
+    writeLedger(L);
+    try { syncFab(); } catch(e){ swallow('noisy', '摆放浮窗', e); }
+
+    return {
+      ok: true,
+      unit: {
+        name: u.name, type: u.type, work: u.work, form: u.form, family: u.family,
+        price: u.price, power: u.power, i: u.i,
+      },
+      cost: cost,
+      money: L.money,
+      count: ledger().count,
+    };
+  }

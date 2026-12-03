@@ -1,0 +1,51 @@
+<div class="term" id="term">
+  <div class="hd">
+    <div class="brand">
+      <div class="dot"></div>
+      <b>招募终端</b>
+      <small id="ver">v1.0</small>
+    </div>
+    <div class="spacer"></div>
+    <div class="thm">
+      <button class="thm-btn" id="thmBtn" title="切换视觉主题"><i>&#9670;</i><span id="thmName">赛博霓虹</span></button>
+      <div class="thm-pop" id="thmPop"><div class="ti-hd">VISUAL THEME</div></div>
+    </div>
+    <div class="thm">
+      <button class="thm-btn" id="styBtn" title="切换界面风格"><i>&#9672;</i><span id="styName">液态玻璃</span></button>
+      <div class="thm-pop" id="styPop"><div class="ti-hd">UI STYLE</div></div>
+    </div>
+    <div class="cash" id="cashBox"><span>CREDITS</span><b id="cash">--</b></div>
+  </div>
+
+  <div class="tabs" id="cts" role="tablist" aria-label="任务中心" aria-orientation="vertical">
+    <button class="ctr" type="button" role="tab" id="ct-recruit" data-ct="recruit" aria-selected="true" aria-controls="sub-recruit" tabindex="0" title="招募"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16M4 11h16M4 16.5h9"/><path d="M17.5 15.5l1.6 1.6 3-3.4"/></svg></i><span class="tl">招募</span></button>
+    <button class="ctr" type="button" role="tab" id="ct-economy" data-ct="economy" aria-selected="false" aria-controls="sub-economy" tabindex="-1" title="经济"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17.5l5-6.2 3.8 3 6.2-8"/><path d="M14.4 6.3h5.1v5.1"/></svg></i><span class="tl">经济</span></button>
+    <button class="ctr" type="button" role="tab" id="ct-roster" data-ct="roster" aria-selected="false" aria-controls="sub-roster" tabindex="-1" title="编制"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.4" y="4.4" width="17.2" height="15.2" rx="2"/><path d="M3.4 9.6h17.2"/><path d="M9.6 9.6v10"/></svg></i><span class="tl">编制</span></button>
+    <button class="ctr" type="button" role="tab" id="ct-gaia" data-ct="gaia" aria-selected="false" aria-controls="sub-gaia" tabindex="-1" title="改造终端"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.4"/><ellipse cx="12" cy="12" rx="9.6" ry="3.6" transform="rotate(-24 12 12)"/></svg></i><span class="tl">改造终端</span></button>
+    <button class="ctr" type="button" role="tab" id="ct-system" data-ct="system" aria-selected="false" aria-controls="sub-system" tabindex="-1" title="系统"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v3M12 18.4v3M2.6 12h3M18.4 12h3"/><path d="M5.1 5.1l2.1 2.1M16.8 16.8l2.1 2.1M18.9 5.1l-2.1 2.1M7.2 16.8l-2.1 2.1"/></svg></i><span class="tl">系统</span></button>
+  </div>
+
+  <div class="subnav">
+    <div class="subg on" role="tablist" id="sub-recruit" aria-label="招募" aria-orientation="horizontal" data-ct="recruit">
+      <button class="tab" type="button" role="tab" id="tab-p-recruit" data-pane="p-recruit" aria-selected="true" aria-controls="p-recruit" tabindex="0" title="招募档案"><span class="tl">招募档案</span></button>
+      <button class="tab" type="button" role="tab" id="tab-p-cart" data-pane="p-cart" aria-selected="false" aria-controls="p-cart" tabindex="-1" title="购物车"><span class="tl">购物车</span><b class="tbadge" id="cart-n">0</b></button>
+    </div>
+    <div class="subg" role="tablist" id="sub-economy" aria-label="经济" aria-orientation="horizontal" data-ct="economy">
+      <button class="tab" type="button" role="tab" id="tab-p-stock" data-pane="p-stock" aria-selected="false" aria-controls="p-stock" tabindex="-1" title="股市"><span class="tl">股市</span></button>
+      <button class="tab" type="button" role="tab" id="tab-p-group" data-pane="p-group" aria-selected="false" aria-controls="p-group" tabindex="-1" title="集团系统"><span class="tl">集团系统</span><b class="tbadge" id="grp-n">0</b></button>
+    </div>
+    <div class="subg" role="tablist" id="sub-roster" aria-label="编制" aria-orientation="horizontal" data-ct="roster">
+      <button class="tab" type="button" role="tab" id="tab-p-roster" data-pane="p-roster" aria-selected="false" aria-controls="p-roster" tabindex="-1" title="编制账本"><span class="tl">编制账本</span></button>
+      <button class="tab" type="button" role="tab" id="tab-p-battle" data-pane="p-battle" aria-selected="false" aria-controls="p-battle" tabindex="-1" title="虚拟对战"><span class="tl">虚拟对战</span></button>
+    </div>
+    <div class="subg" role="tablist" id="sub-gaia" aria-label="改造终端" aria-orientation="horizontal" data-ct="gaia">
+      <button class="tab" type="button" role="tab" id="tab-p-gaia" data-pane="p-gaia" aria-selected="false" aria-controls="p-gaia" tabindex="-1" title="改造终端"><span class="tl">改造终端</span><b class="tbadge" id="ga-n">0</b></button>
+    </div>
+    <div class="subg" role="tablist" id="sub-system" aria-label="系统" aria-orientation="horizontal" data-ct="system">
+      <button class="tab" type="button" role="tab" id="tab-p-check" data-pane="p-check" aria-selected="false" aria-controls="p-check" tabindex="-1" title="结算校验"><span class="tl">结算校验</span></button>
+      <button class="tab" type="button" role="tab" id="tab-p-sync" data-pane="p-sync" aria-selected="false" aria-controls="p-sync" tabindex="-1" title="模型同步"><span class="tl">模型同步</span></button>
+    </div>
+    <button class="btn lucky" id="btn-lucky" title="花 500 CR 随机抽 1 个单位，并自动发送到对话">✦ 幸运抽奖 · 500 CR</button>
+  </div>
+
+  <div class="body">

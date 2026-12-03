@@ -1,0 +1,169 @@
+    <!-- 校验 -->
+    <div class="pane" id="p-check">
+      <div class="ph">
+        <div class="ph-tx">
+          <h2><span class="ph-n">08</span>结算校验</h2>
+          <p>核对世界书数据源与编制台账：谁被招募、花费几何、账面是否一致。</p>
+        </div>
+        <div class="ph-act">
+          <button class="btn" id="btn-sync">重新同步世界书</button>
+          <button class="btn pri" id="btn-verify">执行结算校验</button>
+        </div>
+      </div>
+      <div class="chk-cols">
+        <div class="chk-l">
+          <div class="wcard">
+            <div class="wcard-hd">
+              <h3>单位数据库</h3>
+              <span class="dim" id="wb-count">已选 0 本</span>
+              <span class="sp"></span>
+              <button class="btn" id="btn-wb-load" title="用勾选的全局世界书重建单位索引（勾几本就把几本合成一个库）">载入</button>
+              <button class="btn" id="btn-wb-pull" title="重新拉取酒馆里的全局世界书">刷新列表</button>
+            </div>
+            <div id="wb-pick" role="group" aria-label="全局世界书数据库（可多选，先勾的优先）"></div>
+            <div class="row" style="margin-top:7px">
+              <span class="led" id="opt-worldbook">数据库 —</span>
+              <span class="led" id="opt-library">条目 —</span>
+            </div>
+            <div id="checkout" style="margin-top:9px"></div>
+          </div>
+
+          <div class="wcard">
+            <div class="wcard-hd">
+              <h3>个人定制数据库</h3>
+              <span class="dim" id="mq-wb-state">未载入</span>
+              <span class="sp"></span>
+              <button class="btn" id="btn-mq-wb-load" title="用勾选的全局世界书同步载入个人定制下各世界书子模块（义体 / 天柱 / 性奴淫纹 / 名器）">载入</button>
+              <button class="btn" id="btn-mq-wb-pull" title="重新拉取酒馆里的全局世界书">刷新列表</button>
+            </div>
+            <div class="row">
+              <label class="dim" style="display:flex;align-items:center;gap:6px;font-size:10.5px;cursor:pointer;flex:1 1 auto">
+                <input type="checkbox" id="mq-wb-auto">
+                勾中即开名器世界书条目（关着的条目一并设成蓝灯）
+              </label>
+              <button class="btn" id="btn-mq-wb-sync" title="按这个聊天里勾中的名器重设世界书：勾中的开、其余关，全部设成蓝灯">立即同步</button>
+            </div>
+            <div class="dim" style="font-size:10px;margin:4px 0 6px">仅列出已挂在全局的世界书（可多选，先勾的优先，名称含「个人定制」将自动挂载）；与「个人定制 → 共用世界书读取口」实时同步，供义体、天柱、性奴淫纹、名器共用，各模块写入开关时仅改动自身条目。</div>
+            <div id="mq-wb-pick" role="group" aria-label="个人定制全局世界书（可多选，合成一个库）"></div>
+          </div>
+
+          <div class="wcard">
+            <div class="wcard-hd">
+              <h3>作品分类</h3>
+              <span class="sp"></span>
+              <span class="led" id="cl-stat">—</span>
+            </div>
+            <div class="row">
+              <span class="dim" style="align-self:center">分类方式</span>
+              <select class="sel" id="cl-mode" style="min-width:150px" aria-label="分类方式">
+                <option value="builtin">内建（读条目名）</option>
+                <option value="ai">AI 解析（副模型）</option>
+                <option value="file">文件导入（分类表）</option>
+              </select>
+              <button class="btn" id="btn-cl-run" title="把整本书的单位名一次性发给副模型，按作品归类">AI 解析分类</button>
+              <button class="btn" id="btn-cl-clear" title="忘掉这本书的分类结果（AI 与导入的都清）">清除</button>
+            </div>
+            <div class="row" style="margin-top:6px">
+              <button class="btn" id="btn-cl-import"
+                title="选一份整理好的分类表（CSV / TSV / JSON），两列：作品、单位名">导入分类文件</button>
+              <input type="file" id="cl-file" style="display:none" aria-label="选择分类文件"
+                accept=".csv,.tsv,.txt,.json,text/csv,text/tab-separated-values,application/json">
+              <button class="btn" id="btn-cl-tpl" title="查看 / 复制 / 下载分类文件模板">模板</button>
+              <span class="led" id="cl-file-mark">未导入文件</span>
+            </div>
+            <div id="cl-tpl-box" style="display:none;margin-top:6px">
+              <div class="row">
+                <select class="sel" id="cl-tpl-kind" style="min-width:200px" aria-label="分类模板格式">
+                  <option value="csv">CSV（Excel / 记事本可改）</option>
+                  <option value="json">JSON（同 AI 返回结构）</option>
+                </select>
+                <button class="btn" id="btn-cl-tpl-copy">复制</button>
+                <button class="btn" id="btn-cl-tpl-dl">下载</button>
+              </div>
+              <textarea class="inp" id="cl-tpl" rows="10" readonly spellcheck="false" aria-label="分类模板预览"
+                style="width:100%;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:11px;line-height:1.5;margin-top:5px"></textarea>
+            </div>
+            <div class="row" style="margin-top:6px">
+              <button class="btn" id="btn-cl-prompt">提示词</button>
+              <span class="led" id="cl-prompt-mark">内置默认</span>
+            </div>
+            <div id="cl-prompt-box" style="display:none;margin-top:6px">
+              <textarea class="inp" id="cl-prompt" rows="8" spellcheck="false" aria-label="分类提示词"
+                style="width:100%;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:11px;line-height:1.5"></textarea>
+              <div class="row" style="margin-top:5px">
+                <button class="btn" id="btn-cl-prompt-save">保存提示词</button>
+                <button class="btn" id="btn-cl-prompt-reset">恢复默认</button>
+              </div>
+            </div>
+            <div class="note" id="cl-note" style="display:none"></div>
+            <div id="cl-works" class="tags" style="margin-top:7px"></div>
+          </div>
+        </div>
+
+        <div class="chk-r">
+          <div class="wcard">
+            <div class="wcard-hd">
+              <h3>编制摘要</h3>
+              <span class="sp"></span>
+              <label class="led sw" title="关掉后生成时不再向 AI 注入这段摘要">
+                <input type="checkbox" id="opt-inject" class="led-cb" checked>
+                生成时注入
+              </label>
+            </div>
+            <div class="row">
+              <span class="led" id="br-mark">自动</span>
+              <span class="dim" id="br-info" style="align-self:center;flex:1 1 auto;min-width:120px">—</span>
+              <button class="btn" id="btn-br-refresh" title="按当前编制重算一遍自动摘要">刷新</button>
+              <button class="btn" id="btn-br-reset" title="丢掉自定义正文，回到每轮自动生成">恢复自动</button>
+            </div>
+            <textarea class="inp" id="br-text" rows="13" spellcheck="false" aria-label="编制摘要正文"
+              style="width:100%;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:11px;line-height:1.55;margin-top:6px"></textarea>
+            <div class="br-grid">
+              <label class="br-c"><span class="dim">位置</span>
+                <select class="sel" id="br-pos" aria-label="摘要注入位置">
+                  <option value="in_prompt">提示词内（0）</option>
+                  <option value="in_chat">对话中（1）</option>
+                  <option value="before">故事之前（2）</option>
+                  <option value="none">不发给 AI（仅扫描）</option>
+                </select>
+              </label>
+              <label class="br-c"><span class="dim">深度</span>
+                <input class="inp" id="br-depth" type="number" min="0" max="99" step="1"
+                  title="只有「对话中」用得到：数字 = 距最后一条消息往上数几层，0 = 最后一条之前">
+              </label>
+              <label class="br-c"><span class="dim">顺序</span>
+                <input class="inp" id="br-order" type="number" min="0" max="999" step="1"
+                  title="同一位置+深度+身份下多段注入按 id 字典序拼接，数字小的排前面">
+              </label>
+              <label class="br-c"><span class="dim">身份</span>
+                <select class="sel" id="br-role" aria-label="摘要注入身份">
+                  <option value="system">system</option>
+                  <option value="user">user</option>
+                  <option value="assistant">assistant</option>
+                </select>
+              </label>
+            </div>
+            <div class="row" style="margin-top:8px">
+              <label class="led sw" title="扫描世界书时把这段摘要一起带进去">
+                <input type="checkbox" id="br-scan" class="led-cb" checked>
+                参与世界书扫描
+              </label>
+              <span class="sp"></span>
+              <button class="btn" id="btn-br-save">保存</button>
+              <button class="btn glow" id="btn-br-inject" title="按当前设置立刻塞一段进上下文，不必等下一轮生成">立即注入</button>
+              <button class="btn" id="btn-br-withdraw" title="把本脚本挂上去的摘要撤掉">撤回</button>
+            </div>
+            <div class="note" id="br-tip" style="display:none"></div>
+          </div>
+
+          <div class="wcard">
+            <div class="wcard-hd">
+              <h3>解析记录</h3>
+              <span class="sp"></span>
+              <button class="btn" id="btn-cl-log-clear" title="清空下面的解析记录">清空记录</button>
+            </div>
+            <div id="cl-log"></div>
+          </div>
+        </div>
+      </div>
+    </div>

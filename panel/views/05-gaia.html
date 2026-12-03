@@ -1,0 +1,906 @@
+    <!-- 改造终端 -->
+    <div class="pane" id="p-gaia">
+      <div class="ph">
+        <div class="ph-tx">
+          <div class="ph-title-row">
+            <h2><span class="ph-n">05</span>改造终端</h2>
+            <label class="aug-test-sw" id="gaia-test-wrap" for="gaia-test-mode" title="开启后解除整个改造终端（星球改造 + 个人定制义体等）的条件、冷却、资源与费用限制，供快捷测试">
+              <input type="checkbox" id="gaia-test-mode"><span>测试模式</span>
+            </label>
+          </div>
+          <p>统筹亚空间行星重塑工程，并集成义体、枪械、自定义单位、天柱、淫纹与名器定制模块。</p>
+        </div>
+        <div class="ph-act">
+          <div class="gsub ph-seg" id="ga-sub">
+            <button class="on" data-gsub="planet">星球改造</button>
+            <button data-gsub="aug">个人定制</button>
+          </div>
+        </div>
+      </div>
+      <!-- v6.3.0：模式切换上收至页头，此栏仅在「个人定制」时展开 6 模块与身份立绘 -->
+      <div class="ga-top" id="ga-top">
+        <div class="ga-top-l">
+          <div id="aug-mod">
+            <div class="gsub sm">
+              <button class="on" data-augmod="cyber">义体</button>
+              <button data-augmod="m2">枪械</button>
+              <button data-augmod="m3">单位</button>
+            </div>
+            <div class="gsub sm">
+              <button data-augmod="pillar">天柱</button>
+              <button data-augmod="m4">性奴淫纹</button>
+              <button data-augmod="m5">名器</button>
+            </div>
+          </div>
+        </div>
+        <div class="augface">
+          <div class="fbox" id="aug-face-box"><span class="emp">?</span><img id="aug-face-img" alt=""></div>
+          <span class="fname" id="aug-face-name">—</span>
+          <span class="fwhy" id="aug-face-why"></span>
+        </div>
+      </div>
+      <div id="ga-sub-planet">
+<div id="ga-intro">
+  <div class="gi-box">
+    <p class="gi-sys">【星界共鸣：正在解析亚空间孤立坐标……】</p>
+    <p>你手中的终端骤然亮起苍白而神圣的星辉，高维几何星图在虚空中层层展开。随着一声仿佛来自宇宙初开时的遥远圣咏，你的意识降临在一片万籁俱寂的亚空间星海。</p>
+    <p>在无尽虚无的中心，一颗尚未被赋予名字的死寂行星静静悬停。它等待着它的缔造者点亮地核第一缕圣火，让海洋与山岳在你的意志下成形，直至属于这颗星球的灵魂赤足走向你的面前。</p>
+    <p class="gi-sys">【已锚定亚空间私属行星（编号：000-未命名）。】</p>
+    <p class="gi-sys">【双生路径：有生命行星（盖亚神国 · 星球女神） / 死星（天体要塞 · 星核主脑）。】</p>
+    <div class="gi-btns">
+      <button class="btn pri" id="btn-ga-intro-name">赐予星名</button>
+      <button class="btn" id="btn-ga-intro-go">踏入创世神殿</button>
+    </div>
+  </div>
+</div>
+      <div class="statbar">
+        <div><span>星体</span><b id="ga-planet-v">—</b></div>
+        <div><span>纪元</span><b id="ga-epoch">0 / 6</b></div>
+        <div id="ga-ce-box" title="点这里充能"><span>创生能量</span><b id="ga-ce">0</b></div>
+        <div><span id="ga-godc-lbl">神性结晶</span><b id="ga-godc">0</b></div>
+        <div><span>协和度</span><b id="ga-harmony">0%</b></div>
+        <div><span>总进度</span><b id="ga-total">0%</b></div>
+      </div>
+
+      <div id="ga-migrate-tip" class="note" style="display:none;margin-top:6px"></div>
+
+      <div class="toolbar-card" style="margin-top:6px">
+        <div class="row">
+          <input class="inp grow" id="ga-namein" placeholder="赐予这颗星球名字（免费；定名即开启创世纪元）" maxlength="24" aria-label="星球名称">
+          <button class="btn pri" id="btn-ga-name">定名</button>
+          <select class="sel" id="ga-planet" aria-label="行星路线" title="有生命行星孕育女神与神国；死星铸造星核主脑与天体要塞（改造开始前可切换）"></select>
+          <select class="sel" id="ga-tilt-sel" aria-label="星球倾向" title="倾向决定专属奇观、信物与意志风格；盖亚纪元末锁定"></select>
+          <button class="btn" id="btn-ga-patrol" title="生成一段巡视/降临这颗星球的剧情钩子填入输入框">星表巡视</button>
+          <button class="btn" id="btn-ga-reset">重置星球</button>
+        </div>
+      </div>
+
+      <div class="ga-subtabs" id="ga-subtabs" role="tablist" aria-label="星球改造分栏">
+        <button type="button" class="on" data-gatab="overview" role="tab" aria-selected="true">星图与纪元</button>
+        <button type="button" data-gatab="sectors" role="tab" aria-selected="false">区块与集团并网</button>
+        <button type="button" data-gatab="will" role="tab" aria-selected="false">核心意志与淬炼</button>
+        <button type="button" data-gatab="sanctum" role="tab" aria-selected="false">神国 · 特质 · 同步</button>
+      </div>
+
+      <!-- 分栏 1：星图与纪元 -->
+      <div id="ga-tab-overview" class="ga-tabpane">
+        <div class="ga-bench">
+          <div class="ga-bench-l">
+            <div class="wcard ga-shrine">
+              <div class="wcard-hd"><h3>创世神殿星图</h3><span class="sp"></span><span class="dim" id="ga-year-lbl">第 0 行星年</span></div>
+              <div class="ga-eco-wrap">
+                <div class="ga-stage">
+                  <div id="ga-globe"></div>
+                  <div class="ga-stage-cap" id="ga-globe-cap">未定名星胚</div>
+                </div>
+                <div class="ga-axes" id="ga-eco"></div>
+              </div>
+            </div>
+
+            <div class="toolbar-card" style="margin-top:10px">
+              <div class="row">
+                <button class="btn" id="btn-ga-gaze" title="免费凝视星球，凝聚 +2 CE 并触发星象片段">凝视星象</button>
+                <input class="inp grow" id="ga-pour-n" type="number" min="1" step="1" placeholder="注入多少 CE（空=全注）" aria-label="注入创生能量数量" style="min-width:130px">
+                <button class="btn pri" id="btn-ga-pour">注入能量</button>
+                <button class="btn pri" id="btn-ga-break">推进纪元</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="ga-bench-r">
+            <div class="wcard">
+              <div class="wcard-hd"><h3>当前纪元圣谕</h3><span class="sp"></span><span class="dim" id="ga-tilt-badge">原初盖亚</span></div>
+              <div id="ga-epoch-card" class="card"></div>
+            </div>
+
+            <div id="ga-anom-sec" class="wcard" style="display:none;margin-top:10px">
+              <div class="wcard-hd"><h3>亚空间异象抉择</h3></div>
+              <div id="ga-anom" class="list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 分栏 2：区块与集团并网 -->
+      <div id="ga-tab-sectors" class="ga-tabpane" style="display:none">
+        <div class="wcard">
+          <div class="wcard-hd">
+            <h3>行星区块与集团并网</h3>
+            <span class="sp"></span>
+            <span class="dim" id="ga-sec-summary">每回合自动回流 0 CE</span>
+          </div>
+          <div class="note">你在「集团系统」招募的所有建筑会自动映射部署到对应行星区块，并在集团每次回合结算时自动向星球回流创生能量与遥测加成；下方还可增建专属行星设施。</div>
+          <div id="ga-sectors" class="ga-sec-grid"></div>
+        </div>
+        <div class="wcard" style="margin-top:10px">
+          <div class="wcard-hd"><h3>建设专属行星设施</h3><span class="sp"></span><span class="dim">使用创生能量建造，最高可扩建至 Lv3</span></div>
+          <div id="ga-fac-shop" class="ga-fac-grid"></div>
+        </div>
+      </div>
+
+      <!-- 分栏 3：核心意志与淬炼 -->
+      <div id="ga-tab-will" class="ga-tabpane" style="display:none">
+        <div class="ga-bench">
+          <div class="ga-bench-l">
+            <div id="ga-feed-sec" class="wcard" style="display:none">
+              <div class="wcard-hd"><h3 id="ga-feed-title">神性胎教</h3></div>
+              <div class="note" id="ga-feed-desc">第 4 纪元起可向核心融入仓库物资；结晶总数与倾向共同决定降诞伴生信物 / 星核模块的品级。</div>
+              <div class="row" style="margin-top:6px">
+                <select class="sel grow" id="ga-feed-mat" aria-label="胎教或淬炼物资" title="融入一份物资，结晶 +1"></select>
+                <input class="inp" id="ga-feed-n" type="number" min="1" step="1" placeholder="份数（空=1）" aria-label="融入份数" style="width:110px">
+                <button class="btn pri" id="btn-ga-feed">融入核心</button>
+              </div>
+            </div>
+            <div id="ga-feed-locked" class="wcard">
+              <div class="wcard-hd"><h3>孕育与淬炼圣坛</h3></div>
+              <div class="note" id="ga-feed-locked-msg">抵达第 4 纪元「翠绿纪元」后开启孕育胎教 / 星核淬炼。</div>
+            </div>
+
+            <div id="ga-relic-sec" class="wcard" style="display:none;margin-top:10px">
+              <div class="wcard-hd"><h3 id="ga-relic-title">伴生信物</h3></div>
+              <div id="ga-relic" class="list"></div>
+            </div>
+          </div>
+
+          <div class="ga-bench-r">
+            <!-- 生命线：星球女神 -->
+            <div id="ga-god-sec" class="wcard" style="display:none">
+              <div class="wcard-hd"><h3 id="ga-god-sec-title">星球女神</h3><span class="sp"></span><select class="sel" id="ga-god-preset" aria-label="导入世界书女神预设" style="max-width:170px;display:none"></select></div>
+              <div id="ga-godbox">
+                <div class="row">
+                  <input class="inp grow" id="ga-god-name" placeholder="女神名字（必填）" maxlength="24" style="min-width:140px">
+                  <select class="sel" id="ga-god-persona" title="初始性格，决定她怎么称呼你"></select>
+                  <button class="btn pri" id="btn-ga-god-save">保存设定</button>
+                  <button class="btn" id="btn-ga-god-clear">清空</button>
+                </div>
+                <div class="row" style="margin-top:6px">
+                  <span class="dim" style="align-self:center;min-width:44px">发色</span>
+                  <select class="sel grow" id="ga-look-hair" title="发色也是这颗星球主导元素的象征"></select>
+                  <input class="inp grow" id="ga-look-hair-c" placeholder="自定义发色：颜色名或色号" maxlength="120" style="min-width:140px">
+                </div>
+                <div class="row" style="margin-top:8px">
+                  <span class="dim" style="align-self:center;min-width:44px">瞳色</span>
+                  <select class="sel grow" id="ga-look-eye" title="眼睛是星球意志的心灵视窗"></select>
+                  <input class="inp grow" id="ga-look-eye-c" placeholder="自定义瞳色：如「金红异色瞳」" maxlength="120" style="min-width:140px">
+                </div>
+                <div class="row" style="margin-top:8px">
+                  <span class="dim" style="align-self:center;min-width:44px">发型</span>
+                  <select class="sel grow" id="ga-look-style" title="发型决定初见气质"></select>
+                  <input class="inp grow" id="ga-look-style-c" placeholder="自定义发型描述" maxlength="120" style="min-width:140px">
+                </div>
+                <div class="row" style="margin-top:8px">
+                  <span class="dim" style="align-self:center;min-width:44px">种族</span>
+                  <select class="sel grow" id="ga-look-race" title="她的化身种族"></select>
+                  <input class="inp grow" id="ga-look-race-c" placeholder="自定义种族：如「兽耳狐神」「六翼天使」" maxlength="120" style="min-width:140px">
+                </div>
+                <div class="row" style="margin-top:8px">
+                  <input class="inp grow" id="ga-god-shape" placeholder="外貌补充：体型 / 身高 / 其他细节（可留空）" maxlength="400">
+                </div>
+                <div class="row" style="margin-top:6px">
+                  <input class="inp grow" id="ga-god-voice" placeholder="声音：如「像风穿过新叶，也像整颗星球在低声说话」" maxlength="200">
+                  <input class="inp grow" id="ga-god-dress" placeholder="穿着：如「月光与藤蔓织成的长裙，赤足」" maxlength="200">
+                </div>
+              </div>
+              <div id="ga-godlive" style="display:none;margin-top:10px">
+                <div class="row" style="gap:6px">
+                  <button class="btn pri" id="btn-ga-godsync" title="让副模型读最近剧情，更新她的样子、穿着、姿势与所在地点">刷新剧情状态</button>
+                </div>
+                <div id="ga-godlive-list" class="list" style="margin-top:6px"></div>
+                <div class="note" id="ga-godlive-tip" style="margin-top:6px;display:none"></div>
+              </div>
+            </div>
+
+            <!-- 死星线：星核主脑 -->
+            <div id="ga-core-sec" class="wcard" style="display:none">
+              <div class="wcard-hd"><h3 id="ga-core-sec-title">星核主脑</h3><span class="sp"></span><select class="sel" id="ga-core-preset" aria-label="导入世界书星核预设" style="max-width:170px;display:none"></select></div>
+              <div id="ga-corebox">
+                <div class="row">
+                  <input class="inp grow" id="ga-core-name" placeholder="主脑代号（必填，如：天枢-01）" maxlength="24" style="min-width:140px">
+                  <select class="sel" id="ga-core-persona" title="主脑逻辑人格与对你的称呼"></select>
+                  <button class="btn pri" id="btn-ga-core-save">保存规格</button>
+                  <button class="btn" id="btn-ga-core-clear">清空</button>
+                </div>
+                <div class="row" style="margin-top:6px">
+                  <span class="dim" style="align-self:center;min-width:56px">星体外壳</span>
+                  <select class="sel grow" id="ga-core-hull"></select>
+                  <input class="inp grow" id="ga-core-hull-c" placeholder="自定义外壳描述" maxlength="120" style="min-width:140px">
+                </div>
+                <div class="row" style="margin-top:8px">
+                  <span class="dim" style="align-self:center;min-width:56px">主炮武装</span>
+                  <select class="sel grow" id="ga-core-cannon"></select>
+                  <input class="inp grow" id="ga-core-cannon-c" placeholder="自定义主炮规格" maxlength="120" style="min-width:140px">
+                </div>
+                <div class="row" style="margin-top:8px">
+                  <span class="dim" style="align-self:center;min-width:56px">推进核心</span>
+                  <select class="sel grow" id="ga-core-engine"></select>
+                  <input class="inp grow" id="ga-core-engine-c" placeholder="自定义推进核心" maxlength="120" style="min-width:140px">
+                </div>
+                <div class="row" style="margin-top:8px">
+                  <span class="dim" style="align-self:center;min-width:56px">辅助阵列</span>
+                  <select class="sel grow" id="ga-core-matrix"></select>
+                  <input class="inp grow" id="ga-core-matrix-c" placeholder="自定义辅助阵列" maxlength="120" style="min-width:140px">
+                </div>
+                <div class="row" style="margin-top:8px">
+                  <input class="inp grow" id="ga-core-voice" placeholder="声纹风格：如「清冷交响合成音，毫无情绪波澜」" maxlength="200">
+                </div>
+                <div class="row" style="margin-top:6px">
+                  <input class="inp grow" id="ga-core-note" placeholder="附加最高协议或外貌细节（可留空）" maxlength="400">
+                </div>
+              </div>
+            </div>
+
+            <div id="ga-will-locked" class="wcard">
+              <div class="wcard-hd"><h3>核心意志锚点</h3></div>
+              <div class="note" id="ga-will-locked-msg">抵达第 5 纪元「盖亚纪元·灵脉构筑」后，星球意志 / 星核主脑将苏醒并开放塑形定制。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 分栏 4：神国 · 特质 · 世界书同步 -->
+      <div id="ga-tab-sanctum" class="ga-tabpane" style="display:none">
+        <div class="wcard" id="ga-wb-bar">
+          <div class="wcard-hd">
+            <h3>世界书蓝灯同步（星球档案 &amp; 核心意志）</h3>
+            <span class="sp"></span>
+            <span class="dim" id="ga-wb-state">尚未配置世界书</span>
+          </div>
+          <div class="row" style="margin-top:4px">
+            <label class="dim" style="display:flex;align-items:center;gap:6px;font-size:11px;cursor:pointer">
+              <input type="checkbox" id="ga-wb-auto"> 自动将星球与女神/星核写入所选世界书蓝灯常驻（仅管理专属条目，绝不误伤原有条目）
+            </label>
+            <span class="sp"></span>
+            <button class="btn" id="btn-ga-wb-toggle" type="button" aria-expanded="false">选择世界书</button>
+            <button class="btn pri" id="btn-ga-wb-sync" type="button">立即同步蓝灯</button>
+          </div>
+          <div id="ga-wb-panel" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--line3)">
+            <div class="row" style="margin-bottom:6px">
+              <span class="dim grow" style="font-size:10.5px">勾选用于常驻蓝灯同步的全局世界书（开启同步后，编制摘要会自动瘦身避免重复占 Token）；同书内的 <code>&lt;gaia_preset&gt;</code> 条目也会一并载入为可选预设。</span>
+              <button class="btn" id="btn-ga-wb-pull" type="button">刷新列表</button>
+              <button class="btn pri" id="btn-ga-wb-load" type="button">载入并同步</button>
+            </div>
+            <div id="ga-wb-pick" role="group" aria-label="星球档案世界书多选列表"></div>
+          </div>
+        </div>
+
+        <div id="ga-godside" class="wcard" style="display:none;margin-top:10px">
+          <div class="wcard-hd"><h3 id="ga-godside-title">神国圣域</h3></div>
+          <div class="statbar">
+            <div><span id="ga-faith-lbl">信仰</span><b id="ga-faith">0</b></div>
+            <div><span>待收</span><b id="ga-faith-pend">0</b></div>
+            <div><span>每小时</span><b id="ga-faith-rate">0</b></div>
+            <div><span>封顶</span><b id="ga-faith-cap">24 小时</b></div>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <button class="btn pri" id="btn-ga-harvest">收取产出</button>
+            <button class="btn" id="btn-ga-exchange" title="1 点信仰/算力凝成 3 CE">转化能量</button>
+          </div>
+          <div class="sec" id="ga-war-hd">八相战争星轮 · 九维常驻赐福</div>
+          <div class="ga-war-wrap" id="ga-war-wrap">
+            <div class="ga-war-wheel" id="ga-war-wheel"></div>
+            <div class="ga-war-info" id="ga-war-info"></div>
+          </div>
+          <div class="sec" id="ga-bless-hd">神国赐福</div>
+          <div id="ga-blessings" class="ga-fac-grid"></div>
+          <div class="sec" id="ga-wonders-hd">奇观圣迹</div>
+          <div id="ga-wonders" class="list"></div>
+        </div>
+
+        <div class="ga-bench" style="margin-top:10px">
+          <div class="ga-bench-l">
+            <div class="wcard">
+              <div class="wcard-hd"><h3>行星特质铭牌</h3><span class="sp"></span><span class="dim" id="ga-trait-cnt">0 项特质</span></div>
+              <div id="ga-traits" class="ga-trait-grid"></div>
+            </div>
+          </div>
+          <div class="ga-bench-r">
+            <div class="wcard">
+              <div class="wcard-hd"><h3>世界事件编年史</h3></div>
+              <div id="gaevents" class="list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="ga-charge" style="display:none">
+        <div class="ga-mask"></div>
+        <div class="ga-pop">
+          <div class="row" style="justify-content:space-between">
+            <b>充能 · 创生能量</b>
+            <button class="btn" id="btn-ga-charge-x">关闭</button>
+          </div>
+          <div class="note" style="margin-top:6px">1 CE = 100 CR；献祭集团仓库物资按估值 ×1.5 折算，且物资名称会塑造星球倾向（科技 / 魔法 / 血肉）。</div>
+          <div class="row" style="margin-top:10px">
+            <input class="inp" id="ga-cr" type="number" min="1" step="1" placeholder="要换多少 CE" style="width:140px">
+            <button class="btn pri" id="btn-ga-cr" title="1 CE = 100 CR 固定汇率">用 CR 兑换</button>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <select class="sel grow" id="ga-mat" title="从集团仓库存量里挑一样献祭"></select>
+            <input class="inp" id="ga-mat-n" type="number" min="0" step="any" placeholder="数量（空=全献）" style="width:150px">
+            <button class="btn" id="btn-ga-mat" title="按物资估值 ×1.5 折成创生能量">献祭物资</button>
+          </div>
+        </div>
+      </div>
+      </div>
+
+      <div id="ga-sub-aug" style="display:none">
+      <div class="toolbar-card" id="cwb-bar" style="margin:6px 0 8px">
+        <div class="row">
+          <span class="dim" style="font-weight:600;color:var(--ink-hi)">个人定制共用世界书</span>
+          <span class="dim grow" id="cwb-state" style="font-size:10.5px">尚未载入全局世界书</span>
+          <button class="btn" id="btn-cwb-toggle" type="button" aria-expanded="false">选择世界书</button>
+          <button class="btn" id="btn-cwb-reload" type="button" title="从已勾选的全局世界书重新读取义体 / 天柱 / 性奴淫纹 / 名器条目">重读全部</button>
+        </div>
+        <div id="cwb-panel" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--line3)">
+          <div class="row" style="margin-bottom:6px">
+            <span class="dim grow" style="font-size:10px">仅列出已挂在全局的世界书（可多选，先勾的优先，名称含「个人定制」将自动挂载）；义体、天柱、性奴淫纹与名器共用此处载入的数据源。</span>
+            <button class="btn" id="btn-cwb-pull" type="button">刷新列表</button>
+            <button class="btn pri" id="btn-cwb-load" type="button">载入选中</button>
+          </div>
+          <div id="cwb-pick" role="group" aria-label="个人定制共用世界书（可多选，先勾的优先）"></div>
+        </div>
+      </div>
+
+      <div id="aug-mod-cyber">
+        <div class="statbar">
+          <div><span>已装义体</span><b id="aug-worn">0/12</b></div>
+          <div><span>强化合计</span><b id="aug-bonus">0</b></div>
+          <div><span>可做品级</span><b id="aug-tier">普通</b></div>
+          <div><span>世界书义体</span><b id="aug-wb-cnt">0</b></div>
+          <div><span>候选改装</span><b id="aug-pool">0</b></div>
+          <div><span>当前余额</span><b id="aug-money">0</b></div>
+        </div>
+
+        <div class="toolbar-card" style="margin-top:6px">
+          <div class="row">
+            <button class="btn pri" id="btn-aug-catalog" title="从个人定制共用世界书中浏览并选装义体">从世界书选装</button>
+            <button class="btn" id="btn-aug-scan" title="让副模型读最近剧情，现编 3-4 件现在能做的改装">扫描可用改装</button>
+            <span class="dim" style="align-self:center">材料</span>
+            <select class="sel grow" id="aug-mat" title="装配要吃掉一份仓库物资来定材质"></select>
+            <button class="btn" id="btn-aug-reset" title="拆掉全部义体并清空候选，不退钱也不退材料">清空改装</button>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <div class="note" id="aug-db" style="margin:0;flex:1 1 auto">尚未读取世界书义体条目</div>
+            <label class="dim" style="display:flex;align-items:center;gap:6px;font-size:10.5px;cursor:pointer">
+              <input type="checkbox" id="aug-wb-auto">装配即同步激活对应世界书条目（同步设为常驻蓝灯）</label>
+            <button class="btn" id="btn-aug-wb-sync">立即同步</button>
+          </div>
+        </div>
+        <div class="note" id="augtip" style="margin-top:6px;display:none"></div>
+
+        <div class="augmap">
+          <div class="augcol" id="aug-col-l"></div>
+          <div class="augmid">
+
+            <svg class="augfig" viewBox="0 0 180 330" role="img" aria-label="义体全身神经拓扑图（点击部位可快速选装）">
+              <!-- 背景校准准星与拓扑标尺 -->
+              <g class="holo-grid" aria-hidden="true">
+                <circle cx="90" cy="93" r="24" stroke-dasharray="3 3"/>
+                <circle cx="90" cy="93" r="40" stroke-dasharray="2 5" opacity=".7"/>
+                <line x1="90" y1="6" x2="90" y2="324" stroke-dasharray="2 4"/>
+                <line x1="16" y1="34" x2="36" y2="34"/>
+                <line x1="144" y1="34" x2="164" y2="34"/>
+                <line x1="12" y1="93" x2="32" y2="93"/>
+                <line x1="148" y1="93" x2="168" y2="93"/>
+                <line x1="16" y1="183" x2="38" y2="183"/>
+                <line x1="142" y1="183" x2="164" y2="183"/>
+                <line x1="28" y1="315" x2="152" y2="315" stroke-dasharray="2 3" opacity=".65"/>
+              </g>
+
+              <!-- 躯干：肩胛 / 胸甲 / 腹肌分段 / 骨盆底盘 -->
+              <g class="aug-zone" data-augslot="torso">
+                <title>躯干槽位 · 点击选装</title>
+                <path class="bod" d="M 76 64 C 63 65 51 70 46 79 L 55 112 L 70 134 L 110 134 L 125 112 L 134 79 C 129 70 117 65 104 64 Z"/>
+                <path class="bod" d="M 70 137 L 110 137 L 107 161 L 114 172 L 104 183 L 76 183 L 66 172 L 73 161 Z"/>
+                <!-- 锁骨与胸甲折线 -->
+                <path class="rib" d="M 52 78 L 76 70 L 90 74 L 104 70 L 128 78"/>
+                <path class="rib" d="M 56 105 L 74 111 L 85 106 M 124 105 L 106 111 L 95 106"/>
+                <path class="rib" d="M 64 119 L 76 125 L 104 125 L 116 119"/>
+                <!-- 腹甲分段与骨盆 -->
+                <line class="rib" x1="74" y1="144" x2="106" y2="144"/>
+                <line class="rib" x1="75" y1="152" x2="105" y2="152"/>
+                <line class="rib" x1="76" y1="160" x2="104" y2="160"/>
+                <polyline class="rib" points="69,170 84,178 96,178 111,170"/>
+                <circle class="node" cx="62" cy="76" r="2"/>
+                <circle class="node" cx="118" cy="76" r="2"/>
+              </g>
+
+              <!-- 头部：流线型颅壳 / 神经接口 / 颈部作动环 -->
+              <g class="aug-zone" data-augslot="head">
+                <title>头部槽位 · 点击选装</title>
+                <path class="bod" d="M 90 14 C 78 14 73 23 74 35 C 74 44 79 51 84 55 L 96 55 C 101 51 106 44 106 35 C 107 23 102 14 90 14 Z"/>
+                <path class="bod" d="M 81 56 L 99 56 L 103 65 L 77 65 Z"/>
+                <!-- 颅顶装甲接缝与下颌折线 -->
+                <path class="rib" d="M 82 17 L 90 24 L 98 17"/>
+                <path class="rib" d="M 76 41 L 84 48 L 96 48 L 104 41"/>
+                <line class="rib" x1="80" y1="60.5" x2="100" y2="60.5"/>
+                <circle class="node" cx="74.5" cy="34" r="2.1"/>
+                <circle class="node" cx="105.5" cy="34" r="2.1"/>
+              </g>
+
+              <!-- 眼部：环绕式战术光学目镜 -->
+              <g class="aug-zone" data-augslot="eye">
+                <title>眼部槽位 · 点击选装</title>
+                <path class="bod" d="M 75 30 L 84 32 L 96 32 L 105 30 L 103 36 L 95 37.5 L 85 37.5 L 77 36 Z"/>
+                <circle class="node" cx="83" cy="34.2" r="2"/>
+                <circle class="node" cx="97" cy="34.2" r="2"/>
+                <line class="rib" x1="86" y1="34.5" x2="94" y2="34.5"/>
+              </g>
+
+              <!-- 双臂：肩甲 / 肘关节伺服 / 义肢前臂 / 机械手掌 -->
+              <g class="aug-zone" data-augslot="arms">
+                <title>双臂槽位 · 点击选装</title>
+                <!-- 左臂 -->
+                <path class="bod" d="M 44 78 C 35 81 31 89 31 100 L 35 127 L 44 126 L 48 99 Z"/>
+                <path class="bod" d="M 34 137 L 43 138 L 39 174 L 30 172 Z"/>
+                <path class="bod" d="M 29 176 L 39 177 L 37 195 L 30 196 L 26 186 Z"/>
+                <circle class="node" cx="38.5" cy="131.5" r="4"/>
+                <line class="rib" x1="33" y1="103" x2="46" y2="105"/>
+                <line class="rib" x1="34" y1="146" x2="32" y2="167"/>
+                <!-- 右臂 -->
+                <path class="bod" d="M 136 78 C 145 81 149 89 149 100 L 145 127 L 136 126 L 132 99 Z"/>
+                <path class="bod" d="M 146 137 L 137 138 L 141 174 L 150 172 Z"/>
+                <path class="bod" d="M 151 176 L 141 177 L 143 195 L 150 196 L 154 186 Z"/>
+                <circle class="node" cx="141.5" cy="131.5" r="4"/>
+                <line class="rib" x1="147" y1="103" x2="134" y2="105"/>
+                <line class="rib" x1="146" y1="146" x2="148" y2="167"/>
+              </g>
+
+              <!-- 双腿：大腿装甲 / 膝部作动环 / 小腿结构 / 战术足部 -->
+              <g class="aug-zone" data-augslot="legs">
+                <title>双腿槽位 · 点击选装</title>
+                <!-- 左腿 -->
+                <path class="bod" d="M 65 176 L 84 186 L 80 235 L 65 235 L 60 196 Z"/>
+                <path class="bod" d="M 65 247 L 80 247 L 76 297 L 66 297 L 62 264 Z"/>
+                <path class="bod" d="M 65 300 L 77 300 L 80 315 L 56 315 L 59 307 Z"/>
+                <circle class="node" cx="72.5" cy="240.5" r="4.5"/>
+                <line class="rib" x1="63" y1="205" x2="81" y2="208"/>
+                <line class="rib" x1="65" y1="262" x2="78" y2="260"/>
+                <line class="rib" x1="66" y1="280" x2="77" y2="279"/>
+                <!-- 右腿 -->
+                <path class="bod" d="M 115 176 L 96 186 L 100 235 L 115 235 L 120 196 Z"/>
+                <path class="bod" d="M 115 247 L 100 247 L 104 297 L 114 297 L 118 264 Z"/>
+                <path class="bod" d="M 115 300 L 103 300 L 100 315 L 124 315 L 121 307 Z"/>
+                <circle class="node" cx="107.5" cy="240.5" r="4.5"/>
+                <line class="rib" x1="117" y1="205" x2="99" y2="208"/>
+                <line class="rib" x1="115" y1="262" x2="102" y2="260"/>
+                <line class="rib" x1="114" y1="280" x2="103" y2="279"/>
+              </g>
+
+              <!-- 循环：胸心反应堆与动脉导管网络 -->
+              <g class="aug-zone" data-augslot="circ">
+                <title>循环槽位 · 点击选装</title>
+                <polyline class="spine" points="90,55 90,84"/>
+                <polyline class="spine" points="90,102 90,164 77,178"/>
+                <polyline class="spine" points="90,164 103,178"/>
+                <polyline class="spine" points="83,87 72,77 56,82 40,86"/>
+                <polyline class="spine" points="97,87 108,77 124,82 140,86"/>
+                <circle class="rib aug-core-ring" cx="90" cy="93" r="9"/>
+                <polygon class="bod" points="90,86 96,90 96,96 90,100 84,96 84,90"/>
+                <circle class="node" cx="90" cy="93" r="3"/>
+              </g>
+            </svg>
+            <div class="augmidnum" id="aug-fig-bonus">0<i>+</i></div>
+            <div class="augmidtxt">强 化 合 计</div>
+            <div class="augmidtxt" id="aug-fig-tier">可做 · 普通</div>
+          </div>
+          <div class="augcol" id="aug-col-r"></div>
+        </div>
+
+        <div class="wcard" id="aug-sets-card" style="margin-top:10px">
+          <div class="wcard-hd">
+            <h3>义体套装（世界书识别 · 条件满足可一键植入）</h3>
+            <span class="dim" id="aug-sets-cnt" style="font-size:10.5px">0 套</span>
+          </div>
+          <div id="aug-sets-list"></div>
+        </div>
+
+        <div class="aug-bench">
+          <div class="aug-bench-l">
+            <div class="wcard">
+              <div class="wcard-hd"><h3>属性加成</h3></div>
+              <div class="augstat" id="aug-stats"></div>
+            </div>
+            <div class="wcard">
+              <div class="wcard-hd"><h3>改装日志</h3></div>
+              <div class="list" id="aug-log"></div>
+            </div>
+          </div>
+          <div class="aug-bench-r">
+            <div class="wcard">
+              <div class="wcard-hd"><h3>候选改装（副模型按剧情现编）</h3></div>
+              <div class="list" id="aug-pool-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+            <div id="aug-mod-m2" style="display:none">
+        <div class="gunsplit">
+          <div class="gunleft">
+            <div class="gunfig-box" id="gun-fig-box"></div>
+            <div class="statbar gunstat">
+              <div><span>枪名</span><b class="ph" id="gun-name-v">—</b></div>
+              <div><span>种类</span><b class="ph" id="gun-cat-v">—</b></div>
+              <div><span>击发</span><b class="ph" id="gun-mode-v">—</b></div>
+              <div><span>评级</span><b class="ph" id="gun-grade-v">—</b></div>
+              <div><span>弹种</span><b class="ph" id="gun-ammo-v">—</b></div>
+              <div><span>附魔</span><b class="ph" id="gun-ench-v">—</b></div>
+              <div><span>涂装</span><b class="ph" id="gun-skin-v">—</b></div>
+            </div>
+            <div class="note" id="gun-tip" style="margin-top:8px;display:none"></div>
+          </div>
+
+          <div class="gunright">
+            <div class="gtabs" id="gun-tabs">
+              <button class="on" data-gtab="core">基础机匣</button>
+              <button data-gtab="ammo">弹药与附魔</button>
+              <button data-gtab="parts">战术配件</button>
+              <button data-gtab="skin">核心涂装</button>
+            </div>
+
+            <div id="gun-panes">
+              <div class="gpane on" data-gpane="core">
+                <div class="row">
+                  <span class="glab">名称</span>
+                  <input class="inp grow" id="gun-name" placeholder="输入自定义武器名称（如「终末钟摆」）" maxlength="20" style="max-width:280px">
+                </div>
+                <div class="row">
+                  <span class="glab">种类</span>
+                  <select class="sel grow" id="gun-cat" title="选定枪械制式及对应结构"></select>
+                </div>
+                <div class="row">
+                  <span class="glab">击发</span>
+                  <select class="sel grow" id="gun-mode" title="全自动 / 半自动 / 三发点射"></select>
+                </div>
+                <div class="row">
+                  <span class="glab">评级</span>
+                  <select class="sel grow" id="gun-grade" title="武器工艺品级划分（EX 至 D）"></select>
+                </div>
+                <div class="note" id="gun-body-tip" style="margin-top:8px;display:none"></div>
+              </div>
+
+              <div class="gpane" data-gpane="ammo">
+                <div class="row">
+                  <span class="glab">弹种</span>
+                  <select class="sel grow" id="gun-ammo" title="配装常规或特种弹药制式（共十型，单次配装一种）"></select>
+                </div>
+                <div class="note" id="gun-ammo-desc" style="margin-top:8px;display:none"></div>
+                <div class="gpane-hd">以太附魔　</div>
+                <div class="note" id="gun-ench-tip" style="margin-top:6px;display:none"></div>
+                <div class="list" id="gun-ench-list" style="margin-top:8px"></div>
+              </div>
+
+              <div class="gpane" data-gpane="parts">
+                
+                <div id="gun-part-rows"></div>
+              </div>
+
+              <div class="gpane" data-gpane="skin">
+                <div class="row">
+                  <span class="glab">预设</span>
+                  <select class="sel grow" id="gun-skin-preset" title="选择内置通用涂装方案并立即应用"></select>
+                </div>
+                <div id="gun-preset-card" style="margin-top:8px"></div>
+                <div class="note" id="gun-skin-tip" style="margin-top:8px;display:none"></div>
+                <div class="row" style="margin-top:8px">
+                  <button class="btn" id="btn-gun-recast" title="展开重构协议并指定自定义参数，由副模型生成定制涂装方案">自定义重铸</button>
+                  
+                </div>
+                <div class="list" id="gun-skin-list" style="margin-top:8px"></div>
+              </div>
+            </div>
+
+            <!-- 重构协议抽屉：默认收起。点「自定义重铸」才滑出，不占主界面的配枪专注感。 -->
+            <div class="gdrawer" id="gun-drawer">
+              <div class="gdrawer-hd">
+                <span class="gdrawer-t">重构协议</span>
+                
+                <button class="btn" id="btn-gun-drawer-close" title="收起协议面板">收起</button>
+              </div>
+              <div class="row" style="margin-top:8px">
+                <input class="inp grow" id="gun-skin-req" placeholder="输入外观构想与涂装参数（如「哑光黑配猩红导能纹路」）" maxlength="200">
+                <button class="btn pri" id="btn-gun-skin" title="依据当前武器配置、重构参数及近期上下文生成 4 套涂装方案">矩阵解析</button>
+              </div>
+              
+            </div>
+          </div>
+        </div>
+
+        <div class="row gunfoot">
+          <button class="btn" id="btn-gun-narrate" title="将当前武器规格与外观描述整理为文段并写入输入框">转录成文</button>
+          <button class="btn" id="btn-gun-reset" title="清空当前枪械名称、制式、弹药、配件、评级及涂装">拆解归零</button>
+        </div>
+      </div>
+      <div id="aug-mod-m3" style="display:none">
+        <div class="unbar toolbar-card">
+          <div class="untabs" id="un-tabs"></div>
+          <div class="row" style="margin-top:6px;flex-wrap:wrap">
+            <button class="btn" id="btn-un-new">新建单位</button>
+            <button class="btn" id="btn-un-copy">复制</button>
+            <button class="btn" id="btn-un-rename">重命名</button>
+            <button class="btn dang" id="btn-un-del">删除</button>
+            <input class="inp grow" id="un-req" placeholder="用自然语言描述你想捏的单位（例：穿红白巫女服的灵能反器材狙击手小队）" maxlength="400" style="min-width:180px">
+            <button class="btn pri" id="btn-un-gen" title="按自然语言需求由副模型生成全题材兵种设定">AI 一句话捏兵</button>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <label class="dim" style="display:flex;align-items:center;gap:6px;font-size:10.5px;cursor:pointer;flex:1 1 auto">
+              <input type="checkbox" id="un-wb-auto">已入编或设常驻的自建单位自动写蓝灯世界书（共用上方世界书）</label>
+            <button class="btn" id="btn-un-wb-sync" type="button">立即同步蓝灯</button>
+          </div>
+        </div>
+
+        <div class="unsplit">
+          <div class="unleft">
+            <div class="uncard">
+              <div class="uncard-hd"><b>① 身份名片与题材原型</b><span>不限题材 · 支持一键套用或世界书预设</span></div>
+              <div class="unrow-grid">
+                <div>
+                  <div class="row"><span class="unlab">单位番号</span><input class="inp grow" id="un-name" placeholder="例：圣辉银月骑士团" maxlength="28"></div>
+                  <div class="row" style="margin-top:5px"><span class="unlab">所属势力</span><input class="inp grow" id="un-origin" placeholder="所属阵营 / 组织 / 次元" maxlength="28"></div>
+                  <div class="row" style="margin-top:5px"><span class="unlab">战吼格言</span><input class="inp grow" id="un-cry" placeholder="作战口号或铭文（选填）" maxlength="32"></div>
+                </div>
+                <div>
+                  <div class="row" style="margin-bottom:3px"><span class="unlab">背景简介</span><span class="dim" id="un-bio-n" style="margin-left:auto;font-size:9.5px">0 / 600</span></div>
+                  <textarea class="inp" id="un-bio" rows="3" maxlength="600" style="width:100%;resize:vertical;line-height:1.5" placeholder="简要记录起源、战法或特色。"></textarea>
+                </div>
+              </div>
+              <div class="upresets" id="un-presets"></div>
+            </div>
+
+            <div class="uncard">
+              <div class="uncard-hd"><b>② 题材 · 量级 · 评级 · 定位</b><span>九维面板按评级系数与定位生成，战力走统一公式（OFF × DEF）</span></div>
+              <div style="font-size:10px;color:var(--dim);margin-bottom:4px">题材风味（影响词条推荐排序）</div>
+              <div class="unchips" id="un-themes"></div>
+              <div class="unrow-grid" style="margin-top:8px">
+                <div>
+                  <div style="font-size:10px;color:var(--dim);margin-bottom:4px">编制量级</div>
+                  <div class="unchips" id="un-scales"></div>
+                </div>
+                <div>
+                  <div style="font-size:10px;color:var(--dim);margin-bottom:4px">强度评级</div>
+                  <div class="unchips" id="un-tiers"></div>
+                </div>
+              </div>
+              <div style="font-size:10px;color:var(--dim);margin:8px 0 4px">战场定位（最多选 2 项）</div>
+              <div class="unchips" id="un-roles"></div>
+            </div>
+
+            <div class="uncard">
+              <div class="uncard-hd"><b>③ 核心武装 · 特性词条 · 横向联动</b><span id="un-tag-cnt">0 / 12 条</span></div>
+              <div class="untag-list" id="un-tags"></div>
+              <div class="row" style="margin-bottom:8px;flex-wrap:wrap">
+                <input class="inp" id="un-tag-name" placeholder="自建武装 / 特性短名（如「裂空灵能刃」）" maxlength="24" style="flex:1 1 150px">
+                <input class="inp grow" id="un-tag-desc" placeholder="一句话机制说明（选填）" maxlength="120" style="flex:2 1 180px">
+                <button class="btn pri" id="btn-un-tag-add" type="button">添加词条</button>
+              </div>
+              <div style="font-size:10px;color:var(--dim);margin-bottom:4px">精选跨题材代表词条（点选装上 / 再点卸下）</div>
+              <div class="unchips" id="un-tag-pool"></div>
+              <div class="row" style="margin-top:9px;padding-top:7px;border-top:1px dashed var(--line3);flex-wrap:wrap;gap:10px">
+                <label class="dim" style="display:inline-flex;align-items:center;gap:5px;font-size:10.5px;cursor:pointer">
+                  <input type="checkbox" id="un-link-gun"><span id="un-link-gun-lbl">配发定制枪械</span></label>
+                <label class="dim" style="display:inline-flex;align-items:center;gap:5px;font-size:10.5px;cursor:pointer">
+                  <input type="checkbox" id="un-link-gaia"><span id="un-link-gaia-lbl">协同亚空间星球序列</span></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="unright">
+            <div class="unboard">
+              <div class="unbd-hd"><span>战术与造价卡</span><span id="un-v-test" class="chip acc" style="display:none">测试模式</span></div>
+              <div class="unbd-row"><span>单位</span><b id="un-v-name">—</b></div>
+              <div class="unbd-row"><span>题材</span><b id="un-v-theme">—</b></div>
+              <div class="unbd-row"><span>量级</span><b id="un-v-scale">—</b></div>
+              <div class="unbd-row"><span>评级</span><b id="un-v-tier">—</b></div>
+              <div class="unbd-row"><span>定位</span><b id="un-v-role">—</b></div>
+              <div class="unbd-row"><span>已入编</span><b id="un-v-owned">0</b></div>
+              <div class="unbd-stats">
+                <div class="unbd-stat">
+                  <label>单体战力 POWER</label>
+                  <div class="val" id="un-v-pow">0</div>
+                  <input class="inp" id="un-pow-man" type="number" min="0" step="10" placeholder="自动 · 可手填">
+                </div>
+                <div class="unbd-stat">
+                  <label>招募单价 CR</label>
+                  <div class="val" id="un-v-price">0</div>
+                  <input class="inp" id="un-price-man" type="number" min="0" step="100" placeholder="自动 · 可改价">
+                </div>
+              </div>
+              <div class="note" id="un-v-formula" style="margin:2px 0 6px;font-size:10px;line-height:1.45"></div>
+              <div class="unbd-bio" id="un-v-bio"><em>暂无背景记录。</em></div>
+              <div class="unbd-act">
+                <button class="btn" id="btn-un-pin" type="button">设为蓝灯常驻：关</button>
+                <button class="btn pri" id="btn-un-cart" type="button">加入购物车</button>
+                <button class="btn pri" id="btn-un-test-rec" type="button" style="display:none">⚡ 测试模式 · 0 CR 直入编制</button>
+                <button class="btn" id="btn-un-narrate" type="button">写进输入框</button>
+              </div>
+              <div class="unbd-mini">
+                <button class="btn" id="btn-un-save" type="button">存图鉴</button>
+                <button class="btn" id="btn-un-load" type="button">调回</button>
+                <button class="btn" id="btn-un-dump" type="button">导出</button>
+                <button class="btn" id="btn-un-import" type="button">导入</button>
+              </div>
+              <textarea class="inp" id="un-io" rows="4" style="width:100%;margin-top:6px;display:none;resize:vertical;
+                font-family:ui-monospace,Consolas,monospace;font-size:10.5px;line-height:1.5"
+                placeholder="导出 JSON 见此；导入时请粘贴 JSON 后点「导入」。"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="aug-mod-pillar" style="display:none">
+        <div class="statbar gunstat pilstat">
+          <div><span>长度</span><b id="pil-len-v" class="ph">—</b></div>
+          <div><span>粗度与尺寸</span><b id="pil-girth-v" class="ph">—</b></div>
+          <div><span>外观</span><b id="pil-form-v" class="ph">—</b></div>
+          <div><span>高维精流</span><b id="pil-semen-v" class="ph">—</b></div>
+          <div><span>特殊功能</span><b id="pil-func-v">0/0</b></div>
+        </div>
+
+        <div class="toolbar-card" style="margin-top:8px">
+          <div class="row">
+            <div class="note" id="pil-db" style="margin:0;flex:1 1 auto">尚未读取世界书天柱条目</div>
+            <button class="btn" id="btn-pil-reload" type="button" title="通过个人定制共用世界书读取口重新读取全部天柱条目">重读世界书条目</button>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <label class="dim" style="display:flex;align-items:center;gap:6px;font-size:10.5px;cursor:pointer;flex:1 1 auto">
+              <input type="checkbox" id="pil-wb-auto">选中即同步激活对应世界书条目（同步设为常驻蓝灯）</label>
+            <button class="btn" id="btn-pil-wb-sync" type="button">立即同步</button>
+          </div>
+          <div class="dim" style="font-size:10px;margin:4px 0 0">插件不内置天柱预设；全部规格由个人定制共用读取口载入（格式参见 docs/天柱模板.txt），同步开关仅作用于天柱条目。</div>
+        </div>
+
+        <div class="pil-cards">
+          <div class="pcard">
+            <div class="pcard-hd"><b>01 · 长度</b><i id="pil-len-cnt">单选</i></div>
+            <select class="sel" id="pil-len" title="长度规格选型（世界书读取）"></select>
+            <div class="note" id="pil-len-desc" style="display:none;white-space:pre-line"></div>
+          </div>
+          <div class="pcard">
+            <div class="pcard-hd"><b>02 · 粗度与尺寸</b><i id="pil-girth-cnt">单选</i></div>
+            <select class="sel" id="pil-girth" title="周长、直径与膨胀参数选型（世界书读取）"></select>
+            <div class="note" id="pil-girth-desc" style="display:none;white-space:pre-line"></div>
+          </div>
+          <div class="pcard">
+            <div class="pcard-hd"><b>03 / 05 · 外观定制</b>
+              <span class="pseg">
+                <button type="button" data-pillook="form" class="on">形态与表面</button>
+                <button type="button" data-pillook="cute">粉嫩甜心</button>
+              </span>
+            </div>
+            <select class="sel" id="pil-form" title="外观、表皮与物理构造选型（与「粉嫩甜心」互斥）"></select>
+            <select class="sel" id="pil-cute" style="display:none" title="柔美、低攻击性外观选型（与「形态与表面」互斥）"></select>
+            <div class="note" id="pil-form-desc" style="display:none;white-space:pre-line"></div>
+            <div class="note" id="pil-cute-desc" style="display:none;white-space:pre-line"></div>
+          </div>
+          <div class="pcard">
+            <div class="pcard-hd"><b>06 · 高维精流</b><i id="pil-semen-cnt">性状风味</i></div>
+            <select class="sel" id="pil-semen" title="色泽、粘稠度、气味及附加效应选型（世界书读取）"></select>
+            <div class="note" id="pil-semen-desc" style="display:none;white-space:pre-line"></div>
+          </div>
+        </div>
+
+        <div class="plist-hd">
+          <b>04 · 超现实特殊功能</b>
+          <span class="cnt zero" id="pil-func-cnt">已选 0 / 0</span>
+          <button class="btn" id="btn-pil-fclear" title="清空当前全部功能挂载">清空已选</button>
+        </div>
+        <div class="list" id="pil-func-list"></div>
+
+        <div class="row gunfoot sticky-act">
+          <div class="note" id="pil-tip" style="display:none"></div>
+          <button class="btn" id="btn-pil-reset" title="重置全部天柱配置">拆解归零</button>
+          <button class="btn pri" id="btn-pil-narrate" title="将当前选定规格整理为文段并写入输入框">★ 转录成文</button>
+        </div>
+      </div>
+      <div id="aug-mod-m4" style="display:none">
+        <div class="statbar gunstat crstat">
+          <div><span>受刻者</span><b id="cr-n-v">1/5</b></div>
+          <div><span>当前</span><b id="cr-who-v">—</b></div>
+          <div><span>已刻</span><b id="cr-mark-v">0</b></div>
+          <div><span>图纹</span><b id="cr-uniq-v">0</b></div>
+        </div>
+        <div class="note" id="cr-tip" style="margin-top:8px;display:none"></div>
+        <div class="toolbar-card" style="margin-top:8px">
+          <div class="row">
+            <div class="note" id="cr-db" style="margin:0;flex:1 1 auto">尚未读取淫纹数据库条目</div>
+            <button class="btn" id="btn-cr-reload" title="通过个人定制共用世界书读取口重新读取全部条目">重读世界书条目</button>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <label class="dim" style="display:flex;align-items:center;gap:6px;font-size:10.5px;cursor:pointer;flex:1 1 auto">
+              <input type="checkbox" id="cr-wb-auto">勾选即同步激活对应世界书条目（同步设为常驻蓝灯）</label>
+            <button class="btn" id="btn-cr-wb-sync">立即同步</button>
+          </div>
+          <div class="dim" style="font-size:10px;margin:4px 0 0">同步范围仅限淫纹条目；同世界书内的名器与写作规则条目不受影响。</div>
+        </div>
+
+        <div class="cr-bench">
+          <div class="cr-main">
+            <div class="uipref" id="cr-cols" style="margin-top:0">
+              <label>卡片排版</label>
+              <span class="seg"><button type="button" data-crcols="2" aria-pressed="true" title="每行显示两列，完整展示部位、纹样与效果描述">一行两列</button><button type="button" data-crcols="4" aria-pressed="false" title="每行显示四列，便于总览全部图纹">一行四列</button></span>
+            </div>
+            <div class="gpane-hd">一、淫纹套装　<span style="opacity:.72">成组套装预设，点击可一键刻印或解除整套图纹</span></div>
+            <div class="note" id="cr-set-tip" style="margin-top:6px;display:none"></div>
+            <div class="list" id="cr-set-list" style="margin-top:8px"></div>
+
+            <div class="gpane-hd">二、淫堕铭刻　<span style="opacity:.72">作用于当前选定受刻者，再次点击可解除</span></div>
+            <div class="note" id="cr-cat1-tip" style="margin-top:6px;display:none"></div>
+            <div class="list" id="cr-cat1-list" style="margin-top:8px"></div>
+
+            <div class="gpane-hd">三、归心铭刻　<span style="opacity:.72">仅对单一生效对象触发；书库「唯美纯爱」类目归入此组</span></div>
+            <div class="note" id="cr-cat2-tip" style="margin-top:6px;display:none"></div>
+            <div class="list" id="cr-cat2-list" style="margin-top:8px"></div>
+          </div>
+
+          <div class="cr-side">
+            <div class="cr-side-box">
+              <div class="gpane-hd" style="margin-top:0">受刻者　<span style="opacity:.72">上限 5 名，点击条目切换当前目标</span></div>
+              <div class="list" id="cr-people" style="margin-top:8px"></div>
+              <div class="row" style="margin-top:6px">
+                <button class="btn" id="btn-cr-add" title="新增受刻者槽位（上限 5 位）">＋ 添加目标</button>
+              </div>
+              <div class="gpane-hd">分配一览</div>
+              <div class="note" id="cr-preview" style="margin-top:6px"></div>
+              <div class="row gunfoot" style="margin-top:10px">
+                <button class="btn pri" id="btn-cr-narrate" title="按人员与顺序展开每枚图纹的部位、纹样及效果并写入输入框">转录成文</button>
+                <button class="btn" id="btn-cr-reset" title="清空所有人员命名与已刻图纹配置">拆解归零</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="aug-mod-m5" style="display:none">
+        <div class="statbar gunstat crstat">
+          <div><span>受器者</span><b id="mq-n-v">1/5</b></div>
+          <div><span>当前</span><b id="mq-who-v">—</b></div>
+          <div><span>已选</span><b id="mq-mark-v">0</b></div>
+          <div><span>名器库</span><b id="mq-db-v">未载入</b></div>
+        </div>
+        <div class="note" id="mq-tip" style="margin-top:8px;display:none"></div>
+
+        <div class="mq-bench">
+          <div class="mq-main">
+            <div class="gpane-hd" style="margin-top:0">名器分属　<span style="opacity:.72">按已载入世界书的类目自动展开，点击条目开启多选</span></div>
+            <div class="note" id="mq-cat-tip" style="margin-top:6px;display:none"></div>
+            <div id="mq-picks" style="margin-top:8px"></div>
+          </div>
+
+          <div class="mq-side">
+            <div class="mq-side-box">
+              <div class="gpane-hd" style="margin-top:0">受器者　<span style="opacity:.72">上限 5 名，点击条目切换当前目标</span></div>
+              <div class="list" id="mq-people" style="margin-top:8px"></div>
+              <div class="row" style="margin-top:6px">
+                <button class="btn" id="btn-mq-add" title="新增受器者槽位（上限 5 位）">＋ 添加目标</button>
+                <button class="btn" id="btn-mq-load" title="通过个人定制共用世界书读取口重新读取条目（类别认「类别-名字」「类别名器·名字」或正文「分类：」行）">重读世界书</button>
+              </div>
+              <div class="gpane-hd">名器一览</div>
+              <div class="note" id="mq-preview" style="margin-top:6px"></div>
+              <div class="row gunfoot" style="margin-top:10px">
+                <button class="btn pri" id="btn-mq-narrate" title="按人员与顺序展开名器详目并写入输入框">转录成文</button>
+                <button class="btn" id="btn-mq-reset" title="清空受器者及名器配置（不卸载已载入的名器库）">拆解归零</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      </div>
+    </div>

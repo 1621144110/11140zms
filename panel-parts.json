@@ -1,0 +1,50 @@
+{
+  "_说明": [
+    "面板源码片段清单，按数组顺序拼进 src/panel.html 对应占位符：",
+    "  - styles  -> /*__ZB_PANEL_CSS__*/",
+    "  - views   -> <!--__ZB_PANEL_HTML__-->",
+    "  - scripts -> /*__ZB_PANEL_JS__*/",
+    "build.py 会扫描 src/panel/{styles,views,scripts} 下所有文件，未登记直接报错。"
+  ],
+  "styles": [
+    "panel/styles/00-tokens-shell.css",
+    "panel/styles/01-lists-recruit-roster.css",
+    "panel/styles/02-stock-cards-overlays.css",
+    "panel/styles/03-workshops.css",
+    "panel/styles/04-fx-and-workbench.css"
+  ],
+  "views": [
+    "panel/views/00-shell.html",
+    "panel/views/01-recruit.html",
+    "panel/views/02-cart.html",
+    "panel/views/03-stock.html",
+    "panel/views/04-group.html",
+    "panel/views/05-gaia.html",
+    "panel/views/06-roster.html",
+    "panel/views/07-check.html",
+    "panel/views/08-battle.html",
+    "panel/views/09-sync.html",
+    "panel/views/10-overlays.html"
+  ],
+  "scripts": [
+    "panel/scripts/00-core-ui.js",
+    "panel/scripts/01-recruit-detail.js",
+    "panel/scripts/02-cart.js",
+    "panel/scripts/03-stock-helpers.js",
+    "panel/scripts/04-group.js",
+    "panel/scripts/05-stock-classic.js",
+    "panel/scripts/06-roster.js",
+    "panel/scripts/07-check-brief.js",
+    "panel/scripts/08-battle.js",
+    "panel/scripts/09-wb-classify-lucky.js",
+    "panel/scripts/10-ai-sync-checkpoints.js",
+    "panel/scripts/11-gaia.js",
+    "panel/scripts/12-augment-cwb.js",
+    "panel/scripts/13-gun.js",
+    "panel/scripts/14-custom-unit.js",
+    "panel/scripts/15-pillar.js",
+    "panel/scripts/16-crest.js",
+    "panel/scripts/17-mingqi-units-bind.js",
+    "panel/scripts/18-fx-and-boot.js"
+  ]
+}

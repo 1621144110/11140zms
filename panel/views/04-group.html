@@ -1,0 +1,71 @@
+    <!-- 集团系统 -->
+    <div class="pane" id="p-group">
+      <div class="ph">
+        <div class="ph-tx">
+          <h2><span class="ph-n">04</span>集团系统</h2>
+          <p>已招募建筑将自动部署于亚空间私属行星并产出资金与物资；库存支持出售、提取及挂牌分销。</p>
+        </div>
+      </div>
+      <div class="statbar">
+        <div><span>建筑</span><b id="g-cnt">0</b></div>
+        <div><span>合计座数</span><b id="g-qty">0</b></div>
+        <div><span>已结回合</span><b id="g-round">0</b></div>
+        <div><span>货币/回合</span><b id="g-cash">0</b></div>
+        <div><span>物资种类</span><b id="g-mats">0</b></div>
+      </div>
+      <div class="toolbar-card">
+        <div class="row">
+          <button class="btn pri" id="btn-grp-turn" title="立刻按当前产能结一回合（1 回合 = 1 日）">结算一回合</button>
+          <button class="btn" id="btn-grp-add" title="剧情缴获、外购的物资记进仓库">进货</button>
+          <button class="btn" id="btn-grp-log" title="看每回合产了什么">生产日志</button>
+          <label class="dim" style="align-self:center;display:flex;gap:5px;align-items:center;cursor:pointer">
+            <input type="checkbox" id="grp-auto" style="accent-color:var(--acc)"> 每回合自动入库
+          </label>
+          <span class="sp"></span>
+          <button class="btn dang" id="btn-grp-reset" title="清空仓库与回合数，建筑本身不动">清空仓库</button>
+        </div>
+        <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)">
+          <div class="dim" style="font-size:10px;margin-bottom:5px;letter-spacing:.08em">每回合产出（确定部分）</div>
+          <div id="grp-per" class="list" style="margin-top:0"></div>
+        </div>
+      </div>
+
+      <div id="grp-addbox" class="wcard" style="display:none;margin-bottom:10px">
+        <div class="row">
+          <button class="btn pri" id="grp-buy-scan">读取这条回复</button>
+          <button class="btn" id="grp-add-cancel">收起</button>
+          <span class="dim" id="grp-buy-tip" style="align-self:center"></span>
+        </div>
+        <div id="grp-buy-list" class="list" style="margin-top:6px"></div>
+        <div class="row" id="grp-buy-foot" style="display:none;margin-top:6px">
+          <button class="btn pri" id="grp-buy-ok">入仓</button>
+          <button class="btn" id="grp-buy-all">全选 / 全不选</button>
+          <span class="dim" id="grp-buy-sum" style="align-self:center"></span>
+        </div>
+        <div class="note" id="grp-add-stat" style="margin-top:6px"></div>
+      </div>
+
+      <div id="grp-logbox" class="wcard" style="display:none;margin-bottom:10px">
+        <div class="sec" style="margin-top:0">生产日志</div>
+        <div id="grplog" class="list"></div>
+      </div>
+
+      <div class="grp-cols">
+        <div class="grp-l">
+          <div class="wcard">
+            <div class="sec" style="margin-top:0">集团建筑<span id="grp-loc" class="dim" style="font-weight:400;margin-left:8px"></span></div>
+            <div id="grplist" class="list"></div>
+          </div>
+        </div>
+        <div class="grp-r">
+          <div class="wcard">
+            <div class="sec" style="margin-top:0">仓库</div>
+            <div id="grpstore" class="list"></div>
+          </div>
+          <div class="wcard">
+            <div class="sec" style="margin-top:0">上市公司（物资可挂到它们名下分销）</div>
+            <div id="grpfirms" class="list"></div>
+          </div>
+        </div>
+      </div>
+    </div>

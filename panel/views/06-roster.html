@@ -1,0 +1,60 @@
+    <!-- 账本 -->
+    <div class="pane" id="p-roster">
+      <div class="ph">
+        <div class="ph-tx">
+          <h2><span class="ph-n">06</span>编制账本</h2>
+          <p>管理在役单位与军团编成；拖动左侧单位卡到右侧军团即可完成编组。</p>
+        </div>
+      </div>
+      <div class="statbar">
+        <div><span>当前余额</span><b id="r-cash">--</b></div>
+        <div><span>累计花费</span><b id="r-spent">0</b></div>
+        <div><span>在役单位</span><b id="r-cnt">0</b></div>
+        <div><span>合计战力</span><b id="r-power">0</b></div>
+      </div>
+      <div class="toolbar-card">
+        <div class="row rst-bar" style="margin:0">
+          <button class="btn" id="btn-money">修改资金</button>
+          <button class="btn" id="btn-export">导出编制</button>
+          <button class="btn" id="btn-cp-quick" title="立即保存一份当前楼层的全状态快照">存快照</button>
+          <button class="btn loan" id="btn-sperm" title="余额直接 +1 亿，并把「当场强制结清」的剧情填进输入框发出去">榨精贷款 · 1 亿</button>
+          <button class="btn" id="btn-sperm-edit" title="改这段剧情文案">✎ 文案</button>
+          <span class="dim" style="align-self:center;font-size:10.5px" id="loan-times">未借过</span>
+          <span class="sp"></span>
+          <button class="btn dang" id="btn-clear">清空编制</button>
+        </div>
+      </div>
+      <div class="toolbar-card scene-bar" id="scene-bar">
+        <div class="scene-top">
+          <span class="scene-lbl">场景在场态</span>
+          <div class="scene-pills" id="scene-modes" role="group" aria-label="场景模式预设"></div>
+          <span class="sp"></span>
+          <span class="led" id="scene-sum">全员展开</span>
+        </div>
+        <div class="scene-sub">
+          <span class="dim" id="scene-desc" style="font-size:10.5px">兼容全量模式：全部在役单位与军团完整写入摘要</span>
+          <span class="sp"></span>
+          <button class="btn mini" id="btn-scene-rec" title="按当前场景预设重新智能分配单位与军团">智能推荐</button>
+          <button class="btn mini" id="btn-scene-all-p" title="全部单位与军团设为随行在场">全随行</button>
+          <button class="btn mini" id="btn-scene-all-s" title="全部单位与军团设为亚空间待命">全待命</button>
+          <button class="btn mini glow" id="btn-scene-inj" title="按当前在场态立刻重算并注入摘要">同步摘要</button>
+        </div>
+      </div>
+      <div class="rst-cols">
+        <div class="rst-l">
+          <div class="lg-hd rst-lhd">
+            <span class="t">ROSTER 编制单位<b id="rs-count">0</b></span>
+            <span class="dim">按住拖到右侧军团即可编入</span>
+          </div>
+          <div class="roster-grid" id="rosterlist"></div>
+        </div>
+        <div class="rst-r">
+          <div class="lg-hd">
+            <span class="t">LEGIONS 军团<b id="lg-count">0</b></span>
+            <span class="dim" id="lg-info">—</span>
+            <button class="btn" id="btn-lg-new" style="margin-left:auto" title="新建一支军团，再从上面把单位拖进去">＋ 新建军团</button>
+          </div>
+          <div class="lg-grid" id="legionlist"></div>
+        </div>
+      </div>
+    </div>

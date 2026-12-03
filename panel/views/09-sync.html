@@ -1,0 +1,178 @@
+    <!-- 模型同步 -->
+    <div class="pane" id="p-sync">
+      <div class="ph">
+        <div class="ph-tx">
+          <h2><span class="ph-n">09</span>模型同步</h2>
+          <p>配置界面显示偏好与副模型结算接口；未启用自动同步时，可通过台账控件手动调整编制。</p>
+        </div>
+      </div>
+
+      <div class="wcard">
+        <div class="wcard-hd"><h3>界面偏好</h3></div>
+        <div class="uipref">
+          <label for="ui-density">密度</label>
+          <div class="seg" id="ui-density" role="group" aria-label="界面密度">
+            <button type="button" data-density="comfortable" class="on">舒适</button>
+            <button type="button" data-density="compact">紧凑</button>
+          </div>
+          <label for="ui-perf" style="margin-left:8px">性能</label>
+          <div class="seg" id="ui-perf" role="group" aria-label="性能模式">
+            <button type="button" data-perf="auto" class="on">自动</button>
+            <button type="button" data-perf="standard">标准</button>
+            <button type="button" data-perf="saver">省电</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="wcard">
+        <div class="wcard-hd">
+          <h3>副模型接口</h3>
+          <span class="sp"></span>
+          <span class="chip" id="ai-state">未启用</span>
+        </div>
+        <div class="row" style="margin-bottom:9px">
+          <label class="chip" style="cursor:pointer">
+            <input type="checkbox" id="ai-on" style="margin:0 3px 0 0">
+            每轮回复后结算账本
+          </label>
+          <select class="inp" id="ai-mode" style="max-width:140px" aria-label="自动结算模式">
+            <option value="auto">自动应用</option>
+            <option value="preview">先预览再确认</option>
+          </select>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <span class="field-lbl">接口方式</span>
+            <select class="inp" id="ai-transport" aria-label="副模型接口方式">
+              <option value="http">直连 HTTP</option>
+              <option value="st">走酒馆后端</option>
+            </select>
+          </div>
+          <div class="field span2">
+            <span class="field-lbl">API 地址</span>
+            <input class="inp" id="ai-url" placeholder="如 https://api.openai.com/v1">
+          </div>
+          <div class="field">
+            <span class="field-lbl">API Key</span>
+            <input class="inp" id="ai-key" type="password" placeholder="API Key">
+          </div>
+          <div class="field span2">
+            <span class="field-lbl">模型名</span>
+            <div class="row" style="gap:6px">
+              <span class="mwrap grow" style="display:flex">
+                <input class="inp grow" id="ai-model" placeholder="模型名（可点右侧拉取）">
+                <div class="mpick" id="ai-mpick" style="display:none">
+                  <input class="inp mp-filter" id="ai-mfilter" placeholder="筛选模型…">
+                  <div class="mp-list" id="ai-mlist"></div>
+                </div>
+              </span>
+              <button class="btn" id="btn-ai-models" title="用当前地址和密钥拉取可用模型">拉取模型</button>
+              <button class="btn caret" id="btn-ai-pick" title="从已拉取的模型里选">&#9662;</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-lbl">后端源（仅酒馆后端）</span>
+            <input class="inp" id="ai-source" placeholder="默认 openai">
+          </div>
+          <div class="field">
+            <span class="field-lbl">代理预设（可空）</span>
+            <input class="inp" id="ai-preset" placeholder="代理预设">
+          </div>
+          <div class="field">
+            <span class="field-lbl">回看消息（条）</span>
+            <input class="inp" id="ai-history" type="number" min="1" max="40" title="回看最近几条消息">
+          </div>
+          <div class="field">
+            <span class="field-lbl">请求超时（秒）</span>
+            <input class="inp" id="ai-timeout" type="number" min="5" max="180" title="请求超时（秒）">
+          </div>
+          <div class="field">
+            <span class="field-lbl">单次输出上限（token，0=不限）</span>
+            <input class="inp" id="ai-maxtok" type="number" min="0" max="32000" step="256"
+              title="副模型每次请求最多输出多少 token；0 = 不设上限（分类解析不受此限）">
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:10px">
+          <button class="btn pri" id="btn-ai-now">立刻分析最新回复</button>
+          <button class="btn" id="btn-ai-undo">撤销上一条</button>
+          <button class="btn" id="btn-ai-import" title="从配置文件里认出 API 地址、Key、模型（JSON / .env / yaml / txt 都行）">导入配置</button>
+          <button class="btn dang" id="btn-ai-log-clear">清空日志</button>
+          <button class="btn" id="btn-ai-save">保存设置</button>
+          <input type="file" id="ai-import-file" style="display:none" aria-label="选择要导入的配置文件"
+            accept=".json,.txt,.env,.ini,.cfg,.conf,.yaml,.yml,.toml,.md,.log,.properties,.sh,application/json,text/plain">
+        </div>
+      </div>
+
+      <div class="wcard">
+        <div class="wcard-hd">
+          <h3>系统提示词</h3>
+          <span class="chip" id="ai-prompt-mark">全部内置</span>
+          <span class="sp"></span>
+          <button class="btn" id="btn-ai-prompts" title="看看副模型到底收到什么">打开提示词</button>
+        </div>
+        <div id="ai-prompt-box" style="display:none">
+          <div id="ai-prompt-list"></div>
+          <div class="pm-foot" style="margin-top:8px">
+            <button class="btn mini" id="btn-ai-prompt-merged">看合并后的完整原文</button>
+            <button class="btn mini dang" id="btn-ai-prompt-resetall">全部恢复默认</button>
+            <span class="dim" id="ai-prompt-hint"></span>
+          </div>
+          <div id="ai-prompt-all" style="display:none; margin-top:6px">
+            <textarea class="inp pm-ta" id="ai-merged-text" rows="14" readonly spellcheck="false" aria-label="合并后的提示词全文"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="wcard" id="cp-card">
+        <div class="wcard-hd">
+          <h3>时光快照与回溯</h3>
+          <span class="chip" id="cp-floor-badge">当前 #0</span>
+          <span class="sp"></span>
+          <select class="inp" id="cp-mode" style="max-width:190px" aria-label="删楼与分支回溯模式">
+            <option value="auto">删楼/分支自动回溯</option>
+            <option value="ask">仅提示（手动点回溯）</option>
+            <option value="off">关闭自动快照</option>
+          </select>
+        </div>
+        <div class="cp-alert" id="cp-alert" style="display:none"></div>
+        <div class="row" style="margin-bottom:8px">
+          <button class="btn pri" id="btn-cp-save">＋ 手动存快照</button>
+          <button class="btn" id="btn-cp-undo" style="display:none">↩ 撤销刚才的回溯</button>
+          <button class="btn" id="btn-cp-import">导入快照</button>
+          <button class="btn dang" id="btn-cp-clear">清空快照</button>
+          <input type="file" id="cp-import-file" style="display:none" aria-label="导入快照 JSON 文件" accept=".json,application/json,text/plain">
+        </div>
+        <div id="cplist" class="list"></div>
+      </div>
+
+      <div class="wcard">
+        <div class="wcard-hd"><h3>最近同步记录</h3></div>
+        <div id="ailog" class="list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="mask"></div>
+      <div class="lgm" id="lgm">
+        <div class="box">
+          <div class="lh"><span class="tag">编入军团</span><b id="lgm-nm">—</b></div>
+          <div class="meta" id="lgm-meta"></div>
+          <div class="to" id="lgm-to"></div>
+          <div class="qrow">
+            <input id="lgm-q" type="number" min="1" step="1" value="1" inputmode="numeric" aria-label="编入军团的个数">
+            <span class="unit">个</span>
+          </div>
+          <div class="chips">
+            <button data-q="1">1</button>
+            <button data-q="10">10</button>
+            <button data-q="max">全部</button>
+          </div>
+          <div class="ft">
+            <button class="btn" id="lgm-cancel">取消</button>
+            <button class="btn pri" id="lgm-ok">编入</button>
+          </div>
+        </div>
+      </div>
