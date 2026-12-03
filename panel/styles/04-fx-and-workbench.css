@@ -11,8 +11,8 @@
 .fx-stat span{display:block;font-size:10px;letter-spacing:.1em;color:var(--stat-lbl, var(--dim));margin-bottom:3px}
 .fx-stat b{display:block;font-family:var(--font-num);font-size:15px;font-weight:700;color:var(--stat-num, var(--txt-hi));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* 中式口径：涨/盈是红、跌/亏是绿，跟行情列表的 .sk-up/.sk-dn 同一套 */
-.fx-stat b.up{color:var(--mkt-up, #ff6b7a)}
-.fx-stat b.dn{color:var(--mkt-dn, #3ddc97)}
+.fx-stat b.up{color:var(--mkt-up)}
+.fx-stat b.dn{color:var(--mkt-dn)}
 /* v4.0.4：三栏等高——行高由最高的一栏决定，另外两栏拉伸补齐；栏内用弹性把内容撑开 */
 .fx-grid{display:grid;grid-template-columns:212px minmax(0,1fr) 268px;gap:10px;align-items:stretch}
 .fx-col{display:flex;flex-direction:column;border:1px solid var(--card-bd, var(--line2));border-radius:var(--radius-md);background:linear-gradient(180deg,rgba(var(--card-bg2-rgb, var(--sunk-rgb)),.9),rgba(var(--card-bg-rgb, var(--panel-rgb)),.5));padding:9px 10px;min-width:0}
@@ -56,8 +56,8 @@
 .fx-act .btn{font-weight:700;letter-spacing:.04em}
 .fx-act .btn.fx-long{background:rgba(var(--mkt-up-rgb),.82);background-image:none;border-color:var(--mkt-up);color:#fff}
 .fx-act .btn.fx-long:hover{background:var(--mkt-up);background-image:none;border-color:var(--mkt-up);color:#fff;box-shadow:0 0 20px -6px rgba(var(--mkt-up-rgb),.85)}
-.fx-act .btn.fx-short{background:rgba(var(--mkt-dn-rgb),.82);background-image:none;border-color:var(--mkt-dn);color:#04140c}
-.fx-act .btn.fx-short:hover{background:var(--mkt-dn);background-image:none;border-color:var(--mkt-dn);color:#04140c;box-shadow:0 0 20px -6px rgba(var(--mkt-dn-rgb),.85)}
+.fx-act .btn.fx-short{background:rgba(var(--mkt-dn-rgb),.82);background-image:none;border-color:var(--mkt-dn);color:var(--on-acc)}
+.fx-act .btn.fx-short:hover{background:var(--mkt-dn);background-image:none;border-color:var(--mkt-dn);color:var(--on-acc);box-shadow:0 0 20px -6px rgba(var(--mkt-dn-rgb),.85)}
 .fx-sec-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 6px;font-size:11px;letter-spacing:.1em;color:var(--dim)}
 .fx-sec-hd .nbadge{margin-left:4px}
 .fx-sec-act{display:flex;gap:6px;flex:none}
@@ -70,8 +70,8 @@
 .fx-pos .h span{display:block;font-size:10px;color:var(--dim);margin-top:1px}
 .fx-pos .c span{display:block;font-size:9px;letter-spacing:.06em;color:var(--dim);margin-bottom:2px}
 .fx-pos .c b{display:block;font-family:var(--font-num);font-size:12px;color:var(--txt);font-weight:600;font-variant-numeric:tabular-nums}
-.fx-pos .c b.up{color:#ff6b7a}
-.fx-pos .c b.dn{color:#3ddc97}
+.fx-pos .c b.up{color:var(--mkt-up)}
+.fx-pos .c b.dn{color:var(--mkt-dn)}
 .fx-pos .act{flex:none}
 .fx-empty{border:1px dashed var(--line2);border-radius:var(--radius-md);padding:14px;text-align:center;font-size:11px;color:var(--dim)}
 .fx-log{display:flex;flex-direction:column;gap:3px;max-height:180px;overflow:auto;font-size:10.5px;line-height:1.6;color:var(--txt2);font-family:var(--font-mono)}
@@ -89,8 +89,8 @@
 .fx-tip i{font-style:normal;color:var(--dim);margin-right:2px}
 .fx-wallet{margin:-2px 0 10px;font-size:10px;line-height:1.75;color:var(--dim)}
 .fx-wallet b{color:var(--txt);font-family:var(--font-num);font-weight:600}
-.fx-wallet b.up{color:#ff6b7a}
-.fx-wallet b.dn{color:#3ddc97}
+.fx-wallet b.up{color:var(--mkt-up)}
+.fx-wallet b.dn{color:var(--mkt-dn)}
 .fx-tabs{display:flex;gap:5px;align-items:center}
 .fx-tabs .btn{padding:3px 10px;font-size:10.5px;letter-spacing:.04em}
 .fx-tabs .btn.on{border-color:var(--tab-acc, var(--acc));color:var(--tab-acc, var(--acc));background:rgba(var(--tab-acc-rgb, var(--acc-rgb)),.16)}
@@ -490,10 +490,10 @@
 .stk-macro .mc b{font-family:var(--font-num); color:var(--ink-hi); font-size:11.5px; font-variant-numeric:tabular-nums}
 .stk-macro .mbar{flex:1; height:4px; background:var(--bg); border-radius:2px; overflow:hidden; min-width:16px}
 .stk-macro .mbar i{display:block; height:100%; width:0; background:var(--acc); border-radius:2px; transition:width .4s}
-.stk-macro .mc.war .mbar i{background:#d94b4b}
-.stk-macro .mc.mag .mbar i{background:#4b8fd9}
-.stk-macro .mc.gre .mbar i{background:#b06bd9}
-.stk-macro .mc.har .mbar i{background:#3fbf9a}
+.stk-macro .mc.war .mbar i{background:var(--red)}
+.stk-macro .mc.mag .mbar i{background:var(--cool)}
+.stk-macro .mc.gre .mbar i{background:var(--violet)}
+.stk-macro .mc.har .mbar i{background:var(--ok)}
 @media (max-width:640px){ .stk-macro{grid-template-columns:repeat(2,minmax(0,1fr))} }
 .statbar.stk-stat b{color:var(--stat-num, var(--ink-hi)); text-shadow:none}
 .statbar.stk-stat div:hover b{color:var(--stat-hover-num, var(--stat-num, var(--ink-hi)))}
@@ -538,7 +538,7 @@
 .ga-subtabs{display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 10px; padding:4px;
   border:1px solid var(--tab-bd, var(--sf-line)); border-radius:var(--radius-md); background:rgba(var(--tab-bg-rgb, var(--sunk-rgb)),.55)}
 .ga-subtabs button{flex:1 1 110px; min-height:30px; padding:4px 10px; border:1px solid transparent; border-radius:var(--radius-sm);
-  background:transparent; color:var(--txt2); font-size:12px; font-weight:600; cursor:pointer; transition:all .16s ease}
+  background:transparent; color:var(--txt2); font-size:12px; font-weight:600; cursor:pointer; transition:color .16s ease, background-color .16s ease, border-color .16s ease, box-shadow .16s ease}
 .ga-subtabs button:hover{color:var(--txt-hi); background:rgba(255,255,255,.04)}
 .ga-subtabs button.on{color:var(--tab-act-txt, var(--tab-acc, var(--acc))); border-color:rgba(var(--tab-acc-rgb, var(--acc-rgb)),.42);
   background:var(--tab-act-bg, linear-gradient(180deg, rgba(var(--tab-acc-rgb, var(--acc-rgb)),.18), rgba(var(--tab-acc-rgb, var(--acc-rgb)),.06)));
@@ -617,7 +617,7 @@ html[data-perf="saver"] .ga-orbit-ccw{animation:none}
 .ga-war-info{min-width:0; display:flex; flex-direction:column; gap:7px}
 .ga-war-pills{display:flex; flex-wrap:wrap; gap:4px; margin-top:2px}
 .ga-war-pill{padding:2px 8px; font-size:10.5px; border:1px solid var(--ctl-bd, var(--line2)); border-radius:calc(var(--radius-sm) - 2px);
-  background:rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.55); color:var(--txt2); cursor:pointer; transition:all .13s}
+  background:rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.55); color:var(--txt2); cursor:pointer; transition:color .13s ease, background-color .13s ease, border-color .13s ease}
 .ga-war-pill.has{border-color:rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.45); color:var(--ink-hi)}
 .ga-war-pill.on{border-color:var(--ctl-acc, var(--acc)); background:var(--ctl-acc, var(--acc)); color:var(--pri-txt, var(--on-acc)); font-weight:700}
 

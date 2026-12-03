@@ -351,7 +351,7 @@ html.zb-float .um-ink {
   border-color: rgba(var(--ok-rgb, 82, 199, 154), .62) !important;
   color: var(--ok) !important;
   background: rgba(var(--ok-rgb, 82, 199, 154), .12) !important;
-  transition: all .24s var(--um-ease);
+  transition: color .24s var(--um-ease), border-color .24s var(--um-ease), background-color .24s var(--um-ease);
 }
 .tbadge.um-bell-ring {
   animation: um-bell .46s var(--um-spring);

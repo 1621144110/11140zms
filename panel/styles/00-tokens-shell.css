@@ -454,11 +454,28 @@ select option:disabled{color:var(--ink3)}
 }
 .statbar div:hover{background:var(--card-hover, var(--hover))}
 .statbar span{
-  display:block; font-size:8.5px; letter-spacing:.18em; color:var(--stat-lbl, var(--ink3));
+  display:block; font-size:11px; letter-spacing:.1em; color:var(--stat-lbl, var(--ink3));
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:2px;
 }
 .statbar b{
   display:block; font-family:var(--font-num); font-size:15px; font-weight:700;
   color:var(--stat-num, var(--acc)); font-variant-numeric:tabular-nums; letter-spacing:.01em;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+
+/* 主题切换瞬时抑制过渡，避免多元素错位闪烁（保留墨滴开关自身动效） */
+html.zb-theme-switching *:not(.um-ink):not(.um-ink *),
+html.zb-theme-switching *:not(.um-ink):not(.um-ink *)::before,
+html.zb-theme-switching *:not(.um-ink):not(.um-ink *)::after{
+  transition:none!important;
+}
+
+/* 触屏与小屏防 iOS Safari 聚焦自动缩放（输入框字号 >= 16px）及可读性底线 */
+@media (max-width:720px), (pointer:coarse){
+  .inp, .sel, textarea.inp, input[type="text"], input[type="search"], input[type="number"], select{
+    font-size:16px!important;
+  }
+  .dim, .note, .chip, .statbar span{
+    font-size:max(12px, 1em);
+  }
 }
