@@ -9,7 +9,7 @@
   var REDUCED = false;
   try {
     REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  } catch (e) {}
+  } catch (e) { swallow('cap', '读取动效减弱偏好', e); }
 
   function restartAnimClass(el, cls) {
     if (!el || REDUCED) return;
@@ -55,7 +55,7 @@
         attributes: true,
         attributeFilter: ['data-theme'],
       });
-    } catch (e) {}
+    } catch (e) { swallow('cap', '监听主题切换', e); }
 
     syncInk();
   }
@@ -130,7 +130,7 @@
     try {
       new MutationObserver(function () { scheduleSync(false); })
         .observe(subnav, { attributes: true, subtree: true, attributeFilter: ['class', 'aria-selected'] });
-    } catch (e) {}
+    } catch (e) { swallow('cap', '监听二级导航变化', e); }
 
     scheduleSync(false);
   }
@@ -166,7 +166,7 @@
     try {
       new MutationObserver(scheduleRail)
         .observe(cts, { attributes: true, subtree: true, attributeFilter: ['aria-selected', 'class'] });
-    } catch (e) {}
+    } catch (e) { swallow('cap', '监听分类栏变化', e); }
     scheduleRail();
   }
 
@@ -439,7 +439,7 @@
           _umMoRaf = requestAnimationFrame(flushDomEnhancements);
         }
       }).observe(document.body, { childList: true, subtree: true });
-    } catch (e) {}
+    } catch (e) { swallow('cap', '监听界面节点变化', e); }
   }
 
   /* ---------- 7. 星芒粒子爆发 & 纸飞机发送 & 复制态变 ---------- */
@@ -513,7 +513,7 @@
         new MutationObserver(function () {
           restartAnimClass(el, 'um-bell-ring');
         }).observe(el, { characterData: true, childList: true, subtree: true });
-      } catch (e) {}
+      } catch (e) { swallow('cap', '监听数值变动', e); }
     });
 
     var cash = document.getElementById('cash');
@@ -523,7 +523,7 @@
         new MutationObserver(function () {
           restartAnimClass(cashBox, 'um-cash-flash');
         }).observe(cash, { characterData: true, childList: true, subtree: true });
-      } catch (e) {}
+      } catch (e) { swallow('cap', '监听资金变动', e); }
     }
   }
 
@@ -591,6 +591,34 @@
     loaderHtml: loaderHtml,
   };
 
+
+  /* ==========================================================================
+     13. 翘板开关（Rocker Switch · 改造终端测试模式）
+     ========================================================================== */
+  function initTestModeRocker() {
+    var wrap = document.getElementById('gaia-test-wrap');
+    var cb = document.getElementById('gaia-test-mode');
+    if (!wrap || !cb || wrap.querySelector('.um-rocker')) return;
+
+    wrap.classList.add('um-has-rocker');
+    var rocker = document.createElement('span');
+    rocker.className = 'um-rocker';
+    rocker.setAttribute('aria-hidden', 'true');
+    rocker.innerHTML =
+      '<span class="um-rocker-face">'
+      + '<svg class="on" viewBox="0 0 16 16"><path d="M8 3v10"/></svg>'
+      + '<svg class="off" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.8"/></svg>'
+      + '</span>';
+
+    cb.insertAdjacentElement('afterend', rocker);
+
+    function sync() {
+      wrap.classList.toggle('on', !!cb.checked);
+    }
+    cb.addEventListener('change', sync);
+    sync();
+  }
+
   function bootMoments() {
     initInkSwitch();
     initLeafTabs();
@@ -601,6 +629,7 @@
     initActionFeedback();
     initBadgeAndCashMotion();
     initCardSheen();
+    initTestModeRocker();
   }
 
   if (document.readyState === 'loading') {
