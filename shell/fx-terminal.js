@@ -28,7 +28,7 @@ function fxPosNorm(x, fallbackId) {
   const margin = Math.round((Number(x.margin) || 0) * 100) / 100;
   const entry = Number(x.entry) || 0;
   if (!(margin > 0) || !(entry > 0)) return null;
-  const lev = Math.max(1, Math.min(100, Math.floor(Number(x.lev) || 1)));
+  const lev = clamp(Math.floor(Number(x.lev) || 1), 1, 100);
   return {
     id: Math.max(1, Math.floor(Number(x.id) || fallbackId || 1)),
     code: code, dir: dir, margin: margin, lev: lev,
@@ -37,6 +37,7 @@ function fxPosNorm(x, fallbackId) {
     fee: Math.round((Number(x.fee) || 0) * 100) / 100,
     at: Number(x.at) || 0,
     round: Math.max(0, Math.floor(Number(x.round) || 0)),
+    // 止盈止损是价格，不是比例：到价就按那一条价成交，玩家一眼能对着 K 线画
     tp: Math.max(0, Math.round((Number(x.tp) || 0) * 1000) / 1000),
     sl: Math.max(0, Math.round((Number(x.sl) || 0) * 1000) / 1000),
   };
@@ -46,6 +47,7 @@ function fxRead() {
   const f = fxDefault();
   const raw = getVar('chat', VAR_FX);
   if (!raw || typeof raw !== 'object') {
+    // 没存过就停在原来的股市界面：新界面要靠按钮点进去
     return f;
   }
   f.view = raw.view === 'fx' ? 'fx' : 'classic';
@@ -53,13 +55,13 @@ function fxRead() {
   f.paused = raw.paused === true;
   f.nextId = Math.max(1, Math.floor(Number(raw.nextId) || 1));
   const rows = Array.isArray(raw.pos) ? raw.pos : [];
-  for (let i = 0; i < rows.length; i++) {
-    const p = fxPosNorm(rows[i], f.nextId);
-    if (!p) continue;
+  rows.forEach(function (x) {
+    const p = fxPosNorm(x, f.nextId);
+    if (!p) return;
     f.nextId = Math.max(f.nextId, p.id + 1);
     f.pos.push(p);
-  }
-  if (f.pos.length > FX_POS_MAX) f.pos = f.pos.slice(-FX_POS_MAX);
+  });
+  f.pos = f.pos.slice(-FX_POS_MAX);
   f.log = Array.isArray(raw.log) ? raw.log.slice(-FX_LOG_MAX) : [];
   return f;
 }
@@ -85,12 +87,10 @@ function fxLog(f, msg) {
   if (!f) return;
   const m = readMarket();
   const tick = Math.max(1, Number(m && m.tick) || 1);
-  if (!Array.isArray(f.log)) f.log = [];
-  f.log.push({
+  f.log = (f.log || []).concat([{
     ts: Date.now(), tick: tick, time: fxStamp(tick),
     msg: String(msg == null ? '' : msg),
-  });
-  if (f.log.length > FX_LOG_MAX) f.log = f.log.slice(-FX_LOG_MAX);
+  }]).slice(-FX_LOG_MAX);
 }
 
 function fxView() {
@@ -109,40 +109,59 @@ function fxSetView(v) {
 function fxTicks(c) {
   const arr = (c && Array.isArray(c.ticks)) ? c.ticks : [];
   const out = [];
-  for (let i = 0; i < arr.length; i++) {
-    const x = arr[i];
-    if (!x) continue;
+  const r3 = function (v) { return Math.round(v * 1000) / 1000; };
+  arr.forEach(function (x) {
+    if (!x) return;
     const p = Number(x.p);
-    if (!(p > 0)) continue;
-    out.push({ t: Number(x.t) || 0, p: Math.round(p * 1000) / 1000 });
-  }
+    if (!(p > 0)) return;
+    const item = { t: Number(x.t) || 0, p: r3(p) };
+    const o = Number(x.o), h = Number(x.h), l = Number(x.l);
+    if (o > 0) item.o = r3(o);
+    if (h > 0) item.h = r3(h);
+    if (l > 0) item.l = r3(l);
+    if (x.gap) item.gap = true;
+    out.push(item);
+  });
   return out;
 }
 
-/* 每跳一次价就照一张快照（原地追加 + 上限截断，避免每次跳价重建 240×N 个对象）。 */
-function fxRecTick(m) {
+/* 每跳一次价就照一张快照，同时带上 stockTick 算出的真实 OHLC 影线。
+   老存档没有 o/h/l 字段时仍可无缝兼容。 */
+function fxRecTick(m, isGap) {
   if (!m || !Array.isArray(m.list)) return 0;
   const now = Date.now();
-  const tick = Number(m.tick) || 0;
+  const curTick = Number(m.tick) || 0;
+  const r3 = function (v) { return Math.round(v * 1000) / 1000; };
   let n = 0;
-  const list = m.list;
-  for (let i = 0; i < list.length; i++) {
-    const c = list[i];
+  m.list.forEach(function (c) {
     const p = Number(c.price) || 0;
-    if (!(p > 0)) continue;
-    let arr = c.ticks;
-    if (!Array.isArray(arr)) { arr = []; c.ticks = arr; }
-    const rp = Math.round(p * 1000) / 1000;
+    if (!(p > 0)) return;
+    const arr = fxTicks(c);
     const last = arr.length ? arr[arr.length - 1] : null;
-    if (last && Math.abs((Number(last.p) || 0) - rp) < 1e-9) continue;
-    arr.push({ t: tick, ts: now, p: rp });
-    if (arr.length > FX_TICK_MAX) arr.shift();
+    const cds = Array.isArray(c.candles) ? c.candles : [];
+    const cd = cds.length ? cds[cds.length - 1] : null;
+    const hasCd = !!(cd && Number(cd.t) === curTick && Number(cd.h) > 0 && Number(cd.l) > 0);
+    const hasWick = hasCd && Math.abs(Number(cd.h) - Number(cd.l)) > 1e-6;
+    // 既无价格变化也无影线（真平盘）才跳过；十字星/插针必须保留
+    if (last && Math.abs(last.p - p) < 1e-9 && !hasWick && !isGap) { c.ticks = arr; return; }
+    const rec = { t: curTick, ts: now, p: r3(p) };
+    if (hasCd) {
+      rec.o = r3(Number(cd.o) || p);
+      rec.h = r3(Math.max(rec.o, rec.p, Number(cd.h) || p));
+      rec.l = r3(Math.min(rec.o, rec.p, Number(cd.l) || p));
+    }
+    if (isGap) rec.gap = true;
+    c.ticks = arr.concat([rec]).slice(-FX_TICK_MAX);
     n += 1;
-  }
+  });
   return n;
 }
 
-function fxCandles(c, count) {
+/* 聚成蜡烛：跳动点够就用跳动点，不够（刚开市、或实时跳动关着）就退回回合收盘价。
+   每根蜡烛保留 stockTick 生成的真实上下影线（pinbar 插针、十字星完整呈现）；
+   仅对显式标记 gap 的换轮跳价（或老存档 >25% 的断崖跳空）做前复权并线，
+   不再用 3% 阈值误抹平引擎内生的暴涨暴跌（如色孽崩盘、跳空与插针行情）。 */
+function fxCandles(c, count, perOverride) {
   const want = Math.max(8, Math.floor(Number(count) || FX_CANDLES));
   const ticks = fxTicks(c);
   const useTick = ticks.length >= 6;
@@ -159,48 +178,72 @@ function fxCandles(c, count) {
     if (now > 0) src.push({ t: src.length, p: now });
   }
   if (src.length < 2) return [];
+  // 跳空抹平：末点保持真实价格，仅跨过外部换轮跳空（gap 标记或老存档 >25% 断崖）才折算系数。
   const adj = new Array(src.length);
+  const adjScale = new Array(src.length);
   adj[src.length - 1] = src[src.length - 1].p;
+  adjScale[src.length - 1] = 1;
   let jumps = 0;
-  let scale = 1;
-  let baseScale = 1;
+  let scale = 1;         // 当前这一段的折算系数；段内不变，跨一次跳空再乘一次
+  let baseScale = 1;     // 基准价所在那一段的系数（最近一次跳空之前的段）
+  const legacyGap = Math.max(FX_GAP, 0.25);
   for (let i = src.length - 2; i >= 0; i -= 1) {
     const p0 = src[i].p, p1 = src[i + 1].p;
-    const moved = useTick && Math.abs(p0 / p1 - 1) > FX_GAP;
+    const nextHasOhlc = !!(src[i + 1].h > 0 && src[i + 1].l > 0);
+    const moved = useTick && (
+      src[i + 1].gap === true ||
+      (!nextHasOhlc && Math.abs(p0 / p1 - 1) > legacyGap)
+    );
     if (moved) {
       jumps += 1;
       scale = scale * (p1 / p0);
-      if (jumps === 1) baseScale = scale;
+      if (jumps === 1) baseScale = scale;   // 倒着走，碰到的第一次跳空就是最近那次
     }
+    adjScale[i] = scale;
     adj[i] = moved ? adj[i + 1] : adj[i + 1] * (p0 / p1);
   }
-  const prevReal = Number(c && c.prev) || 0;
-  const per = FX_POINTS_PER_CANDLE;
+  // 基准价与顶部「相对基准」涨跌幅统一口径：优先使用开市基准 basePrice / ref，再退回 prev
+  const refReal = Number(c && c.basePrice) || Number(c && c.ref) || Number(c && c.prev) || 0;
+  /* 每根蜡烛收几个跳动点：默认 2（v4.2.0），支持面板按 1/2/5/10 跳切换周期聚合。 */
+  const perReq = Math.floor(Number(perOverride) || 0);
+  const per = (perReq === 1 || perReq === 2 || perReq === 5 || perReq === 10) ? perReq : FX_POINTS_PER_CANDLE;
   const out = [];
   let cur = null;
-  for (let i = 0; i < src.length; i++) {
-    const x = src[i];
+  src.forEach(function (x, i) {
+    const sc = adjScale[i] || 1;
     const p = adj[i];
+    const tickO = x.o > 0 ? x.o * sc : (i > 0 ? adj[i - 1] : p);
+    const tickH = x.h > 0 ? Math.max(tickO, p, x.h * sc) : Math.max(tickO, p);
+    const tickL = x.l > 0 ? Math.min(tickO, p, x.l * sc) : Math.min(tickO, p);
     if (!cur || cur.n >= per) {
-      const open = i > 0 ? adj[i - 1] : p;
+      // 首尾相接：开取上一个收盘点（无跳空时连续），同时完整保留本跳上下影线
+      const open = i > 0 ? adj[i - 1] : tickO;
       if (cur) out.push(cur);
-      cur = { t: x.t, o: open, h: Math.max(open, p), l: Math.min(open, p), c: p, n: 1 };
-      continue;
+      cur = {
+        t: x.t,
+        o: open,
+        h: Math.max(open, tickH, p),
+        l: Math.min(open, tickL, p),
+        c: p,
+        n: 1,
+      };
+      return;
     }
     cur.n += 1;
     cur.t = x.t;
     cur.c = p;
-    if (p > cur.h) cur.h = p;
-    if (p < cur.l) cur.l = p;
-  }
+    if (tickH > cur.h) cur.h = tickH;
+    if (tickL < cur.l) cur.l = tickL;
+  });
   if (cur) out.push(cur);
   const r3 = function (v) { return Math.round(v * 1000) / 1000; };
   const list = out.slice(-want).map(function (k) {
     return { t: k.t, o: r3(k.o), h: r3(k.h), l: r3(k.l), c: r3(k.c) };
   });
-  list.jumps = jumps;
-  if (prevReal > 0) {
-    const base = prevReal * baseScale;
+  list.jumps = jumps;   // 面板拿它在图例里说明「跳空已并线」
+  // 基准价折算到跟蜡烛同一套坐标：图上那条虚线跟右侧纵轴刻度与顶部「相对基准」保持同一口径。
+  if (refReal > 0) {
+    const base = refReal * baseScale;
     if (isFinite(base) && base > 0) list.base = r3(base);
   }
   return list;
@@ -218,6 +261,8 @@ function fxPrice(code) {
 
 /* ---------- 一笔仓位的账 ---------- */
 
+/* 名义仓位 = 保证金 x 杠杆；盈亏按名义仓位算，不用管钱是从哪借的。
+   爆仓价：浮亏吃掉保证金 FX_LIQ_RATIO 的那一档价格，多空对称。 */
 function fxPosCalc(p, price) {
   const px = Number(price) || 0;
   const entry = Number(p.entry) || 0;
@@ -268,6 +313,7 @@ function fxOpen(code, dir, margin, lev) {
       msg: '资金不够：这笔要 ' + fmtMoney(need) + ' CR（保证金 ' + fmtMoney(mg) + ' + 手续费 ' + fmtMoney(fee) + '）',
     };
   }
+  stockSetCash(cash - need);
   const id = f.nextId;
   f.nextId = id + 1;
   f.pos.push({
@@ -277,10 +323,7 @@ function fxOpen(code, dir, margin, lev) {
   });
   fxLog(f, fxDirName(side) + ' ' + c.code + ' · 保证金 ' + fmtMoney(mg) + ' · ' + lv + 'X → 名义 '
     + fmtMoney(notional) + ' · 开仓价 ' + price.toFixed(2));
-  batchVars('chat', function () {
-    stockSetCash(cash - need);
-    fxWrite(f);
-  });
+  fxWrite(f);
   try { syncFab(); } catch(e){ swallow('noisy', '摆放浮窗', e); }
   return {
     ok: true, id: id, code: c.code, name: c.name, dir: side, dirName: fxDirName(side),
@@ -302,14 +345,12 @@ function fxClose(id) {
   const calc = fxPosCalc(p, price);
   const fee = Math.round(p.notional * FX_FEE_RATE * 100) / 100;
   const back = Math.max(0, Math.round((p.margin + calc.pnl - fee) * 100) / 100);
+  stockSetCash(stockCash() + back);
   f.pos.splice(idx, 1);
   fxLog(f, '平仓 ' + p.code + ' ' + fxDirName(p.dir) + ' · 价 ' + price.toFixed(2)
     + ' · 盈亏 ' + (calc.pnl >= 0 ? '+' : '−') + fmtMoney(Math.abs(calc.pnl))
     + ' · 手续费 ' + fmtMoney(fee) + ' · 退回 ' + fmtMoney(back) + ' CR');
-  batchVars('chat', function () {
-    stockSetCash(stockCash() + back);
-    fxWrite(f);
-  });
+  fxWrite(f);
   try { syncFab(); } catch(e){ swallow('noisy', '摆放浮窗', e); }
   return {
     ok: true, id: p.id, code: p.code, name: c ? c.name : p.code,
@@ -318,52 +359,33 @@ function fxClose(id) {
   };
 }
 
-/* 一键平仓：单次读取 + 单次 batchVars 批量写入（20 笔仓位由 40 次整包写入降为 1 次） */
 function fxCloseAll() {
-  const m = readMarket();
   const f = fxRead();
   if (!f.pos.length) return { ok: false, msg: '手上没有仓位' };
-  const live = Object.create(null);
-  ((m && Array.isArray(m.list)) ? m.list : []).forEach(function (c) {
-    live[c.code] = Number(c.price) || 0;
-  });
+  const ids = f.pos.map(function (p) { return p.id; });
   let n = 0;
   let sum = 0;
   let back = 0;
-  for (let i = 0; i < f.pos.length; i++) {
-    const p = f.pos[i];
-    const price = live[p.code] || p.entry;
-    const calc = fxPosCalc(p, price);
-    const fee = Math.round(p.notional * FX_FEE_RATE * 100) / 100;
-    const r = Math.max(0, Math.round((p.margin + calc.pnl - fee) * 100) / 100);
-    n += 1;
-    sum += Number(calc.pnl) || 0;
-    back += r;
-    fxLog(f, '平仓 ' + p.code + ' ' + fxDirName(p.dir) + ' · 价 ' + price.toFixed(2)
-      + ' · 盈亏 ' + (calc.pnl >= 0 ? '+' : '−') + fmtMoney(Math.abs(calc.pnl))
-      + ' · 手续费 ' + fmtMoney(fee) + ' · 退回 ' + fmtMoney(r) + ' CR');
-  }
-  f.pos = [];
-  back = Math.round(back * 100) / 100;
-  batchVars('chat', function () {
-    if (back > 0) stockSetCash(stockCash() + back);
-    fxWrite(f);
+  ids.forEach(function (id) {
+    const r = fxClose(id);
+    if (r && r.ok) { n += 1; sum += Number(r.pnl) || 0; back += Number(r.back) || 0; }
   });
-  try { syncFab(); } catch(e){ swallow('noisy', '摆放浮窗', e); }
   return {
     ok: n > 0, n: n,
     pnl: Math.round(sum * 100) / 100,
-    back: back,
+    back: Math.round(back * 100) / 100,
     msg: n > 0 ? '' : '一笔也没平掉',
     state: fxState(),
   };
 }
 
+/* 爆仓：浮亏吃掉保证金的 FX_LIQ_RATIO 就强平，退回剩下的那点钱（绝不为负）。
+   由 10 秒的跳价顺手调一次，不靠玩家点按钮才发现自己已经没钱了。 */
 function fxLiquidate(m) {
   const f = fxRead();
   if (!f.pos.length) return { n: 0, back: 0, list: [] };
   const mm = m || readMarket();
-  const live = Object.create(null);
+  const live = {};
   ((mm && Array.isArray(mm.list)) ? mm.list : []).forEach(function (c) {
     live[c.code] = Number(c.price) || 0;
   });
@@ -387,16 +409,17 @@ function fxLiquidate(m) {
       + '%，强平在 ' + Number(x.price).toFixed(2) + ' · 只退回 ' + fmtMoney(r) + ' CR');
   });
   f.pos = keep;
+  fxWrite(f);
   back = Math.round(back * 100) / 100;
-  batchVars('chat', function () {
-    fxWrite(f);
-    if (back > 0) stockSetCash(stockCash() + back);
-  });
+  if (back > 0) stockSetCash(stockCash() + back);
   return { n: list.length, back: back, list: list };
 }
 
 /* ---------- 止盈止损 ---------- */
 
+/* 改一条仓位的止盈 / 止损价。0 表示不设。
+   方向错了直接拒——做多却把止盈填在开仓价下面，等于一开就触发，这种「看着能设其实立刻成交」
+   最容易被当成 bug；宁可在填的时候就说清楚。 */
 function fxSetStops(id, tp, sl) {
   const f = fxRead();
   const k = Math.floor(Number(id) || 0);
@@ -424,11 +447,13 @@ function fxSetStops(id, tp, sl) {
   return { ok: true, id: p.id, tp: p.tp, sl: p.sl, state: fxState() };
 }
 
+/* 到价就平：按触发价成交，不是按现价、也不是按跳空后更差的那一档。
+   与爆仓分开算——爆仓是强制、不豁免手续费；止盈止损是玩家自己画的线。 */
 function fxStopCheck(m) {
   const f = fxRead();
   if (!f.pos.length) return { n: 0, back: 0, list: [] };
   const mm = m || readMarket();
-  const live = Object.create(null);
+  const live = {};
   ((mm && Array.isArray(mm.list)) ? mm.list : []).forEach(function (c) {
     live[c.code] = Number(c.price) || 0;
   });
@@ -455,16 +480,16 @@ function fxStopCheck(m) {
   });
   if (!list.length) return { n: 0, back: 0, list: [] };
   f.pos = keep;
+  fxWrite(f);
   back = Math.round(back * 100) / 100;
-  batchVars('chat', function () {
-    fxWrite(f);
-    if (back > 0) stockSetCash(stockCash() + back);
-  });
+  if (back > 0) stockSetCash(stockCash() + back);
   return { n: list.length, back: back, list: list };
 }
 
 /* ---------- 倍速与暂停 ---------- */
 
+/* 倍速只改「多久跳一次」，不改每次跳多少，所以涨跌幅、限幅、爆仓线全都不受影响。
+   暂停同理：面板不再调 pulse，价格就停在那儿，回来接着走。 */
 function fxSetPace(patch) {
   const f = fxRead();
   const p = patch || {};
@@ -485,6 +510,7 @@ function fxSetPace(patch) {
 function fxMaxMargin(lev) {
   const cash = stockCash();
   const lv = Math.max(1, Math.floor(Number(lev) || 1));
+  // 保证金 + 名义 x 费率 = 现金，反过来解出保证金
   const mg = cash / (1 + lv * FX_FEE_RATE);
   const margin = Math.max(0, Math.floor(mg * 100) / 100);
   return {
@@ -502,13 +528,11 @@ function fxReset() {
   f.log = [];
   f.nextId = 1;
   back = Math.round(back * 100) / 100;
-  batchVars('chat', function () {
-    if (back > 0) {
-      stockSetCash(stockCash() + back);
-      fxLog(f, '清空外汇仓位，保证金 ' + fmtMoney(back) + ' CR 原数退回');
-    }
-    fxWrite(f);
-  });
+  if (back > 0) {
+    stockSetCash(stockCash() + back);
+    fxLog(f, '清空外汇仓位，保证金 ' + fmtMoney(back) + ' CR 原数退回');
+  }
+  fxWrite(f);
   return { ok: true, back: back, state: fxState() };
 }
 
@@ -518,7 +542,7 @@ function fxState() {
   const m = readMarket();
   const f = fxRead();
   const conf = stockConf(m.mode);
-  const live = Object.create(null);
+  const live = {};
   (m.list || []).forEach(function (c) { live[c.code] = c; });
 
   const list = (m.list || []).map(function (c) {
@@ -535,7 +559,7 @@ function fxState() {
       at: Number(c.at) || 0,
       events: Array.isArray(c.events) ? c.events.slice(0, 6) : [],
       mine: !!c.mine,
-      ticks: Array.isArray(c.ticks) ? c.ticks.length : 0,
+      ticks: fxTicks(c).length,
     };
   });
 
@@ -593,12 +617,14 @@ function fxState() {
   };
 }
 
+/* 下单前的对账：名义、折合份额、手续费、逆向能扛多少、两边强平价各在哪。
+   除数、费率、强平比例都只有这一份，面板不再自己算一遍。 */
 function fxPreview(lev, margin, code) {
-  const lv = Math.max(1, Math.min(100, Math.floor(Number(lev) || 1)));
+  const lv = clamp(Math.floor(Number(lev) || 1), 1, 100);
   const mg = Math.max(0, Math.round((Number(margin) || 0) * 100) / 100);
   const notional = Math.round(mg * lv * 100) / 100;
   const fee = Math.round(notional * FX_FEE_RATE * 100) / 100;
-  const buf = FX_LIQ_RATIO / lv;
+  const buf = FX_LIQ_RATIO / lv;              // 逆向波动这个比例就吃掉 90% 保证金
   const px = code ? fxPrice(code) : 0;
   return {
     ok: mg >= FX_MARGIN_MIN, lev: lv, margin: mg, notional: notional, fee: fee,
@@ -611,6 +637,7 @@ function fxPreview(lev, margin, code) {
   };
 }
 
+/* 只清日志，不动仓位与钱：跟「全部平仓」划清界限，两个按钮不再一个样。 */
 function fxClearLog() {
   const f = fxRead();
   const n = (f.log || []).length;
@@ -623,6 +650,7 @@ function fxFill(text) {
   return fillBox(text);
 }
 
+/* 摘要段：另一段【外汇持仓】，股市那段一个字不动。手上没仓位就不占篇幅。 */
 function briefFxPart() {
   let st = null;
   try { st = fxState(); } catch (e) { return []; }
@@ -644,11 +672,12 @@ const fxApi = {
   view: fxView,
   setView: fxSetView,
   list: function () { return fxState().list; },
-  candles: function (code, n) {
+  candles: function (code, n, per) {
     const c = fxCode(code);
-    return c ? fxCandles(c, n) : [];
+    return c ? fxCandles(c, n, per) : [];
   },
   pointsPerCandle: function () { return FX_POINTS_PER_CANDLE; },
+  /* 跳动点原始序列：验收要拿它跟蜡烛根数对账（一根柱子 = 2 跳） */
   ticks: function (code, n) {
     const c = fxCode(code);
     const arr = c ? fxTicks(c) : [];
