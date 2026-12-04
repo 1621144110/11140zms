@@ -18,7 +18,7 @@
   outline: 2px solid var(--acc);
   outline-offset: 2px;
 }
-.term :where(.btn, .thm-btn, .m-x, .um-step-btn):not(:disabled):active {
+.term :where(.btn, .thm-btn, .um-step-btn):not(:disabled):active {
   transform: scale(.96);
   transition: transform var(--um-press-dur) var(--um-ease), opacity var(--um-press-dur) var(--um-ease);
 }

@@ -17,8 +17,8 @@
   --panel2:#1d212d;    --panel2-rgb:29,33,45;
   --sunk:#08090d;      --sunk-rgb:8,9,13;
   --hover:#252a38;     --hover-rgb:37,42,56;
-  --glow-bg:#1f1b13;   --glow-bg-rgb:31,27,19;
-  --shade:#040507;     --shade-rgb:4,5,7;
+  --glow-bg-rgb:31,27,19;
+  --shade-rgb:4,5,7;
 
   /* ── 描边阶梯 ────────────────────────────────── */
   --line:#252a36;  --line2:#343b4c;  --line3:#1b1f29;
@@ -58,19 +58,13 @@
   --font-num:"JetBrains Mono","Cascadia Mono","SF Mono",Consolas,ui-monospace,monospace;
 
   /* ── 工作台表面与尺寸骨架 ────────────────────── */
-  --sf0:var(--bg);
-  --sf1:var(--bg2);
-  --sf2:var(--panel);
-  --sf3:var(--panel2);
-  --sf4:var(--hover);
   --sf-line:var(--line);
   --sf-line2:var(--line2);
 
-  --sp1:4px;  --sp2:8px;  --sp3:12px; --sp4:16px; --sp5:24px; --sp6:32px;
+  --sp1:4px;  --sp2:8px;  --sp3:12px; --sp4:16px; --sp5:24px;
   --ctl-h:34px;
   --ctl-h-sm:26px;
   --ctl-h-lg:38px;
-  --tap:34px;
 
   --fs-page:19px;
   --fs-sec:14px;
@@ -84,12 +78,12 @@
 
 /* 紧凑密度 */
 html[data-density="compact"]{
-  --ctl-h:30px; --ctl-h-sm:23px; --ctl-h-lg:34px; --tap:30px;
-  --sp1:3px; --sp2:6px; --sp3:9px; --sp4:12px; --sp5:18px; --sp6:24px;
+  --ctl-h:30px; --ctl-h-sm:23px; --ctl-h-lg:34px;
+  --sp1:3px; --sp2:6px; --sp3:9px; --sp4:12px; --sp5:18px;
   --fs-page:17px; --fs-sec:13px; --fs-body:12.5px; --fs-aux:11px;
 }
 html[data-density="comfortable"]{
-  --ctl-h:34px; --ctl-h-sm:26px; --ctl-h-lg:38px; --tap:34px;
+  --ctl-h:34px; --ctl-h-sm:26px; --ctl-h-lg:38px;
 }
 
 /* 省电性能模式 */
