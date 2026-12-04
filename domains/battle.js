@@ -30,11 +30,7 @@ function battleCampDefault(ix) {
 }
 
 function readBattle() {
-  let raw = null;
-  try {
-    const bag = getVariables({ type: 'chat' });
-    raw = bag ? bag[VAR_BATTLE] : null;
-  } catch (e) { raw = null; }
+  const raw = getVar('chat', VAR_BATTLE);
   const o = raw && typeof raw === 'object' ? raw : {};
   const list = Array.isArray(o.camps) ? o.camps : [];
   const camps = [];

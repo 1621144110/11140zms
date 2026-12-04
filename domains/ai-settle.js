@@ -39,7 +39,7 @@ function normalizeDiff(obj) {
       if (!nm || seen[nm]) continue;
       const cRaw = numOrNull(pickField(item, ['count', 'qty', 'quantity', '数量', 'after', 'value']));
       if (cRaw === null) continue;
-      const after = Math.max(0, Math.min(99999, Math.floor(cRaw)));
+      const after = clamp(Math.floor(cRaw), 0, 99999);
       const u = unitInIndex(d, nm);
       if (!u) { unknown.push(nm); continue; }
       const before = Number(L.roster[nm]) || 0;
@@ -71,7 +71,7 @@ function normalizeDiff(obj) {
     confidence: (function () {
       const c = numOrNull(pickField(obj, ['confidence', '把握']));
       if (c === null) return null;
-      return Math.max(0, Math.min(1, c));
+      return clamp(c, 0, 1);
     })(),
     empty: !moneyChanged && !changes.length,
   };
@@ -87,8 +87,7 @@ function normalizeDiff(obj) {
    凭据过期即视为旧账，不再拦。 */
 function readCartPaid() {
   try {
-    const bag = getVariables({ type: 'chat' });
-    const r = bag ? bag[VAR_CART_PAID] : null;
+    const r = getVar('chat', VAR_CART_PAID);
     if (!r || typeof r !== 'object') return null;
     const ts = Number(r.ts) || 0;
     if (!ts || (Date.now() - ts) > CART_PAID_TTL) return null;   // 过了窗口就是旧账，不拦
