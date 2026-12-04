@@ -673,8 +673,6 @@ bindUiPref();
   });
 })();
 
-/* 材质系统已取消：清除可能残留的 data-style 属性 */
-document.documentElement.removeAttribute('data-style');
 
 /* ========================================================
    2.5b 外壳顶栏的三件套（只有悬浮窗形态用得上）
