@@ -10,10 +10,6 @@ function gaiaSn(v) {
   return isFinite(n) ? n : 0;
 }
 
-function gaiaClamp(n, lo, hi) {
-  return Math.max(lo, Math.min(hi, n));
-}
-
 function gaiaLookPick(kind, id) {
   const arr = GAIA_LOOK[kind] || [];
   for (let i = 0; i < arr.length; i += 1) {
@@ -243,11 +239,7 @@ function gaiaWonderFind(id) {
 /* 读档（纯只读幂等）：ver=1 丢弃重置，ver=2 平滑升级至 v3 内存态 */
 function readGaia() {
   const g = gaiaDefault();
-  let raw = null;
-  try {
-    const bag = getVariables({ type: 'chat' });
-    raw = bag ? bag[VAR_GAIA] : null;
-  } catch (e) { swallow('invariant', '读写聊天变量', e); }
+  const raw = getVar('chat', VAR_GAIA);
   if (!raw || typeof raw !== 'object') return g;
   const rv = Number(raw.ver) || 0;
   if (rv !== GAIA_VER && rv !== 2) return g;
@@ -286,7 +278,7 @@ function readGaia() {
   g.facilities = (Array.isArray(raw.facilities) ? raw.facilities : []).filter(function (f) {
     return f && !!gaiaFacilityFind(f.id);
   }).map(function (f) {
-    return { id: String(f.id), lv: Math.max(1, Math.min(3, Math.floor(gaiaNum(f.lv, 1)))), at: gaiaNum(f.at) };
+    return { id: String(f.id), lv: clamp(Math.floor(gaiaNum(f.lv, 1)), 1, 3), at: gaiaNum(f.at) };
   });
   const seenTrait = {};
   (Array.isArray(raw.traits) ? raw.traits : []).forEach(function (tr) {
@@ -408,7 +400,7 @@ function gaiaLog(g, msg, epoch) {
 
 /* ---------- 基本算术与特质聚合 ---------- */
 function gaiaEpochOf(g) {
-  return Math.max(0, Math.min(GAIA_EPOCH_MAX, Math.floor(Number(g && g.epoch) || 0)));
+  return clamp(Math.floor(Number(g && g.epoch) || 0), 0, GAIA_EPOCH_MAX);
 }
 function gaiaNamed(g) { return !!(g && clean(g.name)); }
 function gaiaBorn(g) { return gaiaEpochOf(g) >= GAIA_EPOCH_MAX; }
@@ -419,7 +411,7 @@ function gaiaCur(g) {
 function gaiaProgress(g) {
   const d = gaiaCur(g);
   if (!d) return 100;
-  return Math.max(0, Math.min(100, Math.round((Number(g.put) || 0) / d.cost * 100)));
+  return clamp(Math.round((Number(g.put) || 0) / d.cost * 100), 0, 100);
 }
 function gaiaCostTotal() {
   return GAIA_EPOCHS.reduce(function (a, d) { return a + d.cost; }, 0);
@@ -429,7 +421,7 @@ function gaiaTotalPct(g) {
   let done = 0;
   for (let i = 0; i < n; i += 1) done += GAIA_EPOCHS[i].cost;
   const total = gaiaCostTotal();
-  return Math.max(0, Math.min(100, Math.round((done + (Number(g.put) || 0)) / total * 100)));
+  return clamp(Math.round((done + (Number(g.put) || 0)) / total * 100), 0, 100);
 }
 function gaiaEpochText(g, def) {
   if (!def) return '';
@@ -527,7 +519,7 @@ function gaiaFacilityAgg(g) {
   ((g && g.facilities) || []).forEach(function (f) {
     const def = gaiaFacilityFind(f.id);
     if (!def) return;
-    const lv = Math.max(1, Math.min(3, Number(f.lv) || 1));
+    const lv = clamp(Number(f.lv) || 1, 1, 3);
     const ce = Math.round(def.cePerTurn * (1 + (lv - 1) * 0.6));
     cePerTurn += ce;
     ['core', 'atmo', 'bio', 'order'].forEach(function (ak) {
@@ -545,7 +537,7 @@ function gaiaTelemetry(g, glink, facAgg, trAgg) {
   const n = gaiaEpochOf(g);
   const baseDef = n > 0 ? GAIA_EPOCHS[n - 1] : null;
   const nextDef = gaiaCur(g);
-  const ratio = nextDef ? gaiaClamp((Number(g.put) || 0) / nextDef.cost, 0, 1) : 0;
+  const ratio = nextDef ? clamp((Number(g.put) || 0) / nextDef.cost, 0, 1) : 0;
   const dead = g.planet === 'dead';
 
   const values = {};
@@ -560,7 +552,7 @@ function gaiaTelemetry(g, glink, facAgg, trAgg) {
       + ((glink && glink.axes[k]) || 0)
       + ((trAgg && trAgg.axes[k]) || 0)
       + mod;
-    values[k] = Math.round(gaiaClamp(v, 0, 100));
+    values[k] = Math.round(clamp(v, 0, 100));
   });
 
   const avg = Math.round((values.core + values.atmo + values.bio + values.order) / 4);
@@ -593,7 +585,7 @@ function gaiaFaithRate(g, trAgg) {
 function gaiaFaithPending(g, trAgg) {
   if (!gaiaBorn(g) || !g.faithAt) return 0;
   const cap = GAIA_FAITH_CAP_H * 3600000;
-  const ms = Math.max(0, Math.min(cap, Date.now() - g.faithAt));
+  const ms = clamp(Date.now() - g.faithAt, 0, cap);
   return Math.floor(gaiaFaithRate(g, trAgg) * ms / 3600000);
 }
 function gaiaCanFeed(g) {
@@ -1006,7 +998,7 @@ function gaiaApplyEff(g, def, eff) {
   const bits = [];
   if (e.put && def) {
     const d = Math.round(def.cost * e.put);
-    g.put = Math.max(0, Math.min(def.cost, Math.round(((Number(g.put) || 0) + d) * 100) / 100));
+    g.put = clamp(Math.round(((Number(g.put) || 0) + d) * 100) / 100, 0, def.cost);
     bits.push('进度 ' + (d >= 0 ? '+' : '') + Math.round(e.put * 100) + '%');
   }
   if (e.ce) {
@@ -1032,7 +1024,7 @@ function gaiaApplyEff(g, def, eff) {
     if (!g.axisMod) g.axisMod = { core: 0, atmo: 0, bio: 0, order: 0 };
     ['core', 'atmo', 'bio', 'order'].forEach(function (ak) {
       const dv = gaiaSn(e.axes[ak]);
-      if (dv) g.axisMod[ak] = gaiaClamp((g.axisMod[ak] || 0) + dv, -20, 30);
+      if (dv) g.axisMod[ak] = clamp((g.axisMod[ak] || 0) + dv, -20, 30);
     });
   }
   return bits;
@@ -1526,7 +1518,7 @@ function gaiaUpgradeWar(id, steps) {
   if (!test && !gaiaBorn(g)) return { ok: false, msg: '需竣工成神国或要塞后才可祝圣战争星轮。' };
   const def = gaiaWarFind(id);
   if (!def) return { ok: false, msg: '未找到该项战争赐福。' };
-  const n = Math.max(1, Math.min(50, Math.floor(Number(steps) || 1)));
+  const n = clamp(Math.floor(Number(steps) || 1), 1, 50);
   const curLv = Math.floor(gaiaNum(g.war && g.war[def.id]));
   const totalCost = gaiaWarRangeCost(curLv, n);
   const resName = g.planet === 'dead' ? '战略算力' : '信仰';
