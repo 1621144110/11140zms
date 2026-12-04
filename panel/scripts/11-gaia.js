@@ -508,6 +508,15 @@ function renderGaia(){
   syncGaiaBadge();
 
   if($('ga-intro')){
+    var introRoute = s.planet === 'dead' ? 'dead' : 'life';
+    $('ga-intro').setAttribute('data-route', introRoute);
+    if($('gi-routes')){
+      Array.prototype.forEach.call($('gi-routes').querySelectorAll('button[data-gi-planet]'), function(btn){
+        var isOn = btn.getAttribute('data-gi-planet') === introRoute;
+        btn.classList.toggle('on', isOn);
+        btn.setAttribute('aria-checked', isOn ? 'true' : 'false');
+      });
+    }
     if(s.named) $('ga-intro').style.display = 'none';
     else if(!$('ga-intro').classList.contains('zb-out')) $('ga-intro').style.display = '';
   }
@@ -735,11 +744,38 @@ function bindGaia(){
     var box = $('ga-intro');
     if(box && !box.classList.contains('zb-out')){
       box.classList.add('zb-out');
-      setTimeout(function(){ if(box) box.style.display = 'none'; }, 780);
+      setTimeout(function(){ if(box) box.style.display = 'none'; }, 580);
     }
-    if(goName) setTimeout(function(){ if($('ga-namein')){ try{ $('ga-namein').focus(); }catch(e){ swallow('cap', '恢复焦点与选区', e); } } }, 820);
+    if(goName) setTimeout(function(){ if($('ga-namein')){ try{ $('ga-namein').focus(); }catch(e){ swallow('cap', '恢复焦点与选区', e); } } }, 600);
   }
-  if($('btn-ga-intro-name')) $('btn-ga-intro-name').addEventListener('click', function(){ gaiaIntroOff(true); });
+  function gaiaIntroSubmitName(){
+    var inp = $('gi-namein');
+    var v = inp ? String(inp.value || '').trim() : '';
+    if(!v){ gaiaIntroOff(true); return; }
+    var r = gaiaCall(ZB.gaia.name, [v]);
+    if(!r.ok){ toast(r.msg || '起不了名字', 'err'); return; }
+    if(inp) inp.value = '';
+    gaiaIntroOff(false);
+    renderGaia(); renderBrief();
+    toast('星球定名「' + r.name + '」', 'ok');
+  }
+  if($('gi-routes')){
+    $('gi-routes').addEventListener('click', function(ev){
+      var btn = ev.target && ev.target.closest ? ev.target.closest('button[data-gi-planet]') : null;
+      if(!btn) return;
+      var k = btn.getAttribute('data-gi-planet') === 'dead' ? 'dead' : 'life';
+      var r = gaiaCall(ZB.gaia.setPlanet, [k]);
+      if(!r.ok){ toast(r.msg || '改不了', 'err'); renderGaia(); return; }
+      if($('ga-intro')) $('ga-intro').setAttribute('data-route', k);
+      renderGaia(); renderBrief();
+    });
+  }
+  if($('gi-namein')){
+    $('gi-namein').addEventListener('keydown', function(ev){
+      if(ev.key === 'Enter'){ ev.preventDefault(); gaiaIntroSubmitName(); }
+    });
+  }
+  if($('btn-ga-intro-name')) $('btn-ga-intro-name').addEventListener('click', gaiaIntroSubmitName);
   if($('btn-ga-intro-go')) $('btn-ga-intro-go').addEventListener('click', function(){ gaiaIntroOff(false); });
 
   if($('gaia-test-mode')){
@@ -810,6 +846,7 @@ function bindGaia(){
       if(!await dlgConfirm('把星球打回原点：纪元、创生能量、设施、特质、异象、信物、神国与核心意志全部清空。集团仓库和账本不动。')) return;
       gaiaCall(ZB.gaia.reset, []);
       gaiaGodAutoTried = false;
+      if($('gi-namein')) $('gi-namein').value = '';
       if($('ga-intro')){ $('ga-intro').classList.remove('zb-out'); $('ga-intro').style.display = ''; }
       renderGaia(); renderBrief();
       toast('星球已重置：回到初见虚无的那一刻', 'ok');
