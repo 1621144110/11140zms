@@ -153,7 +153,22 @@
                 <button class="btn" type="button" data-fxspeed="10">10×</button>
               </span>
             </div>
-            <svg class="fx-chart" id="fx-chart" viewBox="0 0 640 300" aria-hidden="true"></svg>
+            <div class="fx-mid-sub" id="fx-chart-tools" style="margin-bottom:4px;flex-wrap:wrap;gap:6px">
+              <span class="fx-pace" id="fx-per-bar" title="切换每根 K 线聚合的跳动数">
+                <button class="btn" type="button" data-fxper="1">1跳</button>
+                <button class="btn on" type="button" data-fxper="2">2跳</button>
+                <button class="btn" type="button" data-fxper="5">5跳</button>
+                <button class="btn" type="button" data-fxper="10">10跳</button>
+              </span>
+              <span class="fx-pace" id="fx-ind-bar">
+                <button class="btn" type="button" data-fxind="ma" title="叠加 MA5 / MA10 / MA20 均线">MA</button>
+                <button class="btn" type="button" data-fxind="boll" title="叠加 20 周期布林带 BOLL">BOLL</button>
+                <button class="btn on" type="button" data-fxind="mark" title="显示开仓与事件打点标记">标记</button>
+                <button class="btn" type="button" id="fx-col-btn" title="切换红涨绿跌 / 绿涨红跌">红涨</button>
+                <button class="btn" type="button" id="fx-chart-reset" style="display:none" title="回到最新 K 线与默认缩放">最新</button>
+              </span>
+            </div>
+            <svg class="fx-chart" id="fx-chart" viewBox="0 0 640 300" role="img" aria-label="合约实时 K 线图"></svg>
             <div class="fx-tip" id="fx-tip" aria-hidden="true"></div>
             <div class="fx-chart-ft"><span>过去 ← → 现在</span><span id="fx-chart-leg"></span></div>
           </div>

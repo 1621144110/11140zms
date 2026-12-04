@@ -165,7 +165,7 @@ function fxRecTick(m, isGap) {
    每根蜡烛保留 stockTick 生成的真实上下影线（pinbar 插针、十字星完整呈现）；
    仅对显式标记 gap 的换轮跳价（或老存档 >25% 的断崖跳空）做前复权并线，
    不再用 3% 阈值误抹平引擎内生的暴涨暴跌（如色孽崩盘、跳空与插针行情）。 */
-function fxCandles(c, count) {
+function fxCandles(c, count, perOverride) {
   const want = Math.max(8, Math.floor(Number(count) || FX_CANDLES));
   const ticks = fxTicks(c);
   const useTick = ticks.length >= 6;
@@ -208,9 +208,9 @@ function fxCandles(c, count) {
   }
   // 基准价与顶部「相对基准」涨跌幅统一口径：优先使用开市基准 basePrice / ref，再退回 prev
   const refReal = Number(c && c.basePrice) || Number(c && c.ref) || Number(c && c.prev) || 0;
-  /* 每根蜡烛收几个跳动点：定死 2（v4.2.0）。
-     图上的 48 根正好覆盖最近 96 个跳动点，聚合时保留区间真实最高/最低影线。 */
-  const per = FX_POINTS_PER_CANDLE;
+  /* 每根蜡烛收几个跳动点：默认 2（v4.2.0），支持面板按 1/2/5/10 跳切换周期聚合。 */
+  const perReq = Math.floor(Number(perOverride) || 0);
+  const per = (perReq === 1 || perReq === 2 || perReq === 5 || perReq === 10) ? perReq : FX_POINTS_PER_CANDLE;
   const out = [];
   let cur = null;
   src.forEach(function (x, i) {
@@ -676,9 +676,9 @@ const fxApi = {
   view: fxView,
   setView: fxSetView,
   list: function () { return fxState().list; },
-  candles: function (code, n) {
+  candles: function (code, n, per) {
     const c = fxCode(code);
-    return c ? fxCandles(c, n) : [];
+    return c ? fxCandles(c, n, per) : [];
   },
   pointsPerCandle: function () { return FX_POINTS_PER_CANDLE; },
   /* 跳动点原始序列：验收要拿它跟蜡烛根数对账（一根柱子 = 2 跳） */
