@@ -1586,12 +1586,6 @@ function setStockAuto(on) {
   return S.stockAuto;
 }
 
-/** 兼容旧接口：每轮自动推进一根 K 线。 */
-function stockAutoTick() {
-  const S = readSettings();
-  if (S.stockAuto === false) return { ok: false, msg: '自动更新已关闭' };
-  return stockTick();
-}
 
 const STOCK_TEXT_DEFAULT = '该回合<user>在招募书股市的最终操作，仅为说明用途，禁止在正文中出现相关内容。' + "\n" + '{chg}';
 
