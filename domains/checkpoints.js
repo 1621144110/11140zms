@@ -19,10 +19,6 @@ let CP_DEL_TIMER = 0;
 let CP_PENDING_REWIND = null;
 let CP_LAST_AUTO_KEY = '';
 
-function cpClone(v) {
-  try { return JSON.parse(JSON.stringify(v)); } catch (e) { return null; }
-}
-
 function cpNormMode(m) {
   const s = String(m || '').trim();
   return (s === 'auto' || s === 'ask' || s === 'off') ? s : 'auto';
@@ -52,7 +48,7 @@ function cpNormEntry(e, idx) {
   const state = {};
   CHECKPOINT_CHAT_KEYS.forEach(function (k) {
     if (Object.prototype.hasOwnProperty.call(e.state, k) && e.state[k] !== undefined) {
-      state[k] = cpClone(e.state[k]);
+      state[k] = deepClone(e.state[k]);
     }
   });
   return {
@@ -70,11 +66,7 @@ function cpNormEntry(e, idx) {
 }
 
 function readCheckpoints() {
-  let raw = null;
-  try {
-    const bag = getVariables({ type: 'chat' });
-    raw = unwrapStore(VAR_CHECKPOINTS, bag ? bag[VAR_CHECKPOINTS] : null).data;
-  } catch (e) { raw = null; }
+  const raw = unwrapStore(VAR_CHECKPOINTS, getVar('chat', VAR_CHECKPOINTS)).data;
   const o = raw && typeof raw === 'object' ? raw : {};
   const list = [];
   (Array.isArray(o.list) ? o.list : []).forEach(function (it, i) {
@@ -132,7 +124,7 @@ function cpGrabState() {
   const state = {};
   CHECKPOINT_CHAT_KEYS.forEach(function (k) {
     if (Object.prototype.hasOwnProperty.call(bag, k) && bag[k] !== undefined) {
-      state[k] = cpClone(bag[k]);
+      state[k] = deepClone(bag[k]);
     }
   });
   let money = 0, unitCount = 0, gaiaEpoch = 0;
@@ -154,7 +146,7 @@ function cpApplyState(state) {
   const next = Object.assign({}, bag);
   CHECKPOINT_CHAT_KEYS.forEach(function (k) {
     if (state && Object.prototype.hasOwnProperty.call(state, k) && state[k] !== undefined) {
-      next[k] = cpClone(state[k]);
+      next[k] = deepClone(state[k]);
     } else {
       delete next[k];
     }

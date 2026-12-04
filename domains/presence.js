@@ -63,11 +63,7 @@ function normPresenceMap(src) {
 }
 
 function readPresence() {
-  let raw = null;
-  try {
-    const bag = getVariables({ type: 'chat' });
-    raw = unwrapStore(VAR_PRESENCE, bag ? bag[VAR_PRESENCE] : null).data;
-  } catch (e) { raw = null; }
+  const raw = unwrapStore(VAR_PRESENCE, getVar('chat', VAR_PRESENCE)).data;
   const o = raw && typeof raw === 'object' ? raw : {};
   const mode = SCENE_MODE_MAP[o.mode] ? o.mode : 'full';
   const presets = Object.create(null);
