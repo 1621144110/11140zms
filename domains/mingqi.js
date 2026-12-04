@@ -340,10 +340,6 @@ function mingqiWanted(p) {
   return out;
 }
 
-/* 写书的统一入口在 custom-wb.js（customWbWriter），此处保留别名兼容旧引用。 */
-function mingqiWriter() {
-  return customWbWriter();
-}
 
 /* 按勾选重写书。opts.allOff 就是「全部关掉」，此时谁都不开。 */
 async function mingqiSync(opts) {
