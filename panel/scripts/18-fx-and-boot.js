@@ -3,7 +3,14 @@
    左栏货币对列表、中栏蜡烛图、右栏保证金下单，底下是持仓与日志。
    所有数字都由 Engine.fx 算好，面板只负责画和转发点击。 */
 var FxCache = { view: 'classic', sel: '', orderSel: '', rows: [], pos: [], synced: false, tab: 'pos', speed: 1, paused: false };
-var FxChart = { geo: null, lastRow: null, lastPos: null, hover: null, ro: null, lastW: 0, lastH: 0 };
+var FxChart = {
+  geo: null, lastRow: null, lastPos: null, hover: null, ro: null,
+  lastW: 0, lastH: 0, lastLen: 0, lastCode: '',
+  per: 2, visibleCount: 48, rightOffset: 0,
+  ind: { ma: false, boll: false, mark: true },
+  colorMode: (function(){ try{ return localStorage.getItem('zb_fx_color_mode') === 'intl' ? 'intl' : 'cn'; }catch(e){ return 'cn'; } })(),
+  drag: null, hoverRaf: 0, hoverPending: null,
+};
 
 function fxSafe(){
   try{ return ZB.fx.state(); }
@@ -91,13 +98,14 @@ function stkSubSet(which){
 }
 
 /* ---------- 下面全是对账：保证金、名义、手续费、爆仓价 ---------- */
-function fxLevList(){
-  var s = fxSafe();
+function fxLevList(state){
+  var s = state || fxSafe();
   return (s.levs && s.levs.length) ? s.levs : [1,2,5,10,20,25,50,75,100];
 }
 
-function fxOrder(){
-  var levs = fxLevList();
+function fxOrder(state){
+  var s = state || null;
+  var levs = fxLevList(s);
   var idx = $('fx-lev') ? (Number($('fx-lev').value) || 0) : 0;
   if(idx < 0) idx = 0;
   if(idx >= levs.length) idx = levs.length - 1;
@@ -108,12 +116,13 @@ function fxOrder(){
   var pv = null;
   try{ pv = ZB.fx.preview(lev, margin, code); }catch(e){ pv = null; }
   if(!pv || typeof pv !== 'object'){
-    // 老桩没有 preview：退回本地算一遍，页面不至于变成一片 0
-    var lr = Number(fxSafe().liqRatio) || 0.9;
+    var st = s || fxSafe();
+    var lr = Number(st.liqRatio) || 0.9;
+    var fr = Number(st.feeRate) || 0.00012;
     pv = {
       notional: Math.round(margin * lev * 100) / 100,
-      fee: Math.round(margin * lev * (Number(fxSafe().feeRate) || 0.00012) * 100) / 100,
-      feeRate: Number(fxSafe().feeRate) || 0.00012,
+      fee: Math.round(margin * lev * fr * 100) / 100,
+      feeRate: fr,
       sweep: lev > 0 ? Math.round((lr / lev) * 1000) / 10 : 0,
       shares: 0, liqLong: 0, liqShort: 0,
     };
@@ -125,8 +134,8 @@ function fxOrder(){
   };
 }
 
-function fxCalcShow(){
-  var o = fxOrder();
+function fxCalcShow(state){
+  var o = fxOrder(state);
   if($('fx-lev-tx')) $('fx-lev-tx').textContent = o.lev + 'X';
   if($('fx-notional')) $('fx-notional').textContent = fxNum(o.notional);
   if($('fx-shares')) $('fx-shares').textContent = o.shares > 0 ? fxNum(o.shares) : '—';
@@ -180,15 +189,16 @@ function fxPatch(){
       + '% · 本根 ' + ((Number(cur.pct1) || 0) > 0 ? '+' : '') + (Number(cur.pct1) || 0).toFixed(2) + '%';
     fxChartDraw(cur, s.pos);
   }
-  fxCalcShow();
+  fxCalcShow(s);
   fxPosDraw(s);
   return s;
 }
 
 /* ---------- 蜡烛图 ---------- */
-function fxCandles(code){
+function fxCandles(code, per){
   try{
-    var a = ZB.fx.candles(code, 48);
+    var p = per || FxChart.per || 2;
+    var a = ZB.fx.candles(code, 240, p);
     return (a && a.length) ? a : [];
   }catch(e){ return []; }
 }
@@ -212,8 +222,74 @@ function fxClockStamp(tk, withSec){
   return 'D' + (Math.floor((t - 1) / 60) + 1) + ' ' + (withSec ? hms : hms.slice(0, 5));
 }
 
+function fxChartColors(){
+  var intl = FxChart.colorMode === 'intl';
+  return {
+    up: intl ? 'var(--mkt-dn, #3ddc97)' : 'var(--mkt-up, #ff6b7a)',
+    dn: intl ? 'var(--mkt-up, #ff6b7a)' : 'var(--mkt-dn, #3ddc97)',
+    flat: 'var(--ink3, #8a97a0)',
+  };
+}
+
+function fxComputeMA(allCs, period){
+  var out = new Array(allCs.length);
+  var sum = 0;
+  for(var i = 0; i < allCs.length; i += 1){
+    sum += Number(allCs[i].c) || 0;
+    if(i >= period) sum -= Number(allCs[i - period].c) || 0;
+    out[i] = i >= period - 1 ? (sum / period) : null;
+  }
+  return out;
+}
+
+function fxComputeBOLL(allCs, period, mult){
+  var n = period || 20, k = mult || 2;
+  var mid = new Array(allCs.length), up = new Array(allCs.length), dn = new Array(allCs.length);
+  for(var i = 0; i < allCs.length; i += 1){
+    if(i < n - 1){ mid[i] = up[i] = dn[i] = null; continue; }
+    var s = 0;
+    for(var j = i - n + 1; j <= i; j += 1) s += Number(allCs[j].c) || 0;
+    var mean = s / n;
+    var v = 0;
+    for(var j2 = i - n + 1; j2 <= i; j2 += 1){
+      var d = (Number(allCs[j2].c) || 0) - mean;
+      v += d * d;
+    }
+    var sd = Math.sqrt(v / n);
+    mid[i] = mean;
+    up[i] = mean + k * sd;
+    dn[i] = mean - k * sd;
+  }
+  return { mid: mid, up: up, dn: dn };
+}
+
+function fxChartToolsSync(){
+  var perBar = $('fx-per-bar');
+  if(perBar) Array.prototype.forEach.call(perBar.querySelectorAll('[data-fxper]'), function(b){
+    if(Number(b.getAttribute('data-fxper')) === FxChart.per) b.classList.add('on');
+    else b.classList.remove('on');
+  });
+  var indBar = $('fx-ind-bar');
+  if(indBar) Array.prototype.forEach.call(indBar.querySelectorAll('[data-fxind]'), function(b){
+    var key = b.getAttribute('data-fxind');
+    if(FxChart.ind[key]) b.classList.add('on');
+    else b.classList.remove('on');
+  });
+  var colBtn = $('fx-col-btn');
+  if(colBtn){
+    colBtn.textContent = FxChart.colorMode === 'intl' ? '绿涨' : '红涨';
+    if(FxChart.colorMode === 'intl') colBtn.classList.add('on');
+    else colBtn.classList.remove('on');
+  }
+  var rst = $('fx-chart-reset');
+  if(rst){
+    rst.style.display = (FxChart.rightOffset > 0 || FxChart.visibleCount !== 48) ? '' : 'none';
+  }
+}
+
 function fxChartHoverHide(){
   FxChart.hover = null;
+  FxChart.hoverPending = null;
   var tip = $('fx-tip');
   if(tip) tip.style.display = 'none';
   var xh = $('fx-xhair');
@@ -249,8 +325,8 @@ function fxChartHoverAt(clientX, clientY){
   var pc = i > 0 ? g.cs[i - 1].c : k.o;
   var d = pc > 0 ? (k.c / pc - 1) * 100 : 0;
   var amp = k.l > 0 ? ((k.h - k.l) / k.l) * 100 : 0;
-  var cls = d > 0 ? 'sk-up' : (d < 0 ? 'sk-dn' : 'sk-flat');
-  var when = g.timed ? fxClockStamp(k.t, g.showSec) : ('第 ' + (i + 1) + ' 根');
+  var cls = d > 0 ? (FxChart.colorMode === 'intl' ? 'sk-dn' : 'sk-up') : (d < 0 ? (FxChart.colorMode === 'intl' ? 'sk-up' : 'sk-dn') : 'sk-flat');
+  var when = g.timed ? fxClockStamp(k.t, g.showSec) : ('第 ' + (g.startIdx + i + 1) + ' 根');
   var hoverPrice = g.hi - ((vy - g.pt) / g.ih) * g.span;
   var pDec = Math.max(2, g.dec || 2);
 
@@ -288,42 +364,93 @@ function fxChartHoverAt(clientX, clientY){
   tip.style.top = Math.max(2, by) + 'px';
 }
 
+function fxChartHoverSchedule(clientX, clientY){
+  FxChart.hoverPending = { x: clientX, y: clientY };
+  if(FxChart.hoverRaf) return;
+  var raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : function(fn){ return setTimeout(fn, 0); };
+  FxChart.hoverRaf = raf(function(){
+    FxChart.hoverRaf = 0;
+    if(!FxChart.hoverPending) return;
+    var pt = FxChart.hoverPending;
+    FxChart.hoverPending = null;
+    fxChartHoverAt(pt.x, pt.y);
+  });
+}
+
 function fxChartDraw(row, posList){
   var el = $('fx-chart');
   if(!el || !row) return;
   var posAll = Array.isArray(posList) ? posList : (FxCache.pos || []);
   FxChart.lastRow = row;
   FxChart.lastPos = posAll;
-  var cs = fxCandles(row.code);
+  var allCs = fxCandles(row.code, FxChart.per);
+  // 切换品种时重置历史平移；停在历史区时有新柱到来自动顺移偏移量，避免画面跳走
+  if(FxChart.lastCode !== row.code){
+    FxChart.lastCode = row.code;
+    FxChart.rightOffset = 0;
+    FxChart.lastLen = allCs.length;
+  } else if(FxChart.rightOffset > 0 && allCs.length > FxChart.lastLen){
+    FxChart.rightOffset += (allCs.length - FxChart.lastLen);
+  }
+  FxChart.lastLen = allCs.length;
+
+  var visN = Math.max(16, Math.min(120, Number(FxChart.visibleCount) || 48));
+  var maxOff = Math.max(0, allCs.length - Math.min(visN, allCs.length));
+  if(FxChart.rightOffset > maxOff) FxChart.rightOffset = maxOff;
+  if(FxChart.rightOffset < 0) FxChart.rightOffset = 0;
+  var endIdx = allCs.length - FxChart.rightOffset;
+  var startIdx = Math.max(0, endIdx - visN);
+  var cs = allCs.slice(startIdx, endIdx);
+
   var px = Number(row.price) || 0;
   var ref = Number(row.ref) || Number(row.prev) || 0;
+  var cols = fxChartColors();
+  fxChartToolsSync();
+
   if($('fx-chart-leg')){
     var leg;
     if(cs.length){
-      leg = cs.length + ' 根 · 每根 ' + fxPointsPerCandle() + ' 跳 · 收 ' + fxPx(px);
-      if(cs.jumps > 0) leg += ' · 跳空 ' + cs.jumps + ' 处已并线';
+      leg = cs.length + '/' + allCs.length + ' 根 · 每根 ' + FxChart.per + ' 跳 · 收 ' + fxPx(px);
+      if(FxChart.rightOffset > 0) leg += ' · 历史回看 -' + FxChart.rightOffset;
+      if(allCs.jumps > 0) leg += ' · 跳空 ' + allCs.jumps + ' 处已并线';
     } else {
       leg = '还没攒够跳动，先画出基准价';
     }
     $('fx-chart-leg').textContent = leg;
   }
-  /* 1:1 匹配容器真实 CSS 像素宽高，彻底消除横向拉伸与刻度字变形 */
-  var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
-  var W = Math.max(240, Math.round(rect && rect.width ? rect.width : 0) || 640);
-  var H = Math.max(240, Math.round(rect && rect.height ? rect.height : 0) || 300);
-  FxChart.lastW = W;
-  FxChart.lastH = H;
+
+  /* 1:1 匹配容器真实 CSS 像素宽高；若 ResizeObserver 已缓存尺寸则免每帧同步回流 */
+  var W = FxChart.lastW, H = FxChart.lastH;
+  if(!(W > 0 && H > 0)){
+    var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+    W = Math.max(240, Math.round(rect && rect.width ? rect.width : 0) || 640);
+    H = Math.max(240, Math.round(rect && rect.height ? rect.height : 0) || 300);
+    FxChart.lastW = W;
+    FxChart.lastH = H;
+  }
   var pl = 10, pt = 14, pb = 26;
-  /* 基准价统一与顶部「相对基准」同口径（cs.base 来自开市基准 basePrice/ref 折算） */
-  var base = (typeof cs.base === 'number' && cs.base > 0) ? cs.base : 0;
+
+  /* 指标按全量历史计算后再切片，保证视口最左侧的 MA20 / BOLL20 完整准确 */
+  var ma5 = FxChart.ind.ma ? fxComputeMA(allCs, 5).slice(startIdx, endIdx) : null;
+  var ma10 = FxChart.ind.ma ? fxComputeMA(allCs, 10).slice(startIdx, endIdx) : null;
+  var ma20 = FxChart.ind.ma ? fxComputeMA(allCs, 20).slice(startIdx, endIdx) : null;
+  var boll = FxChart.ind.boll ? fxComputeBOLL(allCs, 20, 2) : null;
+  var bollMid = boll ? boll.mid.slice(startIdx, endIdx) : null;
+  var bollUp = boll ? boll.up.slice(startIdx, endIdx) : null;
+  var bollDn = boll ? boll.dn.slice(startIdx, endIdx) : null;
+
+  /* 基准价统一与顶部「相对基准」同口径（allCs.base 来自开市基准 basePrice/ref 折算） */
+  var base = (typeof allCs.base === 'number' && allCs.base > 0) ? allCs.base : 0;
   if(!base && ref > 0) base = ref;
   var lo = Infinity, hi = -Infinity;
-  cs.forEach(function(k){
+  cs.forEach(function(k, idx){
     if(k.l < lo) lo = k.l;
     if(k.h > hi) hi = k.h;
+    if(bollUp && bollUp[idx] != null && bollUp[idx] > hi) hi = bollUp[idx];
+    if(bollDn && bollDn[idx] != null && bollDn[idx] < lo) lo = bollDn[idx];
   });
+  var rawLo = lo, rawHi = hi;
   var candleSpan = (isFinite(lo) && isFinite(hi)) ? Math.max(hi - lo, Math.abs(lo) * 0.004) : 0;
-  // 基准价若离当前蜡烛区间不太远则纳入纵轴；若行情已远离基准（如暴涨翻倍）则不压扁蜡烛
   if(base > 0){
     if(!isFinite(lo) || !isFinite(hi)){
       lo = base; hi = base;
@@ -332,7 +459,7 @@ function fxChartDraw(row, posList){
       if(base > hi) hi = base;
     }
   }
-  if(px > 0){
+  if(px > 0 && FxChart.rightOffset === 0){
     if(!isFinite(lo) || px < lo) lo = px;
     if(!isFinite(hi) || px > hi) hi = px;
   }
@@ -366,25 +493,23 @@ function fxChartDraw(row, posList){
   dec = 0;
   while(dec < 3 && Math.abs(stepY * Math.pow(10, dec) - Math.round(stepY * Math.pow(10, dec))) > 1e-9) dec += 1;
 
-  // 根据最长价格文本动态留出右侧纵轴宽度，防止万级价格被裁切
   var maxLen = Math.max(fxPx(px).length, fxPx(base).length, hi.toFixed(dec).length, lo.toFixed(dec).length);
   var pr = Math.max(54, Math.min(96, Math.ceil(maxLen * 6.4 + 14)));
   var iw = Math.max(80, W - pl - pr), ih = Math.max(80, H - pt - pb);
   var Y = function(v){ return pt + ih - ih * ((v - lo) / span); };
   var clampY = function(y){ return Math.max(pt + 7, Math.min(pt + ih - 7, y)); };
 
-  var out = [];
-  // 背景网格：横线跟着刻度走，竖线四等分
+  var gridOut = [], indOut = [], candleOut = [], ovOut = [], markOut = [];
+  // 1. 背景网格与右轴刻度
   gridV.forEach(function(v0){
     var gy = Y(v0).toFixed(1);
-    out.push('<line x1="' + pl + '" y1="' + gy + '" x2="' + (W - pr) + '" y2="' + gy + '" stroke="var(--line)" stroke-opacity=".75" stroke-width="1"/>');
+    gridOut.push('<line x1="' + pl + '" y1="' + gy + '" x2="' + (W - pr) + '" y2="' + gy + '" stroke="var(--line)" stroke-opacity=".75" stroke-width="1"/>');
   });
   for(var v = 0; v <= 4; v += 1){
     var gx = (pl + iw * v / 4).toFixed(1);
-    out.push('<line x1="' + gx + '" y1="' + pt + '" x2="' + gx + '" y2="' + (pt + ih) + '" stroke="var(--line)" stroke-opacity=".5" stroke-width="1"/>');
+    gridOut.push('<line x1="' + gx + '" y1="' + pt + '" x2="' + gx + '" y2="' + (pt + ih) + '" stroke="var(--line)" stroke-opacity=".5" stroke-width="1"/>');
   }
 
-  // 预先计算现价与基准价在右轴上的占位，隐藏会被遮挡的网格刻度字
   var usedRightY = [];
   var hasPx = (px > 0 && px >= lo && px <= hi);
   var pxBadgeY = hasPx ? clampY(Y(px)) : -999;
@@ -398,10 +523,10 @@ function fxChartDraw(row, posList){
     var yv = Y(v0);
     var blocked = usedRightY.some(function(uy){ return Math.abs(yv - uy) < 13; });
     if(blocked) return;
-    out.push('<text x="' + (W - pr + 6) + '" y="' + (yv + 3.5).toFixed(1) + '" fill="var(--ink3)" font-size="10" font-family="var(--font-num)">' + v0.toFixed(dec) + '</text>');
+    gridOut.push('<text x="' + (W - pr + 6) + '" y="' + (yv + 3.5).toFixed(1) + '" fill="var(--ink3)" font-size="10" font-family="var(--font-num)">' + v0.toFixed(dec) + '</text>');
   });
 
-  // 底部横轴：按容器宽度动态定刻度数、严格去重，跨度 <10 分钟时保留秒位避免相邻重复
+  // 底部横轴：动态去重 + 短跨度保留秒位
   var step = cs.length ? iw / cs.length : iw / 6;
   var t0 = cs.length ? Number(cs[0].t) || 0 : 0;
   var t1 = cs.length ? Number(cs[cs.length - 1].t) || 0 : 0;
@@ -424,58 +549,102 @@ function fxChartDraw(row, posList){
       var lab = (d !== lastDay ? 'D' + d + ' ' : '') + (showSec ? hms : hms.slice(0, 5));
       lastDay = d;
       var lx = Math.max(pl + 26, Math.min(W - pr - 26, ax));
-      out.push('<line x1="' + ax.toFixed(1) + '" y1="' + (pt + ih) + '" x2="' + ax.toFixed(1) + '" y2="' + (pt + ih + 4) + '" stroke="var(--line2)" stroke-width="1" shape-rendering="crispEdges"/>');
-      out.push('<text x="' + lx.toFixed(1) + '" y="' + (pt + ih + 15) + '" text-anchor="middle" fill="var(--ink3)" font-size="10" font-family="var(--font-num)">' + lab + '</text>');
+      gridOut.push('<line x1="' + ax.toFixed(1) + '" y1="' + (pt + ih) + '" x2="' + ax.toFixed(1) + '" y2="' + (pt + ih + 4) + '" stroke="var(--line2)" stroke-width="1" shape-rendering="crispEdges"/>');
+      gridOut.push('<text x="' + lx.toFixed(1) + '" y="' + (pt + ih + 15) + '" text-anchor="middle" fill="var(--ink3)" font-size="10" font-family="var(--font-num)">' + lab + '</text>');
     }
   } else {
     var fCount = Math.min(maxTicks, Math.max(2, cs.length || 5));
     for(var xb = 0; xb < fCount; xb += 1){
       var fx = pl + iw * ((xb + 0.5) / fCount);
-      out.push('<line x1="' + fx.toFixed(1) + '" y1="' + (pt + ih) + '" x2="' + fx.toFixed(1) + '" y2="' + (pt + ih + 4) + '" stroke="var(--line2)" stroke-width="1" shape-rendering="crispEdges"/>');
-      out.push('<text x="' + fx.toFixed(1) + '" y="' + (pt + ih + 15) + '" text-anchor="middle" fill="var(--ink3)" font-size="10" font-family="var(--font-num)">' + (xb + 1) + '</text>');
+      gridOut.push('<line x1="' + fx.toFixed(1) + '" y1="' + (pt + ih) + '" x2="' + fx.toFixed(1) + '" y2="' + (pt + ih + 4) + '" stroke="var(--line2)" stroke-width="1" shape-rendering="crispEdges"/>');
+      gridOut.push('<text x="' + fx.toFixed(1) + '" y="' + (pt + ih + 15) + '" text-anchor="middle" fill="var(--ink3)" font-size="10" font-family="var(--font-num)">' + (xb + 1) + '</text>');
     }
   }
 
-  // 蜡烛主体与上下影线
+  // 2. 技术指标层：BOLL(20,2) 与 MA5/MA10/MA20
+  var buildLinePts = function(arr){
+    var pts = [];
+    for(var j = 0; j < arr.length; j += 1){
+      if(arr[j] == null) continue;
+      pts.push((pl + step * j + step / 2).toFixed(1) + ',' + Y(arr[j]).toFixed(1));
+    }
+    return pts;
+  };
+  if(bollUp && bollDn && bollMid){
+    var upPts = [], dnPts = [];
+    for(var bi = 0; bi < cs.length; bi += 1){
+      if(bollUp[bi] == null || bollDn[bi] == null) continue;
+      var bx = (pl + step * bi + step / 2).toFixed(1);
+      upPts.push(bx + ',' + Y(bollUp[bi]).toFixed(1));
+      dnPts.unshift(bx + ',' + Y(bollDn[bi]).toFixed(1));
+    }
+    if(upPts.length >= 2){
+      indOut.push('<polygon points="' + upPts.concat(dnPts).join(' ') + '" fill="#38bdf8" fill-opacity=".07"/>');
+      indOut.push('<polyline points="' + upPts.join(' ') + '" fill="none" stroke="#38bdf8" stroke-opacity=".55" stroke-width="1" stroke-dasharray="3 2"/>');
+      indOut.push('<polyline points="' + buildLinePts(bollDn).join(' ') + '" fill="none" stroke="#38bdf8" stroke-opacity=".55" stroke-width="1" stroke-dasharray="3 2"/>');
+      indOut.push('<polyline points="' + buildLinePts(bollMid).join(' ') + '" fill="none" stroke="#38bdf8" stroke-opacity=".8" stroke-width="1.1"/>');
+    }
+  }
+  if(ma5 && ma10 && ma20){
+    var maDefs = [
+      { arr: ma5, col: '#f59e0b', name: 'MA5' },
+      { arr: ma10, col: '#38bdf8', name: 'MA10' },
+      { arr: ma20, col: '#c084fc', name: 'MA20' },
+    ];
+    var legX = pl + 4;
+    maDefs.forEach(function(md){
+      var pts = buildLinePts(md.arr);
+      if(pts.length >= 2){
+        indOut.push('<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + md.col + '" stroke-width="1.2" stroke-opacity=".88"/>');
+      }
+      var lastV = md.arr.length ? md.arr[md.arr.length - 1] : null;
+      if(lastV != null && legX < W - pr - 60){
+        var txt = md.name + ' ' + fxPx(lastV);
+        indOut.push('<text x="' + legX + '" y="' + (pt + 9) + '" fill="' + md.col + '" font-size="9" font-family="var(--font-num)">' + txt + '</text>');
+        legX += Math.ceil(txt.length * 5.8 + 10);
+      }
+    });
+  }
+
+  // 3. 蜡烛层（全面使用主题 Token，支持红涨/绿涨切换）
   if(cs.length){
     var bw = Math.max(1.6, Math.min(18, step * 0.62));
     cs.forEach(function(k, i){
       var cx = pl + step * i + step / 2;
       var up = k.c > k.o;
       var flat = Math.abs(k.c - k.o) < 0.0005;
-      var col = flat ? '#8a97a0' : (up ? '#ff6b7a' : '#3ddc97');
+      var col = flat ? cols.flat : (up ? cols.up : cols.dn);
       if(Math.abs(k.h - k.l) > 0.0005){
-        out.push('<line x1="' + cx.toFixed(1) + '" y1="' + Y(k.h).toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + Y(k.l).toFixed(1) + '" stroke="' + col + '" stroke-width="1" shape-rendering="crispEdges"/>');
+        candleOut.push('<line x1="' + cx.toFixed(1) + '" y1="' + Y(k.h).toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + Y(k.l).toFixed(1) + '" stroke="' + col + '" stroke-width="1" shape-rendering="crispEdges"/>');
       }
       var y1 = Y(Math.max(k.o, k.c));
       var y2 = Y(Math.min(k.o, k.c));
       var bh = Math.max(1, Math.abs(y2 - y1));
-      out.push('<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="' + col + '" opacity="' + (up ? '0.92' : '0.9') + '" shape-rendering="crispEdges"/>');
+      candleOut.push('<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="' + col + '" opacity="' + (up ? '0.92' : '0.9') + '" shape-rendering="crispEdges"/>');
     });
   }
 
-  // 基准价横线 + 右侧纵轴价签（不遮挡左侧 K 线，边界夹紧）
+  // 4. 基准线 + 持仓叠加线 + 现价线
   if(hasBase){
     var by = Y(base);
-    out.push('<line x1="' + pl + '" y1="' + by.toFixed(1) + '" x2="' + (W - pr) + '" y2="' + by.toFixed(1) + '" stroke="var(--warn)" stroke-opacity=".55" stroke-width="1" stroke-dasharray="4 4"/>');
+    ovOut.push('<line x1="' + pl + '" y1="' + by.toFixed(1) + '" x2="' + (W - pr) + '" y2="' + by.toFixed(1) + '" stroke="var(--warn)" stroke-opacity=".55" stroke-width="1" stroke-dasharray="4 4"/>');
     if(showBaseRight){
-      out.push('<rect x="' + (W - pr + 3) + '" y="' + (baseBadgeY - 7).toFixed(1) + '" width="' + (pr - 6) + '" height="14" rx="2" fill="var(--bg)" fill-opacity=".92" stroke="var(--warn)" stroke-opacity=".55"/>');
-      out.push('<text x="' + (W - pr + 6) + '" y="' + (baseBadgeY + 3.5).toFixed(1) + '" fill="var(--warn)" font-size="9.5" font-family="var(--font-num)">' + fxPx(base) + '</text>');
+      ovOut.push('<rect x="' + (W - pr + 3) + '" y="' + (baseBadgeY - 7).toFixed(1) + '" width="' + (pr - 6) + '" height="14" rx="2" fill="var(--bg)" fill-opacity=".92" stroke="var(--warn)" stroke-opacity=".55"/>');
+      ovOut.push('<text x="' + (W - pr + 6) + '" y="' + (baseBadgeY + 3.5).toFixed(1) + '" fill="var(--warn)" font-size="9.5" font-family="var(--font-num)">' + fxPx(base) + '</text>');
     }
   }
 
-  // 当前品种持仓叠加线：开仓均价 / 强平价 / 止盈 / 止损（离屏自动贴顶/贴底提示，不压扁 K 线）
   var activePos = posAll.filter(function(p){ return p && p.code === row.code; });
   if(activePos.length){
     var overlays = [];
     activePos.forEach(function(p){
       var isShort = p.dir === 'short';
-      var eCol = isShort ? '#3ddc97' : '#ff6b7a';
+      var eCol = isShort ? cols.dn : cols.up;
       if(Number(p.entry) > 0){
         overlays.push({ v: Number(p.entry), col: eCol, dash: '5 3', txt: (isShort ? '空' : '多') + p.lev + 'X ' + fxPx(p.entry) });
       }
       if(Number(p.liq) > 0){
-        overlays.push({ v: Number(p.liq), col: '#f59e0b', dash: '2 2', txt: '强平 ' + fxPx(p.liq) });
+        overlays.push({ v: Number(p.liq), col: 'var(--warn, #f59e0b)', dash: '2 2', txt: '强平 ' + fxPx(p.liq) });
       }
       if(Number(p.tp) > 0){
         overlays.push({ v: Number(p.tp), col: '#38bdf8', dash: '3 3', txt: '止盈 ' + fxPx(p.tp) });
@@ -494,7 +663,7 @@ function fxChartDraw(row, posList){
     var usedLeftY = [];
     inRange.forEach(function(ov){
       var yLine = Y(ov.v);
-      out.push('<line x1="' + pl + '" y1="' + yLine.toFixed(1) + '" x2="' + (W - pr) + '" y2="' + yLine.toFixed(1) + '" stroke="' + ov.col + '" stroke-opacity=".85" stroke-width="1" stroke-dasharray="' + ov.dash + '"/>');
+      ovOut.push('<line x1="' + pl + '" y1="' + yLine.toFixed(1) + '" x2="' + (W - pr) + '" y2="' + yLine.toFixed(1) + '" stroke="' + ov.col + '" stroke-opacity=".85" stroke-width="1" stroke-dasharray="' + ov.dash + '"/>');
       var yTag = clampY(yLine);
       for(var tries = 0; tries < 6; tries += 1){
         if(!usedLeftY.some(function(uy){ return Math.abs(yTag - uy) < 14; })) break;
@@ -502,8 +671,8 @@ function fxChartDraw(row, posList){
       }
       usedLeftY.push(yTag);
       var tw = Math.min(iw - 12, Math.max(54, Math.ceil(ov.txt.length * 6.5 + 12)));
-      out.push('<rect x="' + (pl + 3) + '" y="' + (yTag - 6.5).toFixed(1) + '" width="' + tw + '" height="13" rx="2" fill="var(--bg)" fill-opacity=".88" stroke="' + ov.col + '" stroke-opacity=".75"/>');
-      out.push('<text x="' + (pl + 7) + '" y="' + (yTag + 3).toFixed(1) + '" fill="' + ov.col + '" font-size="9.5" font-weight="600" font-family="var(--font-num)">' + esc(ov.txt) + '</text>');
+      ovOut.push('<rect x="' + (pl + 3) + '" y="' + (yTag - 6.5).toFixed(1) + '" width="' + tw + '" height="13" rx="2" fill="var(--bg)" fill-opacity=".88" stroke="' + ov.col + '" stroke-opacity=".75"/>');
+      ovOut.push('<text x="' + (pl + 7) + '" y="' + (yTag + 3).toFixed(1) + '" fill="' + ov.col + '" font-size="9.5" font-weight="600" font-family="var(--font-num)">' + esc(ov.txt) + '</text>');
     });
     var drawEdgePills = function(arr, yTop, arrow){
       var xCur = pl + 3;
@@ -511,35 +680,71 @@ function fxChartDraw(row, posList){
         var label = arrow + ' ' + ov.txt;
         var tw = Math.ceil(label.length * 6.4 + 12);
         if(xCur + tw > W - pr - 4) return;
-        out.push('<rect x="' + xCur + '" y="' + yTop + '" width="' + tw + '" height="13" rx="2" fill="var(--bg)" fill-opacity=".88" stroke="' + ov.col + '" stroke-opacity=".7"/>');
-        out.push('<text x="' + (xCur + 4) + '" y="' + (yTop + 9.5) + '" fill="' + ov.col + '" font-size="9" font-weight="600" font-family="var(--font-num)">' + esc(label) + '</text>');
+        ovOut.push('<rect x="' + xCur + '" y="' + yTop + '" width="' + tw + '" height="13" rx="2" fill="var(--bg)" fill-opacity=".88" stroke="' + ov.col + '" stroke-opacity=".7"/>');
+        ovOut.push('<text x="' + (xCur + 4) + '" y="' + (yTop + 9.5) + '" fill="' + ov.col + '" font-size="9" font-weight="600" font-family="var(--font-num)">' + esc(label) + '</text>');
         xCur += tw + 4;
       });
     };
-    if(offTop.length) drawEdgePills(offTop, pt + 2, '▲');
+    if(offTop.length) drawEdgePills(offTop, pt + (FxChart.ind.ma ? 14 : 2), '▲');
     if(offBot.length) drawEdgePills(offBot, pt + ih - 15, '▼');
   }
 
-  // 现价虚线 + 右轴高亮价签（颜色与相对基准一致，边缘夹紧）
-  if(hasPx){
-    var pcol = (base > 0 && px < base) ? '#3ddc97' : ((base > 0 && px > base) ? '#ff6b7a' : '#8a97a0');
-    var pyv = Y(px);
-    out.push('<line x1="' + pl + '" y1="' + pyv.toFixed(1) + '" x2="' + (W - pr) + '" y2="' + pyv.toFixed(1) + '" stroke="' + pcol + '" stroke-width="1" stroke-dasharray="2 3" opacity=".85"/>');
-    out.push('<rect x="' + (W - pr + 3) + '" y="' + (pxBadgeY - 7).toFixed(1) + '" width="' + (pr - 6) + '" height="14" rx="2" fill="' + pcol + '"/>');
-    out.push('<text x="' + (W - pr + 6) + '" y="' + (pxBadgeY + 3.5).toFixed(1) + '" fill="var(--bg)" font-size="10" font-weight="700" font-family="var(--font-num)">' + fxPx(px) + '</text>');
+  // 5. 开仓打点与事件标记层
+  if(FxChart.ind.mark && cs.length){
+    activePos.forEach(function(p){
+      var rTick = Number(p.round) || 0;
+      if(!(rTick > 0)) return;
+      var matchIdx = -1;
+      for(var mi = 0; mi < cs.length; mi += 1){
+        var kt = Number(cs[mi].t) || 0;
+        var prevT = mi > 0 ? (Number(cs[mi - 1].t) || 0) : (kt - FxChart.per);
+        if(rTick > prevT && rTick <= kt){ matchIdx = mi; break; }
+      }
+      if(matchIdx < 0) return;
+      var mk = cs[matchIdx];
+      var mcx = pl + step * matchIdx + step / 2;
+      var isS = p.dir === 'short';
+      var mCol = isS ? cols.dn : cols.up;
+      var my = isS ? Math.max(pt + 10, Y(mk.h) - 6) : Math.min(pt + ih - 4, Y(mk.l) + 12);
+      markOut.push('<text x="' + mcx.toFixed(1) + '" y="' + my.toFixed(1) + '" text-anchor="middle" fill="' + mCol + '" font-size="9.5" font-weight="700" font-family="var(--font-num)">' + (isS ? '▼空' : '▲多') + '</text>');
+    });
+    if(FxChart.rightOffset === 0 && Array.isArray(row.events) && row.events.length){
+      var lastK = cs[cs.length - 1];
+      var ex = Math.min(W - pr - 24, pl + step * (cs.length - 1) + step / 2);
+      var ey = Math.max(pt + 12, Y(lastK.h) - 8);
+      markOut.push('<circle cx="' + ex.toFixed(1) + '" cy="' + (ey - 3).toFixed(1) + '" r="3" fill="var(--warn, #f59e0b)"/>');
+      markOut.push('<text x="' + (ex + 5).toFixed(1) + '" y="' + ey.toFixed(1) + '" fill="var(--warn, #f59e0b)" font-size="9" font-weight="700" font-family="var(--font-num)">⚡' + row.events.length + '</text>');
+    }
   }
 
-  // 独立十字光标层：指针移动时仅更新该 <g>，无需重建整张 SVG
-  out.push('<g id="fx-xhair" pointer-events="none"></g>');
+  if(hasPx){
+    var pcol = (base > 0 && px < base) ? cols.dn : ((base > 0 && px > base) ? cols.up : cols.flat);
+    var pyv = Y(px);
+    ovOut.push('<line x1="' + pl + '" y1="' + pyv.toFixed(1) + '" x2="' + (W - pr) + '" y2="' + pyv.toFixed(1) + '" stroke="' + pcol + '" stroke-width="1" stroke-dasharray="2 3" opacity=".85"/>');
+    ovOut.push('<rect x="' + (W - pr + 3) + '" y="' + (pxBadgeY - 7).toFixed(1) + '" width="' + (pr - 6) + '" height="14" rx="2" fill="' + pcol + '"/>');
+    ovOut.push('<text x="' + (W - pr + 6) + '" y="' + (pxBadgeY + 3.5).toFixed(1) + '" fill="var(--bg)" font-size="10" font-weight="700" font-family="var(--font-num)">' + fxPx(px) + '</text>');
+  }
 
   FxChart.geo = {
     W: W, H: H, pl: pl, pr: pr, pt: pt, pb: pb, iw: iw, ih: ih,
-    step: step, cs: cs, lo: lo, hi: hi, span: span, base: base,
-    timed: timed, dec: dec, showSec: showSec,
+    step: step, cs: cs, startIdx: startIdx, totalLen: allCs.length,
+    lo: lo, hi: hi, span: span, base: base, timed: timed, dec: dec, showSec: showSec,
   };
   el.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-  el.innerHTML = out.join('');
-  if(FxChart.hover){
+  // 无障碍语义摘要（#8）
+  var pctNum = Number(row.pct) || 0;
+  var ariaSummary = (row.pair || row.code) + ' 现价 ' + fxPx(px)
+    + '（相对基准 ' + (pctNum > 0 ? '+' : '') + pctNum.toFixed(2) + '%），共 ' + cs.length + ' 根 K 线'
+    + (isFinite(rawHi) && isFinite(rawLo) ? '，区间高 ' + fxPx(rawHi) + ' 低 ' + fxPx(rawLo) : '');
+  el.setAttribute('aria-label', ariaSummary);
+  el.innerHTML = ''
+    + '<g class="fx-l-grid">' + gridOut.join('') + '</g>'
+    + '<g class="fx-l-ind">' + indOut.join('') + '</g>'
+    + '<g class="fx-l-candles">' + candleOut.join('') + '</g>'
+    + '<g class="fx-l-overlays">' + ovOut.join('') + '</g>'
+    + '<g class="fx-l-markers">' + markOut.join('') + '</g>'
+    + '<g id="fx-xhair" pointer-events="none"></g>';
+  if(FxChart.hover && !FxChart.drag){
     fxChartHoverAt(FxChart.hover.x, FxChart.hover.y);
   }
 }
@@ -686,7 +891,7 @@ function renderFx(){
   }
   // 杠杆滑杆的刻度按引擎给的档位来，面板不抄第二份
   var rng = $('fx-lev');
-  var levs = fxLevList();
+  var levs = fxLevList(s);
   if(rng){
     if(Number(rng.max) !== levs.length - 1){
       rng.max = String(levs.length - 1);
@@ -698,7 +903,7 @@ function renderFx(){
     var mg = Number($('fx-margin').value) || 0;
     if(mg < (Number(s.marginMin) || 100)) $('fx-margin').value = String(Number(s.marginMin) || 100);
   }
-  fxCalcShow();
+  fxCalcShow(s);
   fxPosDraw(s);
   if($('fx-order-tip')){
     $('fx-order-tip').textContent = '杠杆开仓：开仓与平仓各收一次手续费，浮亏吃掉保证金的 '
@@ -766,7 +971,7 @@ function bindFx(){
       if(!(f > 0)) return;
       var s0 = fxSafe();
       var cash = Math.max(0, Number(s0.free) || 0);
-      var o = fxOrder();
+      var o = fxOrder(s0);
       var cap = 0;
       try{ var mx = ZB.fx.max(o.lev); if(mx && mx.ok) cap = Number(mx.margin) || 0; }catch(e){ cap = 0; }
       var want = Math.floor(cash * f * 100) / 100;
@@ -774,7 +979,7 @@ function bindFx(){
       var minM = Math.max(1, Number(s0.marginMin) || 100);
       if(want < minM) want = minM;
       if($('fx-margin')) $('fx-margin').value = String(want);
-      fxCalcShow();
+      fxCalcShow(s0);
     });
   });
   if($('fx-long')) $('fx-long').addEventListener('click', function(){ fxOpenRun('long'); });
@@ -861,22 +1066,102 @@ function bindFx(){
       stopCommit(e.target);
     });
   }
-  /* 十字光标与悬停价签：Pointer Events 兼容桌面鼠标与触屏按住拖动，ResizeObserver 同步容器 1:1 比例 */
+  /* 工具栏：周期切换 / 技术指标 / 红绿习惯 / 回到最新 */
+  if($('fx-per-bar')){
+    $('fx-per-bar').addEventListener('click', function(e){
+      var t = e.target.closest ? e.target.closest('[data-fxper]') : null;
+      if(!t) return;
+      var p = Number(t.getAttribute('data-fxper')) || 2;
+      if(p === FxChart.per) return;
+      FxChart.per = p;
+      FxChart.rightOffset = 0;
+      fxChartToolsSync();
+      if(FxChart.lastRow) fxChartDraw(FxChart.lastRow, FxChart.lastPos);
+    });
+  }
+  if($('fx-ind-bar')){
+    $('fx-ind-bar').addEventListener('click', function(e){
+      var t = e.target.closest ? e.target.closest('[data-fxind]') : null;
+      if(!t) return;
+      var k = t.getAttribute('data-fxind');
+      if(!(k in FxChart.ind)) return;
+      FxChart.ind[k] = !FxChart.ind[k];
+      fxChartToolsSync();
+      if(FxChart.lastRow) fxChartDraw(FxChart.lastRow, FxChart.lastPos);
+    });
+  }
+  if($('fx-col-btn')){
+    $('fx-col-btn').addEventListener('click', function(){
+      FxChart.colorMode = FxChart.colorMode === 'intl' ? 'cn' : 'intl';
+      try{ localStorage.setItem('zb_fx_color_mode', FxChart.colorMode); }catch(e){}
+      fxChartToolsSync();
+      if(FxChart.lastRow) fxChartDraw(FxChart.lastRow, FxChart.lastPos);
+    });
+  }
+  if($('fx-chart-reset')){
+    $('fx-chart-reset').addEventListener('click', function(){
+      FxChart.rightOffset = 0;
+      FxChart.visibleCount = 48;
+      fxChartToolsSync();
+      if(FxChart.lastRow) fxChartDraw(FxChart.lastRow, FxChart.lastPos);
+    });
+  }
+  fxChartToolsSync();
+
+  /* 十字光标、滚轮缩放、拖拽平移与 ResizeObserver 1:1 视口同步 */
   var chart = $('fx-chart');
   if(chart){
     chart.style.cursor = 'crosshair';
     chart.style.touchAction = 'pan-y';
     chart.style.userSelect = 'none';
-    chart.addEventListener('pointermove', function(e){
-      fxChartHoverAt(e.clientX, e.clientY);
-    });
+    chart.addEventListener('wheel', function(e){
+      if(!FxChart.lastRow || !FxChart.geo) return;
+      e.preventDefault();
+      var factor = e.deltaY > 0 ? 1.15 : 0.87;
+      var next = Math.round((FxChart.visibleCount || 48) * factor);
+      if(next === FxChart.visibleCount) next += (e.deltaY > 0 ? 2 : -2);
+      FxChart.visibleCount = Math.max(16, Math.min(120, next));
+      fxChartDraw(FxChart.lastRow, FxChart.lastPos);
+    }, { passive: false });
     chart.addEventListener('pointerdown', function(e){
+      if(e.button && e.button !== 0) return;
+      var g = FxChart.geo;
+      if(!g || !g.cs || !g.cs.length) return;
+      FxChart.drag = { x0: e.clientX, off0: FxChart.rightOffset, moved: false, pid: e.pointerId };
       if(e.pointerType && e.pointerType !== 'mouse'){
         fxChartHoverAt(e.clientX, e.clientY);
       }
     });
-    chart.addEventListener('pointerleave', fxChartHoverHide);
-    chart.addEventListener('pointercancel', fxChartHoverHide);
+    chart.addEventListener('pointermove', function(e){
+      if(FxChart.drag && e.pointerId === FxChart.drag.pid){
+        var dx = e.clientX - FxChart.drag.x0;
+        if(!FxChart.drag.moved && Math.abs(dx) >= 5){
+          FxChart.drag.moved = true;
+          chart.style.cursor = 'grabbing';
+          fxChartHoverHide();
+        }
+        if(FxChart.drag.moved && FxChart.geo && FxChart.geo.step > 0){
+          var shift = Math.round(dx / FxChart.geo.step);
+          var maxOff = Math.max(0, (FxChart.geo.totalLen || 0) - Math.min(FxChart.visibleCount, FxChart.geo.totalLen || 0));
+          var nextOff = Math.max(0, Math.min(maxOff, FxChart.drag.off0 + shift));
+          if(nextOff !== FxChart.rightOffset){
+            FxChart.rightOffset = nextOff;
+            if(FxChart.lastRow) fxChartDraw(FxChart.lastRow, FxChart.lastPos);
+          }
+          return;
+        }
+      }
+      fxChartHoverSchedule(e.clientX, e.clientY);
+    });
+    var endDrag = function(e){
+      if(FxChart.drag && (!e || e.pointerId === FxChart.drag.pid)){
+        FxChart.drag = null;
+        chart.style.cursor = 'crosshair';
+      }
+    };
+    chart.addEventListener('pointerup', endDrag);
+    chart.addEventListener('pointercancel', function(e){ endDrag(e); fxChartHoverHide(); });
+    chart.addEventListener('pointerleave', function(e){ endDrag(e); fxChartHoverHide(); });
     if(typeof ResizeObserver !== 'undefined' && !FxChart.ro){
       var rafId = 0;
       FxChart.ro = new ResizeObserver(function(){
@@ -888,6 +1173,8 @@ function bindFx(){
           if(!r || !(r.width > 0) || !(r.height > 0)) return;
           var nw = Math.round(r.width), nh = Math.round(r.height);
           if(Math.abs(nw - FxChart.lastW) >= 2 || Math.abs(nh - FxChart.lastH) >= 2){
+            FxChart.lastW = nw;
+            FxChart.lastH = nh;
             fxChartDraw(FxChart.lastRow, FxChart.lastPos);
           }
         });
