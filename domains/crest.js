@@ -514,10 +514,6 @@ function crestWanted(p) {
   return out;
 }
 
-function crestWriter() {
-  /* 统一经由 customWbWriter（与 mingqiWriter 为同一套两代垫片）。 */
-  return typeof customWbWriter === 'function' ? customWbWriter() : (typeof mingqiWriter === 'function' ? mingqiWriter() : null);
-}
 
 async function crestSync(opts) {
   return customWbSyncDomain(opts, crestAuto, crestByBook, crestWanted, '淫纹');
