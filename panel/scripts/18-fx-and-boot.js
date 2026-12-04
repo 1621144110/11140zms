@@ -905,10 +905,6 @@ function renderFx(){
   }
   fxCalcShow(s);
   fxPosDraw(s);
-  if($('fx-order-tip')){
-    $('fx-order-tip').textContent = '杠杆开仓：开仓与平仓各收一次手续费，浮亏吃掉保证金的 '
-      + Math.round((Number(s.liqRatio) || 0.9) * 100) + '% 会被强制平仓。';
-  }
 }
 
 /* 开／平仓：成交完顺手把余额、持仓、日志一次刷新 */
