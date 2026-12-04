@@ -238,18 +238,6 @@ function applyShellTheme(W) {
   } catch(e){ swallow('invariant', '读写设置', e); }
 }
 
-/* 把界面风格 id 打到悬浮窗外壳与悬浮球上。
-   风格 CSS 在 FLOAT_CSS / FAB_CSS 里以 [data-style="..."] 属性选择器生效，
-   面板 iframe 内部用的是同一套 id，两边的玻璃才对得上。 */
-function applyShellStyle(W) {
-  if (!W || !W.document) return;
-  try {
-    const host = W.document.getElementById(FLOAT_ID);
-    if (host) host.removeAttribute('data-style');
-    const fab = W.document.getElementById(FAB_ID);
-    if (fab) fab.removeAttribute('data-style');
-  } catch(e){ swallow('noisy', '摆放浮窗', e); }
-}
 
 /* 默认窗口尺寸：16:9 大宽屏（v3.19.0）。
    原来是写死的 760×760 方窗，在 3440×1440 这类宽屏上开局只占中间一小块，
@@ -639,7 +627,6 @@ function bindFloat(W, host) {
 function ensureFloat(W) {
   ensureFloatStyle(W);
   applyShellTheme(W);
-  applyShellStyle(W);
   const D = W.document;
   let host = D.getElementById(FLOAT_ID);
   // 已存在就直接用；但如果是上一个版本留下的旧节点（没有事件绑定），
@@ -671,8 +658,6 @@ function ensureFloat(W) {
     + '<div class="zb-f-toast" role="status" aria-live="polite" aria-atomic="true"></div>';
 
   D.body.appendChild(host);
-  // 节点刚建出来，属性只能现在打（applyShellStyle 同时照顾外壳与悬浮球）
-  applyShellStyle(W);
 
   const frame = host.querySelector('.zb-f-frame');
   frame.addEventListener('load', function () {
@@ -690,7 +675,6 @@ function ensureFloat(W) {
 
 function reloadFloat(host) {
   applyShellTheme(stWin());
-  applyShellStyle(stWin());
   try {
     const frame = host.querySelector('.zb-f-frame');
     // 重新载入保留同一枚令牌：面板还是同一个面板，只是重开一次
@@ -1030,7 +1014,6 @@ function ensureFab(W) {
     const D = W.document;
     ensureFabStyle(W);
     applyShellTheme(W);
-    applyShellStyle(W);
     let el = D.getElementById(FAB_ID);
     if (el) { syncFab(); return true; }
 
@@ -1044,7 +1027,6 @@ function ensureFab(W) {
       + '<span class="zb-fab-badge">0</span>'
       + '<span class="zb-fab-tip">招募终端</span>';
     D.body.appendChild(el);
-    applyShellStyle(W);
     placeFab(W, el, loadFabPos(W));
     bindFab(W, el);
     syncFab();
