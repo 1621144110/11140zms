@@ -91,7 +91,7 @@ function cwbRefreshViews(){
   try{ renderCrest(); }catch(e){ swallow('noisy', '刷新界面', e); }
   try{ renderMingqi(); }catch(e){ swallow('noisy', '刷新界面', e); }
   try{ renderBrief(); }catch(e){ swallow('noisy', '刷新界面', e); }
-  if($('sh') && $('sh').classList && $('sh').classList.contains('on') && $('augpre-mat')){
+  if($('sheet') && $('sheet').classList && $('sheet').classList.contains('on') && $('augpre-mat')){
     try{ if($('sh-body')) $('sh-body').innerHTML = augPickerBody(augPickSlot); }catch(e){}
   }
 }
