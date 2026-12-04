@@ -751,7 +751,7 @@ function bindGaia(){
       }catch(e){ swallow('user', '用户操作', e); }
       syncGaiaTestUi(on);
       renderGaia(); renderAug(); renderUnits(); renderBrief();
-      if($('sh') && $('sh').classList && $('sh').classList.contains('on') && $('sh-body') && augPickSlot){
+      if($('sheet') && $('sheet').classList && $('sheet').classList.contains('on') && $('sh-body') && augPickSlot){
         try{ $('sh-body').innerHTML = augPickerBody(augPickSlot); }catch(e){}
       }
       toast(on
