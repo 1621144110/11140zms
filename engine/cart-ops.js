@@ -267,6 +267,16 @@
 
   function cartList() {
     const r = cartMergeUnit(cartMergeFree(cartResolve(readCart())));
+    const rawTotal = r.total;
+    const armed = (rawTotal > 0 && typeof couponArmedCart === 'function') ? couponArmedCart() : 0;
+    const disc = (armed && typeof couponCalc === 'function')
+      ? couponCalc(rawTotal, armed)
+      : { raw: rawTotal, final: rawTotal, saved: 0, rate: 0 };
+    r.rawTotal = rawTotal;
+    r.total = disc.final;
+    r.saved = disc.saved;
+    r.couponRate = disc.rate;
+    r.enough = r.money >= r.total;
     r.short = Math.max(0, r.total - r.money);
     // 余额见底（≤ 0）时锁车：只有账本把余额补回正数才能继续加购
     r.locked = !(r.money > 0);
@@ -445,6 +455,8 @@
       setVar('chat', VAR_CART_DONE, {
         count: r.count,
         total: payTotal,
+        rawTotal: rawTotal,
+        couponRate: usedRate,
         money: L.money,
         rows: cartRows(r.items).split(String.fromCharCode(10)).map(function (x) {
           return x.replace(/^·\s*/, '');

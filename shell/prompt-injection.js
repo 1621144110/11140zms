@@ -164,7 +164,10 @@ function briefCartPart() {
   if (live && live.count > 0 && Array.isArray(live.items) && live.items.length) {
     const after = live.money - live.total;
     const out = [];
-    out.push('【购物结算】购物车待结算 ' + fmtMoney(live.count) + ' 件，合计 ' + fmtMoney(live.total) + ' CR；'
+    const cpNote = (live.couponRate && live.rawTotal > live.total)
+      ? ('（' + (live.couponRate / 10) + '折券，原价 ' + fmtMoney(live.rawTotal) + ' CR）')
+      : '';
+    out.push('【购物结算】购物车待结算 ' + fmtMoney(live.count) + ' 件，合计 ' + fmtMoney(live.total) + ' CR' + cpNote + '；'
       + '余额 ' + fmtMoney(live.money) + ' CR'
       + (after < 0 ? '，发送后会透支到 ' + fmtMoney(after) + ' CR' : '，发送后结余 ' + fmtMoney(after) + ' CR') + '。');
     live.items.slice(0, 24).forEach(function (it) {
@@ -183,7 +186,10 @@ function briefCartPart() {
   const rows = (r && Array.isArray(r.rows)) ? r.rows.filter(x => typeof x === 'string' && x) : [];
   if (!rows.length) return [];
   const out = [];
-  out.push('【购物结算】本回合下单 ' + fmtMoney(r.count || 0) + ' 件，合计 ' + fmtMoney(r.total || 0) + ' CR'
+  const doneCp = (r.couponRate && r.rawTotal > r.total)
+    ? ('（' + (r.couponRate / 10) + '折券，原价 ' + fmtMoney(r.rawTotal) + ' CR）')
+    : '';
+  out.push('【购物结算】本回合下单 ' + fmtMoney(r.count || 0) + ' 件，合计 ' + fmtMoney(r.total || 0) + ' CR' + doneCp
     + (r.money == null ? '' : '；结余 ' + fmtMoney(r.money) + ' CR') + '。');
   rows.slice(0, 24).forEach(function (x) { out.push('- ' + x); });
   if (rows.length > 24) out.push('- 另有 ' + (rows.length - 24) + ' 项');

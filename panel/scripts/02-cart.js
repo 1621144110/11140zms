@@ -39,17 +39,17 @@ function addToCart(name, n, opt){
 function renderCart(rollFrom){
   if(!HOST_OK) return;
   var r = cartSafe();
-  var cpSt = (typeof couponSafe === 'function') ? couponSafe() : { armedCart: 0, counts: {} };
-  var armed = (r.total > 0 && cpSt.armedCart && cpSt.counts[cpSt.armedCart] > 0) ? cpSt.armedCart : 0;
-  var disc = (armed && ZB && ZB.coupons) ? ZB.coupons.calc(r.total, armed) : { raw: r.total, final: r.total, saved: 0, rate: 0 };
-  var payTotal = disc.final;
+  var rawTotal = (r.rawTotal != null) ? r.rawTotal : r.total;
+  var armed = (r.couponRate && rawTotal > 0) ? r.couponRate : 0;
+  var payTotal = r.total;
+  var saved = (r.saved != null) ? r.saved : Math.max(0, rawTotal - payTotal);
 
   $('c-cnt').textContent = fmt(r.count);
   var totEl = $('c-total');
-  if(armed && disc.saved > 0){
+  if(armed && saved > 0){
     totEl.innerHTML = (typeof couponMiniPillHtml === 'function' ? couponMiniPillHtml(armed) : '')
       + '<span id="c-tot-num">' + fmt(payTotal) + '</span>'
-      + '<span class="cp-save-line">−' + fmt(disc.saved) + ' CR</span>';
+      + '<span class="cp-save-line">−' + fmt(saved) + ' CR</span>';
     if(typeof rollFrom === 'number' && typeof couponRollPrice === 'function'){
       couponRollPrice($('c-tot-num'), rollFrom, payTotal, '');
     }
@@ -57,23 +57,30 @@ function renderCart(rollFrom){
     if(clr) clr.addEventListener('click', function(){
       if(ZB && ZB.coupons) ZB.coupons.armCart(0);
       renderCart();
+      try{ renderBrief(); }catch(e){}
     });
   } else {
-    totEl.textContent = fmt(r.total);
+    totEl.textContent = fmt(payTotal);
   }
   $('c-cash').textContent = fmt(r.money);
   $('c-after').textContent = fmt(r.money - payTotal);
   $('c-after').parentNode.classList.toggle('warn', (r.money - payTotal) < 0 && r.count > 0);
 
+  var payBtn = $('btn-cart-pay');
+  if(payBtn){
+    payBtn.disabled = !r.items.length || !!(r.missing && r.missing.length);
+  }
+
   var cpSlot = $('cart-cp-slot');
   if(cpSlot && typeof renderCouponStrip === 'function'){
-    if(r.total > 0){
+    if(rawTotal > 0){
       renderCouponStrip(cpSlot, {
         armed: armed,
         targetEl: totEl,
         onPick: function(rate, animated){
           if(ZB && ZB.coupons) ZB.coupons.armCart(rate);
           renderCart(animated ? payTotal : null);
+          try{ renderBrief(); }catch(e){}
         }
       });
     } else {
@@ -222,6 +229,19 @@ function cartTplVisible(){
   return !!(box && box.style.display !== 'none');
 }
 
+if($('btn-cart-pay')) $('btn-cart-pay').addEventListener('click', function(){
+  if(!HOST_OK) return;
+  var r = ZB.cart.checkout();
+  if(!r || !r.ok){ toast((r && r.msg) || '结算失败', 'err'); return; }
+  state.lastCheckout = r;
+  refreshCash();
+  syncCartBadge();
+  try{ if(typeof syncCouponBadge === 'function') syncCouponBadge(); }catch(e){}
+  renderCart();
+  try{ renderRoster(); }catch(e){}
+  try{ renderBrief(); }catch(e){}
+  toast('已付款 ' + fmt(r.count) + ' 件（−' + fmt(r.total) + ' CR）', 'ok');
+});
 if($('btn-cart-edit')) $('btn-cart-edit').addEventListener('click', function(){
   cartTplOpen(!cartTplVisible());
 });
