@@ -398,7 +398,7 @@
     const o = opt || {};
     const kw = String(o.q || '').trim().toLowerCase();
     const work = o.work || '';
-    const pageSize = Math.max(1, Math.min(200, Number(o.pageSize) || 30));
+    const pageSize = clamp(Number(o.pageSize) || 30, 1, 200);
 
     const hits = d.families.filter(f => {
       if (!hasFamilyForms(f)) return false;
