@@ -11,69 +11,31 @@
     return v;
   }
 
-  function readCart() {
-    try {
-      const bag = getVariables({ type: 'chat' });
-      const raw = bag ? bag[VAR_CART] : null;
-      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-        const clean = {};
-        for (const k of Object.keys(raw)) {
-          const n = Math.floor(Number(raw[k]) || 0);
-          if (k && isFinite(n) && n > 0) clean[k] = n;
-        }
-        return clean;
+  function readCartMap(varKey) {
+    const raw = getVar('chat', varKey);
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      const out = {};
+      for (const k of Object.keys(raw)) {
+        const n = Math.floor(Number(raw[k]) || 0);
+        if (k && isFinite(n) && n > 0) out[k] = n;
       }
-    } catch(e){ swallow('invariant', '读写聊天变量', e); }
+      return out;
+    }
     return {};
   }
 
-  function writeCart(c) {
-    setVar('chat', VAR_CART, c);
-  }
+  function readCart() { return readCartMap(VAR_CART); }
+  function writeCart(c) { setVar('chat', VAR_CART, c); }
 
   /* 车里的「提取件」：从集团仓库拿出来的物资，0 CR 随车结算。
      单独一个变量，免得把「单位名 → 数量」的车型搅浑。 */
-  function readCartFree() {
-    try {
-      const bag = getVariables({ type: 'chat' });
-      const raw = bag ? bag[VAR_CART_FREE] : null;
-      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-        const clean = {};
-        for (const k of Object.keys(raw)) {
-          const n = Math.floor(Number(raw[k]) || 0);
-          if (k && isFinite(n) && n > 0) clean[k] = n;
-        }
-        return clean;
-      }
-    } catch(e){ swallow('invariant', '读写聊天变量', e); }
-    return {};
-  }
-
-  function writeCartFree(c) {
-    setVar('chat', VAR_CART_FREE, c);
-  }
+  function readCartFree() { return readCartMap(VAR_CART_FREE); }
+  function writeCartFree(c) { setVar('chat', VAR_CART_FREE, c); }
 
   /* 车里的「自定义单位件」：自己捏的单位，不在世界书里，按一口价走。
      和提取件一样单独一个变量，理由都是「cartResolve 只认数据库」。 */
-  function readCartUnit() {
-    try {
-      const bag = getVariables({ type: 'chat' });
-      const raw = bag ? bag[VAR_CART_UNIT] : null;
-      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-        const clean = {};
-        for (const k of Object.keys(raw)) {
-          const n = Math.floor(Number(raw[k]) || 0);
-          if (k && isFinite(n) && n > 0) clean[k] = n;
-        }
-        return clean;
-      }
-    } catch(e){ swallow('invariant', '读写聊天变量', e); }
-    return {};
-  }
-
-  function writeCartUnit(c) {
-    setVar('chat', VAR_CART_UNIT, c);
-  }
+  function readCartUnit() { return readCartMap(VAR_CART_UNIT); }
+  function writeCartUnit(c) { setVar('chat', VAR_CART_UNIT, c); }
 
   /** 自定义单位件解析：按单位工坊公式/手动价核算，测试模式免单 0 CR。 */
   function cartUnitResolve(units) {

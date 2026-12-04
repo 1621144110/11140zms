@@ -64,7 +64,7 @@
     const u = d.units[Number(i)];
     if (!u) return { ok: false, msg: '条目不存在' };
 
-    const qty = Math.max(1, Math.min(9999, Math.floor(Number(n) || 1)));
+    const qty = clamp(Math.floor(Number(n) || 1), 1, 9999);
     const L = readLedger();
     const cost = (u.price || 0) * qty;
 

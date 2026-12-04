@@ -9,11 +9,7 @@
   }
 
   function readLegions() {
-    let raw = null;
-    try {
-      const bag = getVariables({ type: 'chat' });
-      raw = bag ? bag[VAR_LEGIONS] : null;
-    } catch (e) { raw = null; }
+    const raw = getVar('chat', VAR_LEGIONS);
     const o = raw && typeof raw === 'object' ? raw : {};
     const list = Array.isArray(o.list) ? o.list : [];
     const out = [];
