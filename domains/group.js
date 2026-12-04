@@ -138,7 +138,7 @@ function groupLevelCost(price, qty, cur, want) {
 }
 
 /** 升级某栋建筑到 want 级。钱不够整笔拒绝，不会扣半截。 */
-function groupUpgrade(name, want) {
+function groupUpgrade(name, want, couponRate) {
   const nm = clean(name);
   if (!nm) return { ok: false, msg: '没指定是哪栋建筑' };
   const b = groupBuildings().find(function (x) { return x.name === nm; });
@@ -151,7 +151,12 @@ function groupUpgrade(name, want) {
   if (to > GROUP_LEVEL_MAX) return { ok: false, msg: '最高 ' + GROUP_LEVEL_MAX + ' 级' };
   if (to <= cur) return { ok: false, msg: '已经是 ' + cur + ' 级了，只能往上调' };
 
-  const cost = groupLevelCost(b.price, b.qty, cur, to);
+  const rawCost = groupLevelCost(b.price, b.qty, cur, to);
+  const disc = (couponRate && rawCost > 0 && typeof couponPreview === 'function')
+    ? couponPreview(rawCost, couponRate)
+    : { ok: true, used: false, raw: rawCost, final: rawCost, saved: 0, rate: 0 };
+  if (!disc.ok) return { ok: false, msg: disc.msg };
+  const cost = disc.final;
   const L = readLedger();
   if (cost > L.money) {
     return {
@@ -161,10 +166,14 @@ function groupUpgrade(name, want) {
   }
   L.money = Math.max(0, L.money - cost);
   L.spent += cost;
-  writeLedger(L);
-
   g.level[nm] = to;
-  writeGroup(g);
+  const commitUpg = function () {
+    writeLedger(L);
+    writeGroup(g);
+    if (disc.used && typeof couponConsume === 'function') couponConsume(disc.rate, disc.saved);
+  };
+  if (typeof batchVars === 'function') batchVars('chat', commitUpg);
+  else commitUpg();
   try { syncFab(); } catch(e){ swallow('noisy', '摆放浮窗', e); }
   return {
     ok: true, name: nm, from: cur, level: to, cost: cost, money: L.money,

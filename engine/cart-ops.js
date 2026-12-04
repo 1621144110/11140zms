@@ -379,7 +379,7 @@
    * 统一结算：先整单校验（缺条目 / 钱不够都整单拒绝，不做部分成交），
    * 再一次性扣款入编、清空购物车。
    */
-  function cartCheckout() {
+  function cartCheckout(couponRate) {
     const cart = readCart();
     const free = readCartFree();
     const cus = readCartUnit();
@@ -399,6 +399,16 @@
       const it = r.shortFree[0];
       return { ok: false, msg: '「' + it.name + '」车上要 ' + it.qty + '，仓库只剩 ' + it.stock + '：先把数量改小' };
     }
+    const rawTotal = r.total;
+    const useRate = (typeof couponNormRate === 'function' ? couponNormRate(couponRate) : 0)
+      || (typeof couponArmedCart === 'function' ? couponArmedCart() : 0);
+    const disc = (useRate && rawTotal > 0 && typeof couponPreview === 'function')
+      ? couponPreview(rawTotal, useRate)
+      : { ok: true, used: false, raw: rawTotal, final: rawTotal, saved: 0, rate: 0 };
+    const payTotal = (disc && disc.ok && disc.used) ? disc.final : rawTotal;
+    const savedTotal = (disc && disc.ok && disc.used) ? disc.saved : 0;
+    const usedRate = (disc && disc.ok && disc.used) ? disc.rate : 0;
+
     const L = readLedger();
     for (const it of r.items) {
       if (it.free) continue;
@@ -416,19 +426,25 @@
       }
       writeGroup(g);
     }
-    L.money -= r.total;
-    L.spent += r.total;
-    writeLedger(L);
-    writeCart({});
-    writeCartFree({});
-    writeCartUnit({});
+    L.money -= payTotal;
+    L.spent += payTotal;
+    const commitCheckout = function () {
+      writeLedger(L);
+      if (usedRate && typeof couponConsume === 'function') couponConsume(usedRate, savedTotal);
+      if (typeof couponArmCart === 'function') couponArmCart(0);
+      writeCart({});
+      writeCartFree({});
+      writeCartUnit({});
+    };
+    if (typeof batchVars === 'function') batchVars('chat', commitCheckout);
+    else commitCheckout();
     try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) { swallow('noisy', '同步自建单位世界书', e); }
     try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) { swallow('noisy', '同步盖亚世界书', e); }
     // 把这一单记进「本回合购物结算」，下一张摘要会带上它；注入完成后自动清掉
     try {
       setVar('chat', VAR_CART_DONE, {
         count: r.count,
-        total: r.total,
+        total: payTotal,
         money: L.money,
         rows: cartRows(r.items).split(String.fromCharCode(10)).map(function (x) {
           return x.replace(/^·\s*/, '');
@@ -442,7 +458,7 @@
     try {
       setVar('chat', VAR_CART_PAID, {
         count: r.count,
-        total: r.total,
+        total: payTotal,
         money: L.money,
         items: r.items.filter(function (it) { return it && !it.free; })
           .map(function (it) { return { name: it.name, qty: Number(it.qty) || 0 }; }),
@@ -454,12 +470,15 @@
     return {
       ok: true,
       items: r.items,
-      total: r.total,
+      total: payTotal,
+      rawTotal: rawTotal,
+      saved: savedTotal,
+      couponRate: usedRate,
       count: r.count,
       money: L.money,
       // 出账后余额为负 = 透支。透支单照样成交，只把车锁到余额回正为止。
       overdraft: L.money < 0,
-      text: cartText(r.items, r.total, L.money),
+      text: cartText(r.items, payTotal, L.money),
     };
   }
 

@@ -12,7 +12,8 @@
     "panel/styles/02-stock-cards-overlays.css",
     "panel/styles/03-workshops.css",
     "panel/styles/04-fx-and-workbench.css",
-    "panel/styles/05-ui-moments.css"
+    "panel/styles/05-ui-moments.css",
+    "panel/styles/06-coupons.css"
   ],
   "views": [
     "panel/views/00-shell.html",
@@ -20,6 +21,7 @@
     "panel/views/02-cart.html",
     "panel/views/03-stock.html",
     "panel/views/04-group.html",
+    "panel/views/04b-coupon.html",
     "panel/views/05-gaia.html",
     "panel/views/06-roster.html",
     "panel/views/07-check.html",
@@ -47,6 +49,7 @@
     "panel/scripts/16-crest.js",
     "panel/scripts/17-mingqi-units-bind.js",
     "panel/scripts/18-fx-and-boot.js",
-    "panel/scripts/19-ui-moments.js"
+    "panel/scripts/19-ui-moments.js",
+    "panel/scripts/20-coupons.js"
   ]
 }

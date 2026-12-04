@@ -359,7 +359,7 @@ function dlgAsk(message, value, opt){
 /** 中心 → 页签 的映射。改信息架构只改这张表与上面的 DOM。 */
 var CENTERS = [
   { id:'recruit', panes:['p-recruit','p-cart'] },
-  { id:'economy', panes:['p-stock','p-group'] },
+  { id:'economy', panes:['p-stock','p-group','p-coupon'] },
   { id:'roster',  panes:['p-roster','p-battle'] },
   { id:'gaia',    panes:['p-gaia'] },
   { id:'system',  panes:['p-check','p-sync'] }
@@ -461,6 +461,7 @@ function showPane(paneId, opt){
   if(paneId==='p-stock') renderStock();
   if(typeof closeNewsPop === 'function') closeNewsPop();
   if(paneId==='p-group') renderGroup();
+  if(paneId==='p-coupon' && typeof renderCouponPane === 'function') renderCouponPane();
   if(paneId==='p-check'){
     renderCheckIdle(); renderMetaChips(); renderBrief();
     /* 进校验页就把数据库候选填上：只在 startPanes 里填的话，
@@ -845,6 +846,7 @@ window.addEventListener('message', function(ev){
       if(ZB && typeof ZB.ready === 'function'){
         refreshCash();
         try{ syncCartBadge(); }catch(e){}
+        try{ if(typeof syncCouponBadge === 'function') syncCouponBadge(); }catch(e){}
         if(state.pane === 'p-recruit'){
           _bootedRecruit = true;
           try{ renderClass(); }catch(e){}
@@ -1011,6 +1013,7 @@ function startPanes(){
   _bootedRecruit = false;
   try{ refreshCash(); }catch(e){ swallow('noisy', '刷新界面', e); }
   try{ syncCartBadge(); }catch(e){ swallow('noisy', '刷新界面', e); }
+  try{ if(typeof syncCouponBadge === 'function') syncCouponBadge(); }catch(e){}
   $('pager').style.display = '';
   try{ showPane(targetPane); }catch(e){ swallow('noisy', '恢复界面', e); }
   if(targetPane === 'p-gaia'){

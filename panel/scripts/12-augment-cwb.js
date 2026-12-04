@@ -340,9 +340,11 @@ function augPickerClick(e){
   var mat = $('augpre-mat') ? $('augpre-mat').value : '';
   if(!testMode && !mat){ toast('先选一样材料', 'err'); return; }
   var r;
-  try{ r = ZB.augment.installPreset(t.getAttribute('data-augpre'), mat); }
+  var useRate = (typeof cpArmed === 'object') ? cpArmed.augment : 0;
+  try{ r = ZB.augment.installPreset(t.getAttribute('data-augpre'), mat, useRate); }
   catch(err){ r = { ok:false, msg:String(err && err.message ? err.message : err) }; }
   if(!r || !r.ok){ toast((r && r.msg) || '装不上', 'err'); return; }
+  if(useRate && !r.testMode && typeof cpArmed === 'object'){ cpArmed.augment = 0; if(typeof syncCouponBadge === 'function') syncCouponBadge(); }
   refreshCash(); renderAug(); renderBrief();
   if($('sh-body')) $('sh-body').innerHTML = augPickerBody(augPickSlot);
   toast(r.testMode
@@ -375,7 +377,22 @@ function renderAug(){
   if($('aug-tier')) $('aug-tier').textContent = s.maxTierName || '普通';
   if($('aug-wb-cnt')) $('aug-wb-cnt').textContent = String((s.db && s.db.total) || 0);
   if($('aug-pool')) $('aug-pool').textContent = String((s.pool || []).length);
-  if($('aug-money')) $('aug-money').textContent = fmt(s.money || 0);
+  if($('aug-money')){
+    var augRate = (typeof cpArmed === 'object') ? cpArmed.augment : 0;
+    $('aug-money').innerHTML = (augRate && typeof couponMiniPillHtml === 'function' ? couponMiniPillHtml(augRate) : '') + fmt(s.money || 0);
+    var augClr = $('aug-money').querySelector('[data-cp-clear]');
+    if(augClr) augClr.addEventListener('click', function(){ cpArmed.augment = 0; renderAug(); });
+  }
+  if($('aug-cp-slot') && typeof renderCouponStrip === 'function'){
+    renderCouponStrip($('aug-cp-slot'), {
+      armed: (typeof cpArmed === 'object') ? cpArmed.augment : 0,
+      targetEl: $('aug-money'),
+      onPick: function(rate){
+        if(typeof cpArmed === 'object') cpArmed.augment = rate;
+        renderAug();
+      }
+    });
+  }
   if($('aug-fig-bonus')) $('aug-fig-bonus').innerHTML = esc(fmt(s.bonus || 0)) + '<i>+</i>';
   if($('aug-fig-tier')) $('aug-fig-tier').textContent = s.testMode ? '测试模式 · 全档开放' : ('可做 · ' + (s.maxTierName || '普通'));
   if($('aug-wb-auto')) $('aug-wb-auto').checked = s.wbAuto !== false;
@@ -680,9 +697,11 @@ function bindAug(){
       var mat = $('aug-mat') ? $('aug-mat').value : '';
       if(!testMode && !mat){ toast('先选一样材料', 'err'); return; }
       var r;
-      try{ r = ZB.augment.installSet(setKey, mat); }
+      var useRate = (typeof cpArmed === 'object') ? cpArmed.augment : 0;
+      try{ r = ZB.augment.installSet(setKey, mat, useRate); }
       catch(err){ r = { ok:false, msg:String(err && err.message ? err.message : err) }; }
       if(!r || !r.ok){ toast((r && r.msg) || '套装装不上', 'err'); return; }
+      if(useRate && !r.testMode && typeof cpArmed === 'object'){ cpArmed.augment = 0; if(typeof syncCouponBadge === 'function') syncCouponBadge(); }
       refreshCash(); renderAug(); renderBrief();
       toast(r.testMode
         ? ('【测试模式】免费植入套装「' + (r.setName || setKey) + '」（' + String(r.count || 0) + ' 件）')
@@ -737,8 +756,10 @@ function bindAug(){
         var mat = $('aug-mat') ? $('aug-mat').value : '';
         if(!testMode && !mat){ toast('先选一样材料', 'err'); return; }
         var r;
-        try{ r = ZB.augment.install(ins, mat); }catch(err){ r = { ok:false, msg:String(err && err.message || err) }; }
+        var useRate = (typeof cpArmed === 'object') ? cpArmed.augment : 0;
+        try{ r = ZB.augment.install(ins, mat, useRate); }catch(err){ r = { ok:false, msg:String(err && err.message || err) }; }
         if(!r || !r.ok){ toast((r && r.msg) || '装不上', 'err'); return; }
+        if(useRate && !r.testMode && typeof cpArmed === 'object'){ cpArmed.augment = 0; if(typeof syncCouponBadge === 'function') syncCouponBadge(); }
         refreshCash(); renderAug(); renderBrief();
         toast(r.testMode
           ? ('【测试模式】免费装上了「' + ((r.item && r.item.name) || '这件改装') + '」')

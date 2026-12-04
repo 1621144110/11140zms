@@ -37,6 +37,7 @@
     "domains/mingqi.js",
     "domains/custom-unit.js",
     "domains/presence.js",
+    "domains/coupons.js",
     "domains/checkpoints.js",
     "shell/fx-terminal.js",
     "domains/classify-file.js",

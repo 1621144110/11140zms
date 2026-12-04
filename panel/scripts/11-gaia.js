@@ -909,11 +909,57 @@ function bindGaia(){
     });
   }
 
+  function gaCrSyncPrice(rollFrom){
+    var el = $('ga-cr-cost');
+    if(!el) return;
+    var n = Math.max(0, Math.floor(Number($('ga-cr') ? $('ga-cr').value : 0) || 0));
+    var raw = n * 100;
+    var rate = (typeof cpArmed === 'object') ? cpArmed.gaia : 0;
+    var disc = (rate && ZB && ZB.coupons) ? ZB.coupons.calc(raw, rate) : { raw: raw, final: raw, saved: 0, rate: 0 };
+    if(!n){
+      el.innerHTML = rate && typeof couponMiniPillHtml === 'function' ? couponMiniPillHtml(rate) : '';
+    } else if(rate && disc.saved > 0){
+      el.innerHTML = (typeof couponMiniPillHtml === 'function' ? couponMiniPillHtml(rate) : '')
+        + '<span id="ga-cr-num">' + fmt(disc.final) + ' CR</span>'
+        + '<span class="cp-save-line">−' + fmt(disc.saved) + ' CR</span>';
+      if(typeof rollFrom === 'number' && typeof couponRollPrice === 'function'){
+        couponRollPrice($('ga-cr-num'), rollFrom, disc.final, ' CR');
+      }
+    } else {
+      el.textContent = fmt(raw) + ' CR';
+    }
+    var clr = el.querySelector('[data-cp-clear]');
+    if(clr) clr.addEventListener('click', function(){ cpArmed.gaia = 0; gaCrSyncPrice(); gaCrSyncStrip(); });
+  }
+  function gaCrSyncStrip(){
+    var slot = $('ga-cp-slot');
+    if(!slot || typeof renderCouponStrip !== 'function') return;
+    renderCouponStrip(slot, {
+      armed: cpArmed.gaia,
+      targetEl: function(){ return $('ga-cr-cost') && $('ga-cr-cost').textContent ? $('ga-cr-cost') : $('btn-ga-cr'); },
+      onPick: function(rate, animated){
+        var n = Math.max(0, Math.floor(Number($('ga-cr') ? $('ga-cr').value : 0) || 0));
+        var raw = n * 100;
+        var prev = (cpArmed.gaia && ZB && ZB.coupons) ? ZB.coupons.calc(raw, cpArmed.gaia).final : raw;
+        cpArmed.gaia = rate;
+        gaCrSyncPrice(animated ? prev : null);
+        gaCrSyncStrip();
+      }
+    });
+  }
+  if($('ga-cr')) $('ga-cr').addEventListener('input', function(){ gaCrSyncPrice(); });
+
   function gaChargeShow(on){
     var box = $('ga-charge');
     if(!box) return;
     box.style.display = on ? '' : 'none';
-    if(on){ gaiaFillMats(); if($('ga-cr')){ try{ $('ga-cr').focus(); }catch(e){ swallow('cap', '恢复焦点与选区', e); } } }
+    if(on){
+      if(typeof cpArmed === 'object') cpArmed.gaia = 0;
+      gaiaFillMats();
+      gaCrSyncPrice();
+      gaCrSyncStrip();
+      if($('ga-cr')){ try{ $('ga-cr').focus(); }catch(e){ swallow('cap', '恢复焦点与选区', e); } }
+    }
   }
   if($('ga-ce-box')) $('ga-ce-box').addEventListener('click', function(){ gaChargeShow(true); });
   if($('btn-ga-charge-x')) $('btn-ga-charge-x').addEventListener('click', function(){ gaChargeShow(false); });
@@ -924,9 +970,13 @@ function bindGaia(){
   if($('btn-ga-cr')){
     $('btn-ga-cr').addEventListener('click', function(){
       var n = Number($('ga-cr') ? $('ga-cr').value : 0);
-      var r = gaiaCall(ZB.gaia.chargeCr, [n]);
+      var useRate = (typeof cpArmed === 'object') ? cpArmed.gaia : 0;
+      var r = gaiaCall(ZB.gaia.chargeCr, [n, useRate]);
       if(!r.ok){ toast(r.msg || '换不了', 'err'); return; }
+      if(typeof cpArmed === 'object') cpArmed.gaia = 0;
+      if(typeof syncCouponBadge === 'function') syncCouponBadge();
       if($('ga-cr')) $('ga-cr').value = '';
+      gaCrSyncPrice(); gaCrSyncStrip();
       refreshCash(); renderGaia(); renderBrief(); gaiaFillMats();
       toast('换得 ' + gaiaNum(r.ce) + ' CE，花了 ' + fmt(r.cr) + ' CR', 'ok');
     });

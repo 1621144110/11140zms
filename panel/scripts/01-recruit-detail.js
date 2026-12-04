@@ -274,10 +274,19 @@ function openDetail(target, anchor){
   var L = ZB.ledger();
   var owned = L.roster.filter(function(r){ return r.name===d.name; });
   var canRecruit = i != null || !!d.custom;
+  if(typeof cpArmed === 'object') cpArmed.recruit = 0;
+  if(canRecruit && d.price > 0){
+    var recCpDiv = document.createElement('div');
+    recCpDiv.id = 'rec-cp-slot';
+    recCpDiv.className = 'cp-inline-slot';
+    recCpDiv.style.marginTop = '10px';
+    $('sh-body').appendChild(recCpDiv);
+  }
   $('sh-act').innerHTML =
     (canRecruit
       ? '<div class="qty"><button id="q-dn" aria-label="减少数量">−</button><input id="q-n" value="1" aria-label="招募数量"><button id="q-up" aria-label="增加数量">+</button></div>'+
-        '<button class="btn pri" id="btn-buy">'+(i!=null?'招募':'增招')+' · '+fmt(d.price)+' CR</button>'+
+        '<button class="btn pri" id="btn-buy">'+(i!=null?'招募':'增招')+' · <span id="buy-pr">'+fmt(d.price)+'</span> CR</button>'+
+        '<span id="rec-cp-meta"></span>'+
         (i!=null ? '<button class="btn" id="btn-cart-add" title="加入购物车，稍后统一结算">＋ 购物车</button>' : '')
       : '<span class="chip sec">仅查看已收录摘要</span>')+
     '<span class="spacer" style="flex:1"></span>'+
@@ -287,14 +296,55 @@ function openDetail(target, anchor){
   if(canRecruit){
     var qn = $('q-n');
     function qv(){ var n = parseInt(qn.value,10); if(!n||n<1) n=1; if(n>999) n=999; qn.value=n; return n; }
-    $('q-dn').addEventListener('click', function(){ qn.value = Math.max(1, qv()-1); });
-    $('q-up').addEventListener('click', function(){ qn.value = Math.min(999, qv()+1); });
-    qn.addEventListener('change', qv);
+    function syncRecPrice(rollFrom){
+      var n = qv();
+      var raw = (Number(d.price) || 0) * n;
+      var rate = (typeof cpArmed === 'object') ? cpArmed.recruit : 0;
+      var disc = (rate && ZB && ZB.coupons) ? ZB.coupons.calc(raw, rate) : { raw: raw, final: raw, saved: 0, rate: 0 };
+      var prEl = $('buy-pr');
+      if(prEl){
+        if(typeof rollFrom === 'number' && typeof couponRollPrice === 'function') couponRollPrice(prEl, rollFrom, disc.final, '');
+        else prEl.textContent = fmt(disc.final);
+      }
+      var metaEl = $('rec-cp-meta');
+      if(metaEl){
+        if(rate && disc.saved > 0){
+          metaEl.innerHTML = (typeof couponMiniPillHtml === 'function' ? couponMiniPillHtml(rate) : '')
+            + '<span class="cp-save-line" style="display:inline;margin:0">−' + fmt(disc.saved) + '</span>';
+          var clr = metaEl.querySelector('[data-cp-clear]');
+          if(clr) clr.addEventListener('click', function(){ cpArmed.recruit = 0; syncRecPrice(); syncRecStrip(); });
+        } else {
+          metaEl.innerHTML = '';
+        }
+      }
+    }
+    function syncRecStrip(){
+      var slot = $('rec-cp-slot');
+      if(!slot || typeof renderCouponStrip !== 'function' || !(d.price > 0)) return;
+      renderCouponStrip(slot, {
+        armed: cpArmed.recruit,
+        targetEl: $('btn-buy'),
+        onPick: function(rate, animated){
+          var prevRaw = (Number(d.price) || 0) * qv();
+          var prevCur = (cpArmed.recruit && ZB && ZB.coupons) ? ZB.coupons.calc(prevRaw, cpArmed.recruit).final : prevRaw;
+          cpArmed.recruit = rate;
+          syncRecPrice(animated ? prevCur : null);
+          syncRecStrip();
+        }
+      });
+    }
+    syncRecStrip();
+    $('q-dn').addEventListener('click', function(){ qn.value = Math.max(1, qv()-1); syncRecPrice(); });
+    $('q-up').addEventListener('click', function(){ qn.value = Math.min(999, qv()+1); syncRecPrice(); });
+    qn.addEventListener('change', function(){ qv(); syncRecPrice(); });
 
     $('btn-buy').addEventListener('click', function(){
       var n = qv();
-      var r = i != null ? ZB.recruit(i, n) : ZB.recruitByName(d.name, n);
+      var useRate = (typeof cpArmed === 'object') ? cpArmed.recruit : 0;
+      var r = i != null ? ZB.recruit(i, n, useRate) : ZB.recruitByName(d.name, n, useRate);
       if(!r.ok){ toast(r.msg,'err'); return; }
+      if(typeof cpArmed === 'object') cpArmed.recruit = 0;
+      if(typeof syncCouponBadge === 'function') syncCouponBadge();
       toast('已招募 '+n+' × '+d.name+'（-'+fmt(r.cost)+' CR）','ok');
       refreshCash(); renderRoster(); closeSheet(); search();
     });

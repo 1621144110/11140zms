@@ -1,0 +1,148 @@
+/* ====================== 折扣券：齿孔票券 + 粒子流 + 极简抽卡 ====================== */
+#cp-fx-canvas{
+  position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483000;
+}
+
+/* 通用横向票券条（挂在各消费结算区，零多余文案） */
+.cp-strip{
+  display:flex;align-items:center;gap:8px;flex-wrap:nowrap;overflow-x:auto;
+  padding:4px 2px 6px;scrollbar-width:none;
+}
+.cp-strip::-webkit-scrollbar{display:none}
+.cp-strip.empty{display:none}
+
+/* 齿孔票券芯片（参考视频质感：左右半圆缺口 + 虚线撕口 + 高对比数字） */
+.cp-ticket{
+  position:relative;flex:none;display:inline-flex;align-items:center;gap:8px;
+  height:36px;padding:0 13px;border-radius:10px;border:1px solid var(--cp-bd,rgba(226,185,116,.42));
+  background:var(--cp-bg,linear-gradient(135deg,rgba(226,185,116,.18),rgba(226,185,116,.06)));
+  color:var(--cp-fg,var(--ink-hi,#f2f4f8));cursor:pointer;user-select:none;
+  font-family:var(--font-ui,inherit);font-weight:700;letter-spacing:.02em;
+  transition:transform .18s cubic-bezier(.2,.9,.3,1),opacity .22s ease,filter .22s ease,border-color .18s,box-shadow .18s;
+  -webkit-mask-image:
+    radial-gradient(circle 4.5px at 0 50%, transparent 4.5px, #000 5px),
+    radial-gradient(circle 4.5px at 100% 50%, transparent 4.5px, #000 5px);
+  -webkit-mask-composite:source-in;
+  mask-image:
+    radial-gradient(circle 4.5px at 0 50%, transparent 4.5px, #000 5px),
+    radial-gradient(circle 4.5px at 100% 50%, transparent 4.5px, #000 5px);
+  mask-composite:intersect;
+}
+.cp-ticket:hover{transform:translateY(-1px);box-shadow:0 6px 16px -8px var(--cp-glow,rgba(226,185,116,.55))}
+.cp-ticket:active{transform:scale(.96)}
+.cp-ticket .cp-rate{font-size:13.5px;line-height:1;font-variant-numeric:tabular-nums}
+.cp-ticket .cp-sep{width:1px;height:16px;border-left:1px dashed currentColor;opacity:.28}
+.cp-ticket .cp-qty{font-size:11px;font-family:var(--font-mono,monospace);opacity:.82;font-variant-numeric:tabular-nums}
+
+/* 状态：已选中 / 同行其他券置灰 / 粒子化解体 */
+.cp-strip.has-arm .cp-ticket:not(.armed){opacity:.30;filter:saturate(.35)}
+.cp-strip.has-arm .cp-ticket:not(.armed):hover{opacity:.72;filter:saturate(.8)}
+.cp-ticket.armed{
+  box-shadow:0 0 0 1.5px var(--cp-glow,rgba(226,185,116,.8)),0 8px 20px -10px var(--cp-glow,rgba(226,185,116,.7));
+}
+.cp-ticket.dissolving{
+  opacity:0!important;transform:scale(.88)!important;pointer-events:none;
+  transition:opacity .15s ease,transform .15s ease;
+}
+
+/* 5 档稀有度色阶 */
+.cp-t-mythic{--cp-bd:rgba(245,198,92,.72);--cp-bg:linear-gradient(135deg,rgba(245,198,92,.30),rgba(232,144,64,.12));--cp-fg:#ffd97a;--cp-glow:rgba(245,198,92,.85);--cp-pt:#ffd97a}
+.cp-t-epic  {--cp-bd:rgba(192,132,252,.62);--cp-bg:linear-gradient(135deg,rgba(192,132,252,.26),rgba(139,92,246,.10));--cp-fg:#dfb8ff;--cp-glow:rgba(192,132,252,.80);--cp-pt:#d8b4fe}
+.cp-t-rare  {--cp-bd:rgba(96,165,250,.56);--cp-bg:linear-gradient(135deg,rgba(96,165,250,.22),rgba(59,130,246,.08));--cp-fg:#a8d1ff;--cp-glow:rgba(96,165,250,.75);--cp-pt:#93c5fd}
+.cp-t-fine  {--cp-bd:rgba(52,211,153,.50);--cp-bg:linear-gradient(135deg,rgba(52,211,153,.20),rgba(16,185,129,.07));--cp-fg:#86f2c7;--cp-glow:rgba(52,211,153,.70);--cp-pt:#6ee7b7}
+.cp-t-common{--cp-bd:rgba(148,163,184,.42);--cp-bg:linear-gradient(135deg,rgba(148,163,184,.16),rgba(100,116,139,.06));--cp-fg:var(--ink,#cbd5e1);--cp-glow:rgba(148,163,184,.55);--cp-pt:#cbd5e1}
+
+/* 浅色主题（宣纸青瓷）自适应高对比 */
+[data-scheme="light"] .cp-t-mythic{--cp-fg:#9a6200;--cp-bg:linear-gradient(135deg,rgba(245,198,92,.36),rgba(232,144,64,.14))}
+[data-scheme="light"] .cp-t-epic  {--cp-fg:#6b21a8;--cp-bg:linear-gradient(135deg,rgba(192,132,252,.28),rgba(139,92,246,.10))}
+[data-scheme="light"] .cp-t-rare  {--cp-fg:#1d4ed8;--cp-bg:linear-gradient(135deg,rgba(96,165,250,.24),rgba(59,130,246,.08))}
+[data-scheme="light"] .cp-t-fine  {--cp-fg:#047857;--cp-bg:linear-gradient(135deg,rgba(52,211,153,.22),rgba(16,185,129,.08))}
+[data-scheme="light"] .cp-t-common{--cp-fg:#334155}
+
+/* 价格落点处的迷你券标 + 节省金额（参考视频 00:02 布局） */
+.cp-mini-pill{
+  display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;margin-right:6px;
+  border-radius:6px;border:1px solid var(--cp-bd);background:var(--cp-bg);color:var(--cp-fg);
+  font-size:10.5px;font-weight:700;cursor:pointer;vertical-align:middle;
+  animation:cp-pop .22s cubic-bezier(.2,1.2,.3,1);
+}
+.cp-mini-pill:hover{filter:brightness(1.12)}
+.cp-mini-pill i{font-style:normal;opacity:.7;font-size:9.5px}
+.cp-save-line{
+  display:block;font-size:10.5px;font-weight:600;color:#34d399;margin-top:2px;
+  font-variant-numeric:tabular-nums;animation:cp-pop .22s ease;
+}
+[data-scheme="light"] .cp-save-line{color:#059669}
+
+@keyframes cp-pop{
+  0%{opacity:0;transform:scale(.82)}
+  100%{opacity:1;transform:scale(1)}
+}
+
+/* ====================== 经济 → 折扣券专属页（极简无废话） ====================== */
+.cp-vault{
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:10px 0 14px;
+}
+@media (max-width:620px){.cp-vault{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.cp-vcard{
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:4px;padding:14px 8px;border-radius:12px;border:1px solid var(--cp-bd);
+  background:var(--cp-bg);color:var(--cp-fg);
+  -webkit-mask-image:
+    radial-gradient(circle 5.5px at 0 50%, transparent 5.5px, #000 6px),
+    radial-gradient(circle 5.5px at 100% 50%, transparent 5.5px, #000 6px);
+  -webkit-mask-composite:source-in;
+  mask-image:
+    radial-gradient(circle 5.5px at 0 50%, transparent 5.5px, #000 6px),
+    radial-gradient(circle 5.5px at 100% 50%, transparent 5.5px, #000 6px);
+  mask-composite:intersect;
+  transition:transform .18s ease,opacity .18s ease;
+}
+.cp-vcard.zero{opacity:.30;filter:saturate(.25)}
+.cp-vcard .v-rate{font-size:20px;font-weight:800;line-height:1;letter-spacing:-.01em}
+.cp-vcard .v-qty{font-size:12px;font-family:var(--font-mono,monospace);opacity:.86;font-variant-numeric:tabular-nums}
+
+.cp-draws{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px;
+}
+@media (max-width:560px){.cp-draws{grid-template-columns:1fr}}
+.cp-draw-btn{
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:6px;padding:16px 12px;border-radius:12px;border:1px solid var(--line2);
+  background:var(--panel);color:var(--ink-hi);cursor:pointer;
+  transition:transform .16s cubic-bezier(.2,.9,.3,1),border-color .16s,box-shadow .16s;
+}
+.cp-draw-btn:hover{transform:translateY(-2px);border-color:var(--acc);box-shadow:0 10px 24px -14px rgba(0,0,0,.6)}
+.cp-draw-btn:active{transform:scale(.97)}
+.cp-draw-btn.pri{
+  border-color:rgba(var(--acc-rgb,226,185,116),.55);
+  background:linear-gradient(180deg,rgba(var(--acc-rgb,226,185,116),.14),rgba(var(--acc-rgb,226,185,116),.04));
+}
+.cp-draw-btn .d-n{font-size:16px;font-weight:800;letter-spacing:.02em}
+.cp-draw-btn .d-cost{font-size:13px;font-family:var(--font-mono,monospace);color:var(--acc);font-weight:700;display:flex;align-items:center;gap:6px}
+.cp-draw-btn .d-cost s{opacity:.45;color:var(--ink2);font-weight:500;font-size:11px}
+.cp-draw-btn .d-tags{position:absolute;top:8px;right:8px;display:flex;gap:4px}
+.cp-tag{
+  font-size:9.5px;font-weight:700;padding:2px 6px;border-radius:999px;
+  background:rgba(var(--acc-rgb,226,185,116),.18);color:var(--acc);border:1px solid rgba(var(--acc-rgb,226,185,116),.36);
+}
+.cp-tag.pity{background:rgba(192,132,252,.18);color:#dfb8ff;border-color:rgba(192,132,252,.42)}
+[data-scheme="light"] .cp-tag.pity{color:#6b21a8}
+
+.cp-result{
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+  padding:12px 14px;border-radius:12px;border:1px solid var(--line2);background:var(--sunk);
+  animation:cp-pop .22s ease;
+}
+.cp-result.empty{display:none}
+.cp-res-chip{
+  display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:8px;
+  border:1px solid var(--cp-bd,var(--line2));background:var(--cp-bg,var(--panel));color:var(--cp-fg,var(--ink2));
+  font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;
+}
+.cp-res-chip.miss{opacity:.5;border-style:dashed}
+.cp-res-chip.bonus{box-shadow:0 0 12px -2px rgba(192,132,252,.6)}
+
+/* 详情弹层 / 充能 / 升级区内的紧凑挂槽 */
+.cp-inline-slot{margin-bottom:8px}
+.cp-inline-slot:empty{display:none;margin:0}

@@ -330,9 +330,11 @@
             <button class="btn" id="btn-ga-charge-x">关闭</button>
           </div>
           <div class="note" style="margin-top:6px">1 CE = 100 CR；献祭集团仓库物资按估值 ×1.5 折算，且物资名称会塑造星球倾向（科技 / 魔法 / 血肉）。</div>
-          <div class="row" style="margin-top:10px">
+          <div id="ga-cp-slot" class="cp-inline-slot" style="margin-top:8px"></div>
+          <div class="row" style="margin-top:8px">
             <input class="inp" id="ga-cr" type="number" min="1" step="1" placeholder="要换多少 CE" style="width:140px">
             <button class="btn pri" id="btn-ga-cr" title="1 CE = 100 CR 固定汇率">用 CR 兑换</button>
+            <span id="ga-cr-cost" style="font-size:12px;font-weight:700;font-family:var(--font-mono)"></span>
           </div>
           <div class="row" style="margin-top:8px">
             <select class="sel grow" id="ga-mat" title="从集团仓库存量里挑一样献祭"></select>
@@ -386,6 +388,7 @@
             <button class="btn" id="btn-aug-wb-sync">立即同步</button>
           </div>
         </div>
+        <div id="aug-cp-slot" class="cp-inline-slot" style="margin-top:6px"></div>
         <div class="note" id="augtip" style="margin-top:6px;display:none"></div>
 
         <div class="augmap">

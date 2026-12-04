@@ -283,7 +283,7 @@ function augPresets(slotKey) {
   return src.map(function (p) { return augCatalogRow(p, owned); });
 }
 
-function augInstallPreset(itemId, matName) {
+function augInstallPreset(itemId, matName, couponRate) {
   const p = augFindCatalog(itemId);
   if (!p) return { ok: false, msg: AUG_DB ? '已载入的世界书中未找到该义体条目。' : '尚未载入个人定制世界书，请先于共用读取口载入。' };
   const a = augRead();
@@ -295,7 +295,7 @@ function augInstallPreset(itemId, matName) {
   const it = augItemNorm(p, p.slot);
   if (!it) return { ok: false, msg: '该义体条目的字段解析异常，请检查槽位与属性格式。' };
   it.id = p.id;
-  const r = augBuy(a, it, matName);
+  const r = augBuy(a, it, matName, couponRate);
   if (!r.ok) return r;
   augWrite(a);
   augSyncSoon({});
@@ -814,7 +814,7 @@ async function augScan(opt) {
 // ---------- 装配 / 卸下 / 重置 ----------
 
 // 付款并上身：候选与预设共用这一段，免得两条路各写一遍校验、早晚走岔
-function augBuy(a, it, matName) {
+function augBuy(a, it, matName, couponRate) {
   if (augFreeSlot(a, it.slot) < 0) return { ok: false, msg: '「' + augSlotName(it.slot) + '」的 ' + AUG_SLOT_CAP + ' 个槽都满了，先卸一件。' };
   const td = augTierDef(it.tier);
   const mat = clean(matName);
@@ -839,18 +839,28 @@ function augBuy(a, it, matName) {
   if (Number(have.n) < needN) {
     return { ok: false, msg: '「' + mat + '」只剩 ' + fmtQty(have.n) + (have.u ? ' ' + have.u : '') + '，这件要 ' + fmtQty(needN) + '。' };
   }
-  const price = augPrice(it);
+  const rawPrice = augPrice(it);
+  const disc = (couponRate && rawPrice > 0 && typeof couponPreview === 'function')
+    ? couponPreview(rawPrice, couponRate)
+    : { ok: true, used: false, raw: rawPrice, final: rawPrice, saved: 0, rate: 0 };
+  if (!disc.ok) return { ok: false, msg: disc.msg };
+  const price = disc.final;
   const L = readLedger();
   if (L.money < price) {
     return { ok: false, msg: '钱不够：这件要 ' + fmtMoney(price) + ' CR，账上只有 ' + fmtMoney(L.money) + ' CR。' };
   }
   g0.store[mat].n = Math.round((Number(have.n) - needN) * 1e6) / 1e6;
   if (!(g0.store[mat].n > 0)) delete g0.store[mat];
-  writeGroup(g0);
   // 装机花的钱不进 spent：校验页的 spent 只核算编制支出，
   // 记进来会让那边每次装机后都报一条「世界书价格可能被改过」的假警告（改造终端同理）。
   L.money -= price;
-  writeLedger(L);
+  const commitAug = function () {
+    writeGroup(g0);
+    writeLedger(L);
+    if (disc.used && typeof couponConsume === 'function') couponConsume(disc.rate, disc.saved);
+  };
+  if (typeof batchVars === 'function') batchVars('chat', commitAug);
+  else commitAug();
   it.tag = gaiaMatTag(mat);
   it.mat = mat;
   it.matN = needN;
@@ -861,7 +871,7 @@ function augBuy(a, it, matName) {
   return { ok: true, item: it, price: price, mat: mat, n: needN };
 }
 
-function augInstallSet(setKey, matName) {
+function augInstallSet(setKey, matName, couponRate) {
   if (!AUG_DB) return { ok: false, msg: '尚未载入个人定制世界书，请先于共用读取口载入。' };
   const s = augSetFind(setKey);
   if (!s) return { ok: false, msg: '已载入的世界书中未找到该义体套装。' };
@@ -930,6 +940,11 @@ function augInstallSet(setKey, matName) {
   if (Number(have.n) < totalMat) {
     return { ok: false, msg: '「' + mat + '」只剩 ' + fmtQty(have.n) + (have.u ? ' ' + have.u : '') + '，整套共需 ' + fmtQty(totalMat) + '。' };
   }
+  const disc = (couponRate && totalPrice > 0 && typeof couponPreview === 'function')
+    ? couponPreview(totalPrice, couponRate)
+    : { ok: true, used: false, raw: totalPrice, final: totalPrice, saved: 0, rate: 0 };
+  if (!disc.ok) return { ok: false, msg: disc.msg };
+  totalPrice = disc.final;
   const L = readLedger();
   if (L.money < totalPrice) {
     return { ok: false, msg: '钱不够：整套共需 ' + fmtMoney(totalPrice) + ' CR，账上只有 ' + fmtMoney(L.money) + ' CR。' };
@@ -937,9 +952,14 @@ function augInstallSet(setKey, matName) {
 
   g0.store[mat].n = Math.round((Number(have.n) - totalMat) * 1e6) / 1e6;
   if (!(g0.store[mat].n > 0)) delete g0.store[mat];
-  writeGroup(g0);
   L.money -= totalPrice;
-  writeLedger(L);
+  const commitAugSet = function () {
+    writeGroup(g0);
+    writeLedger(L);
+    if (disc.used && typeof couponConsume === 'function') couponConsume(disc.rate, disc.saved);
+  };
+  if (typeof batchVars === 'function') batchVars('chat', commitAugSet);
+  else commitAugSet();
 
   const tag = gaiaMatTag(mat);
   const now = Date.now();
@@ -988,11 +1008,11 @@ function augRemoveSet(setKey) {
   return { ok: true, set: s.key, setName: s.name, count: removed.length, items: removed, state: augState() };
 }
 
-function augInstall(poolId, matName) {
+function augInstall(poolId, matName, couponRate) {
   const a = augRead();
   const i = augFindPool(a, String(poolId || ''));
   if (i < 0) return { ok: false, msg: '这件改装不在候选里了，重新扫一次。' };
-  const r = augBuy(a, a.pool[i], matName);
+  const r = augBuy(a, a.pool[i], matName, couponRate);
   if (!r.ok) return r;
   a.pool.splice(i, 1);
   augWrite(a);

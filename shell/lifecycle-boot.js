@@ -95,6 +95,7 @@ Engine.mingqi = mingqiApi;
 Engine.units = unitsApi;
 Engine.fx = fxApi;
 Engine.presence = presenceApi;
+Engine.coupons = couponsApi;
 Engine.checkpoints = checkpointsApi;
 
 /* ====================== 生命周期 ====================== */

@@ -72,14 +72,19 @@
     };
   }
 
-  function recruit(i, n) {
+  function recruit(i, n, couponRate) {
     const d = must();
     const u = d.units[Number(i)];
     if (!u) return { ok: false, msg: '条目不存在' };
 
     const qty = clamp(Math.floor(Number(n) || 1), 1, 9999);
     const L = readLedger();
-    const cost = (u.price || 0) * qty;
+    const rawCost = (u.price || 0) * qty;
+    const disc = (couponRate && rawCost > 0 && typeof couponPreview === 'function')
+      ? couponPreview(rawCost, couponRate)
+      : { ok: true, used: false, raw: rawCost, final: rawCost, saved: 0, rate: 0 };
+    if (!disc.ok) return { ok: false, msg: disc.msg };
+    const cost = disc.final;
 
     if (cost > L.money) {
       return { ok: false, msg: '资金不足：需要 ' + fmtMoney(cost) + ' CR，持有 ' + fmtMoney(L.money) + ' CR' };
@@ -88,15 +93,20 @@
     L.money -= cost;
     L.spent += cost;
     L.roster[u.name] = (Number(L.roster[u.name]) || 0) + qty;
-    writeLedger(L);
-    return { ok: true, cost: cost, money: L.money, qty: qty };
+    const commitRecruit = function () {
+      writeLedger(L);
+      if (disc.used && typeof couponConsume === 'function') couponConsume(disc.rate, disc.saved);
+    };
+    if (typeof batchVars === 'function') batchVars('chat', commitRecruit);
+    else commitRecruit();
+    return { ok: true, cost: cost, rawCost: rawCost, saved: disc.saved, couponRate: disc.rate, money: L.money, qty: qty };
   }
 
-  function recruitByName(name, n) {
+  function recruitByName(name, n, couponRate) {
     const d = must();
     const u = unitInIndex(d, name);
     if (!u) return { ok: false, msg: '该单位已不在世界书中' };
-    return recruit(u.i, n);
+    return recruit(u.i, n, couponRate);
   }
 
   function refund(name, n) {

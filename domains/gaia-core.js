@@ -1292,22 +1292,32 @@ function gaiaTurnPulse(round) {
 }
 
 /* ---------- 充能 / 胎教 / 核心淬炼 ---------- */
-function gaiaChargeCr(amount) {
+function gaiaChargeCr(amount, couponRate) {
   const ce = Math.floor(Number(amount) || 0);
   if (!(ce > 0)) return { ok: false, msg: '至少要换 1 点创生能量。' };
-  const need = ce * GAIA_CR_PER_CE;
+  const rawNeed = ce * GAIA_CR_PER_CE;
+  const disc = (couponRate && rawNeed > 0 && typeof couponPreview === 'function')
+    ? couponPreview(rawNeed, couponRate)
+    : { ok: true, used: false, raw: rawNeed, final: rawNeed, saved: 0, rate: 0 };
+  if (!disc.ok) return { ok: false, msg: disc.msg };
+  const need = disc.final;
   const L0 = readLedger();
   if ((Number(L0.money) || 0) < need) {
     return { ok: false, msg: 'CR 不够：' + ce + ' CE 需要 ' + fmtMoney(need) + ' CR，账上只有 ' + fmtMoney(L0.money) + ' CR。' };
   }
   L0.money = Math.round(((Number(L0.money) || 0) - need) * 100) / 100;
-  writeLedger(L0);
   const g = readGaia();
   g.ce = Math.round((g.ce + ce) * 100) / 100;
   g.charged += ce;
   gaiaLog(g, '投入 ' + fmtMoney(need) + ' CR，换得 ' + fmtQty(ce) + ' 创生能量。', g.epoch);
-  writeGaia(g);
-  return { ok: true, ce: ce, cr: need, state: gaiaState() };
+  const commitGaiaCr = function () {
+    writeLedger(L0);
+    writeGaia(g);
+    if (disc.used && typeof couponConsume === 'function') couponConsume(disc.rate, disc.saved);
+  };
+  if (typeof batchVars === 'function') batchVars('chat', commitGaiaCr);
+  else commitGaiaCr();
+  return { ok: true, ce: ce, cr: need, rawCr: rawNeed, saved: disc.saved, couponRate: disc.rate, state: gaiaState() };
 }
 
 function gaiaChargeMat(mat, qty) {

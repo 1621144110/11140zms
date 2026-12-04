@@ -36,14 +36,50 @@ function addToCart(name, n, opt){
 
 /* 四格统计 + 一条状态提示。提示只说明「接下来会发生什么」，不拦操作：
    真正的门在 engine 的 cartGate（加车）和 cartCheckout（结算）里。 */
-function renderCart(){
+function renderCart(rollFrom){
   if(!HOST_OK) return;
   var r = cartSafe();
+  var cpSt = (typeof couponSafe === 'function') ? couponSafe() : { armedCart: 0, counts: {} };
+  var armed = (r.total > 0 && cpSt.armedCart && cpSt.counts[cpSt.armedCart] > 0) ? cpSt.armedCart : 0;
+  var disc = (armed && ZB && ZB.coupons) ? ZB.coupons.calc(r.total, armed) : { raw: r.total, final: r.total, saved: 0, rate: 0 };
+  var payTotal = disc.final;
+
   $('c-cnt').textContent = fmt(r.count);
-  $('c-total').textContent = fmt(r.total);
+  var totEl = $('c-total');
+  if(armed && disc.saved > 0){
+    totEl.innerHTML = (typeof couponMiniPillHtml === 'function' ? couponMiniPillHtml(armed) : '')
+      + '<span id="c-tot-num">' + fmt(payTotal) + '</span>'
+      + '<span class="cp-save-line">−' + fmt(disc.saved) + ' CR</span>';
+    if(typeof rollFrom === 'number' && typeof couponRollPrice === 'function'){
+      couponRollPrice($('c-tot-num'), rollFrom, payTotal, '');
+    }
+    var clr = totEl.querySelector('[data-cp-clear]');
+    if(clr) clr.addEventListener('click', function(){
+      if(ZB && ZB.coupons) ZB.coupons.armCart(0);
+      renderCart();
+    });
+  } else {
+    totEl.textContent = fmt(r.total);
+  }
   $('c-cash').textContent = fmt(r.money);
-  $('c-after').textContent = fmt(r.money - r.total);
-  $('c-after').parentNode.classList.toggle('warn', !r.enough && r.count > 0);
+  $('c-after').textContent = fmt(r.money - payTotal);
+  $('c-after').parentNode.classList.toggle('warn', (r.money - payTotal) < 0 && r.count > 0);
+
+  var cpSlot = $('cart-cp-slot');
+  if(cpSlot && typeof renderCouponStrip === 'function'){
+    if(r.total > 0){
+      renderCouponStrip(cpSlot, {
+        armed: armed,
+        targetEl: totEl,
+        onPick: function(rate, animated){
+          if(ZB && ZB.coupons) ZB.coupons.armCart(rate);
+          renderCart(animated ? payTotal : null);
+        }
+      });
+    } else {
+      cpSlot.innerHTML = '';
+    }
+  }
 
   var out = $('cartout');
   if(r.missing && r.missing.length){
