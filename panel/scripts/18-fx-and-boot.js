@@ -2,8 +2,8 @@
    原来的股市界面一个字节不动，这里只是同一批数据的另一种画法：
    左栏货币对列表、中栏蜡烛图、右栏保证金下单，底下是持仓与日志。
    所有数字都由 Engine.fx 算好，面板只负责画和转发点击。 */
-var FxCache = { view: 'classic', sel: '', orderSel: '', rows: [], synced: false, tab: 'pos', speed: 1, paused: false };
-var FxChart = { geo: null };
+var FxCache = { view: 'classic', sel: '', orderSel: '', rows: [], pos: [], synced: false, tab: 'pos', speed: 1, paused: false };
+var FxChart = { geo: null, lastRow: null, lastPos: null, hover: null, ro: null, lastW: 0, lastH: 0 };
 
 function fxSafe(){
   try{ return ZB.fx.state(); }
@@ -141,6 +141,7 @@ function fxCalcShow(){
 function fxPatch(){
   var s = fxSafe();
   FxCache.rows = s.list || [];
+  FxCache.pos = s.pos || [];
   if($('fx-equity')) $('fx-equity').textContent = fxNum(s.equity);
   if($('fx-free')) $('fx-free').textContent = fxNum(s.free);
   if($('fx-used')) $('fx-used').textContent = fxNum(s.used);
@@ -177,7 +178,7 @@ function fxPatch(){
     if(ms) ms.textContent = (s.paused ? '行情已暂停 · ' : '') + '相对基准 '
       + ((Number(cur.pct) || 0) > 0 ? '+' : '') + (Number(cur.pct) || 0).toFixed(2)
       + '% · 本根 ' + ((Number(cur.pct1) || 0) > 0 ? '+' : '') + (Number(cur.pct1) || 0).toFixed(2) + '%';
-    fxChartDraw(cur);
+    fxChartDraw(cur, s.pos);
   }
   fxCalcShow();
   fxPosDraw(s);
@@ -199,21 +200,103 @@ function fxClockName(tk){
   var sec = 9 * 3600 + 30 * 60 + ((t - 1) % 60) * 10;
   var hh = String(Math.floor(sec / 3600) % 24);
   var mm = String(Math.floor((sec % 3600) / 60));
+  var ss = String(sec % 60);
   if(hh.length < 2) hh = '0' + hh;
   if(mm.length < 2) mm = '0' + mm;
-  return hh + ':' + mm + ':00';
+  if(ss.length < 2) ss = '0' + ss;
+  return hh + ':' + mm + ':' + ss;
 }
-function fxClockStamp(tk){
+function fxClockStamp(tk, withSec){
   var t = Math.max(1, Number(tk) || 1);
-  return 'D' + (Math.floor((t - 1) / 60) + 1) + ' ' + fxClockName(t).slice(0, 5);
+  var hms = fxClockName(t);
+  return 'D' + (Math.floor((t - 1) / 60) + 1) + ' ' + (withSec ? hms : hms.slice(0, 5));
 }
 
-function fxChartDraw(row){
+function fxChartHoverHide(){
+  FxChart.hover = null;
+  var tip = $('fx-tip');
+  if(tip) tip.style.display = 'none';
+  var xh = $('fx-xhair');
+  if(xh) xh.innerHTML = '';
+}
+
+function fxChartHoverAt(clientX, clientY){
+  var chart = $('fx-chart');
+  var tip = $('fx-tip');
+  var g = FxChart.geo;
+  if(!chart || !tip || !g || !g.cs || !g.cs.length){
+    fxChartHoverHide();
+    return;
+  }
+  var cr = chart.getBoundingClientRect();
+  if(!(cr.width > 0) || !(cr.height > 0)){
+    fxChartHoverHide();
+    return;
+  }
+  var vx = ((clientX - cr.left) / cr.width) * g.W;
+  var vy = ((clientY - cr.top) / cr.height) * g.H;
+  // 指针移出绘图区（例如滑到右侧价格轴或底部时间轴）时隐藏准星与浮窗
+  if(vx < g.pl || vx > g.W - g.pr || vy < g.pt || vy > g.pt + g.ih){
+    fxChartHoverHide();
+    return;
+  }
+  FxChart.hover = { x: clientX, y: clientY };
+  var i = Math.floor((vx - g.pl) / g.step);
+  if(i < 0) i = 0;
+  if(i > g.cs.length - 1) i = g.cs.length - 1;
+  var k = g.cs[i];
+  var cx = g.pl + g.step * i + g.step / 2;
+  var pc = i > 0 ? g.cs[i - 1].c : k.o;
+  var d = pc > 0 ? (k.c / pc - 1) * 100 : 0;
+  var amp = k.l > 0 ? ((k.h - k.l) / k.l) * 100 : 0;
+  var cls = d > 0 ? 'sk-up' : (d < 0 ? 'sk-dn' : 'sk-flat');
+  var when = g.timed ? fxClockStamp(k.t, g.showSec) : ('第 ' + (i + 1) + ' 根');
+  var hoverPrice = g.hi - ((vy - g.pt) / g.ih) * g.span;
+  var pDec = Math.max(2, g.dec || 2);
+
+  var xh = $('fx-xhair');
+  if(xh){
+    var hiX = Math.max(g.pl, cx - g.step / 2);
+    var hiW = Math.max(2, Math.min(g.W - g.pr - hiX, g.step));
+    var pyClamp = Math.max(g.pt + 7, Math.min(g.pt + g.ih - 7, vy));
+    var txW = Math.max(54, Math.min(112, when.length * 6.2 + 12));
+    var txClamp = Math.max(g.pl + txW / 2, Math.min(g.W - g.pr - txW / 2, cx));
+    xh.innerHTML = ''
+      + '<rect x="' + hiX.toFixed(1) + '" y="' + g.pt + '" width="' + hiW.toFixed(1) + '" height="' + g.ih + '" fill="var(--ink3)" fill-opacity=".11"/>'
+      + '<line x1="' + cx.toFixed(1) + '" y1="' + g.pt + '" x2="' + cx.toFixed(1) + '" y2="' + (g.pt + g.ih) + '" stroke="var(--ink3)" stroke-opacity=".65" stroke-width="1" stroke-dasharray="3 3"/>'
+      + '<line x1="' + g.pl + '" y1="' + vy.toFixed(1) + '" x2="' + (g.W - g.pr) + '" y2="' + vy.toFixed(1) + '" stroke="var(--ink3)" stroke-opacity=".55" stroke-width="1" stroke-dasharray="3 3"/>'
+      + '<rect x="' + (g.W - g.pr + 3) + '" y="' + (pyClamp - 7).toFixed(1) + '" width="' + (g.pr - 6) + '" height="14" rx="2" fill="var(--ink2)"/>'
+      + '<text x="' + (g.W - g.pr + 6) + '" y="' + (pyClamp + 3.5).toFixed(1) + '" fill="var(--bg)" font-size="10" font-weight="700" font-family="var(--font-num)">' + hoverPrice.toFixed(pDec) + '</text>'
+      + '<rect x="' + (txClamp - txW / 2).toFixed(1) + '" y="' + (g.pt + g.ih + 3) + '" width="' + txW.toFixed(1) + '" height="15" rx="2" fill="var(--ink2)"/>'
+      + '<text x="' + txClamp.toFixed(1) + '" y="' + (g.pt + g.ih + 13.5) + '" text-anchor="middle" fill="var(--bg)" font-size="9.5" font-weight="700" font-family="var(--font-num)">' + esc(when) + '</text>';
+  }
+
+  var host = chart.offsetParent || chart.parentNode;
+  var hr = host ? host.getBoundingClientRect() : cr;
+  tip.innerHTML = '<b>' + fxPx(k.c) + '</b> <span class="' + cls + '">'
+    + (d > 0 ? '+' : '') + d.toFixed(2) + '%</span>'
+    + '<div><i>开</i>' + fxPx(k.o) + '　<i>高</i>' + fxPx(k.h) + '</div>'
+    + '<div><i>低</i>' + fxPx(k.l) + '　<i>收</i>' + fxPx(k.c) + '</div>'
+    + '<div><i>振幅</i>' + amp.toFixed(2) + '%　<i>时</i>' + esc(when) + '</div>';
+  tip.style.display = 'block';
+  var tw = tip.offsetWidth || 140, th = tip.offsetHeight || 74;
+  var bx = (clientX - hr.left) + 14;
+  var by = (clientY - hr.top) + 12;
+  if(bx + tw > hr.width - 4) bx = (clientX - hr.left) - tw - 14;
+  if(by + th > hr.height - 4) by = hr.height - th - 6;
+  tip.style.left = Math.max(2, bx) + 'px';
+  tip.style.top = Math.max(2, by) + 'px';
+}
+
+function fxChartDraw(row, posList){
   var el = $('fx-chart');
   if(!el || !row) return;
+  var posAll = Array.isArray(posList) ? posList : (FxCache.pos || []);
+  FxChart.lastRow = row;
+  FxChart.lastPos = posAll;
   var cs = fxCandles(row.code);
   var px = Number(row.price) || 0;
-  var prev = Number(row.prev) || 0;
+  var ref = Number(row.ref) || Number(row.prev) || 0;
   if($('fx-chart-leg')){
     var leg;
     if(cs.length){
@@ -224,34 +307,41 @@ function fxChartDraw(row){
     }
     $('fx-chart-leg').textContent = leg;
   }
-  /* v4.0.4：三栏等高后中栏会被拉高，视图盒跟着元素实际高度走。
-     纵向不再缩放，刻度字与蜡烛都保持原本比例。 */
-  var W = 640, H = 300, pl = 10, pr = 58, pt = 14, pb = 26;
-  var boxH = (el.getBoundingClientRect ? Math.round(el.getBoundingClientRect().height) : 0);
-  if(boxH > H) H = boxH;
-  if(el.setAttribute) el.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-  var iw = W - pl - pr, ih = H - pt - pb;
-  /* 基准价必须在蜡烛那套坐标里。引擎已经把它按跳空折算好了（cs.base），
-     这里别再拿 row.prev（真实价位、没折算）去凑——两套坐标叠在一起的结果，
-     就是跳空之后基准线沉到图底、之后无论怎么跳都趴在同一条 y 上，看着像「线不动」。 */
+  /* 1:1 匹配容器真实 CSS 像素宽高，彻底消除横向拉伸与刻度字变形 */
+  var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+  var W = Math.max(240, Math.round(rect && rect.width ? rect.width : 0) || 640);
+  var H = Math.max(240, Math.round(rect && rect.height ? rect.height : 0) || 300);
+  FxChart.lastW = W;
+  FxChart.lastH = H;
+  var pl = 10, pt = 14, pb = 26;
+  /* 基准价统一与顶部「相对基准」同口径（cs.base 来自开市基准 basePrice/ref 折算） */
   var base = (typeof cs.base === 'number' && cs.base > 0) ? cs.base : 0;
-  // 引擎没给（老桩、或一根蜡烛都还没攒够）就退回原始 prev：这时轴上只有它自己，不会有坐标打架。
-  if(!base && prev > 0) base = prev;
+  if(!base && ref > 0) base = ref;
   var lo = Infinity, hi = -Infinity;
   cs.forEach(function(k){
     if(k.l < lo) lo = k.l;
     if(k.h > hi) hi = k.h;
   });
-  if(base > 0){ if(base < lo) lo = base; if(base > hi) hi = base; }
+  var candleSpan = (isFinite(lo) && isFinite(hi)) ? Math.max(hi - lo, Math.abs(lo) * 0.004) : 0;
+  // 基准价若离当前蜡烛区间不太远则纳入纵轴；若行情已远离基准（如暴涨翻倍）则不压扁蜡烛
+  if(base > 0){
+    if(!isFinite(lo) || !isFinite(hi)){
+      lo = base; hi = base;
+    } else if(base >= lo - candleSpan * 0.8 && base <= hi + candleSpan * 0.8){
+      if(base < lo) lo = base;
+      if(base > hi) hi = base;
+    }
+  }
+  if(px > 0){
+    if(!isFinite(lo) || px < lo) lo = px;
+    if(!isFinite(hi) || px > hi) hi = px;
+  }
   if(!isFinite(lo) || !isFinite(hi)){ lo = px * 0.995; hi = px * 1.005; }
   if(!(hi > lo)){ hi = lo + Math.max(0.001, Math.abs(lo) * 0.002); }
   var padY = (hi - lo) * 0.08;
   lo -= padY; hi += padY;
   var span = hi - lo;
-  var Y = function(v){ return pt + ih - ih * ((v - lo) / span); };
-  var out = [];
-  // 纵轴刻度落在整齐的步长上：span/4 先归到 1/2/2.5/5 乘 10^n 的档位，
-  // 再由步长的小数位反推保留几位——直接 hi - span*t/4 只会得到 118.422 这种零头。
+
   var niceStep = function(raw){
     if(!(raw > 0)) return 1;
     var e = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
@@ -262,7 +352,6 @@ function fxChartDraw(row){
   var stepY = niceStep(span / 4);
   var gridV = [];
   var dec = 0;
-  // 至少四条刻度：区间窄时 span/4 归整后可能只落两条，图看起来像没标尺。
   for(var attempt = 0; attempt < 2; attempt += 1){
     gridV = [];
     var tv0 = Math.ceil(lo / stepY) * stepY;
@@ -276,7 +365,16 @@ function fxChartDraw(row){
   }
   dec = 0;
   while(dec < 3 && Math.abs(stepY * Math.pow(10, dec) - Math.round(stepY * Math.pow(10, dec))) > 1e-9) dec += 1;
-  // 背景网格：横线跟着刻度走，竖线四等分，纯装饰，压在蜡烛底下
+
+  // 根据最长价格文本动态留出右侧纵轴宽度，防止万级价格被裁切
+  var maxLen = Math.max(fxPx(px).length, fxPx(base).length, hi.toFixed(dec).length, lo.toFixed(dec).length);
+  var pr = Math.max(54, Math.min(96, Math.ceil(maxLen * 6.4 + 14)));
+  var iw = Math.max(80, W - pl - pr), ih = Math.max(80, H - pt - pb);
+  var Y = function(v){ return pt + ih - ih * ((v - lo) / span); };
+  var clampY = function(y){ return Math.max(pt + 7, Math.min(pt + ih - 7, y)); };
+
+  var out = [];
+  // 背景网格：横线跟着刻度走，竖线四等分
   gridV.forEach(function(v0){
     var gy = Y(v0).toFixed(1);
     out.push('<line x1="' + pl + '" y1="' + gy + '" x2="' + (W - pr) + '" y2="' + gy + '" stroke="var(--line)" stroke-opacity=".75" stroke-width="1"/>');
@@ -285,49 +383,67 @@ function fxChartDraw(row){
     var gx = (pl + iw * v / 4).toFixed(1);
     out.push('<line x1="' + gx + '" y1="' + pt + '" x2="' + gx + '" y2="' + (pt + ih) + '" stroke="var(--line)" stroke-opacity=".5" stroke-width="1"/>');
   }
-  // 右侧纵轴刻度
+
+  // 预先计算现价与基准价在右轴上的占位，隐藏会被遮挡的网格刻度字
+  var usedRightY = [];
+  var hasPx = (px > 0 && px >= lo && px <= hi);
+  var pxBadgeY = hasPx ? clampY(Y(px)) : -999;
+  if(hasPx) usedRightY.push(pxBadgeY);
+  var hasBase = (base > 0 && base >= lo && base <= hi);
+  var baseBadgeY = hasBase ? clampY(Y(base)) : -999;
+  var showBaseRight = hasBase && (!hasPx || Math.abs(baseBadgeY - pxBadgeY) >= 14);
+  if(showBaseRight) usedRightY.push(baseBadgeY);
+
   gridV.forEach(function(v0){
-    var ty = (Y(v0) + 3.5).toFixed(1);
-    out.push('<text x="' + (W - pr + 6) + '" y="' + ty + '" fill="var(--ink3)" font-size="10" font-family="var(--font-num)">' + v0.toFixed(dec) + '</text>');
+    var yv = Y(v0);
+    var blocked = usedRightY.some(function(uy){ return Math.abs(yv - uy) < 13; });
+    if(blocked) return;
+    out.push('<text x="' + (W - pr + 6) + '" y="' + (yv + 3.5).toFixed(1) + '" fill="var(--ink3)" font-size="10" font-family="var(--font-num)">' + v0.toFixed(dec) + '</text>');
   });
-  // 底部横轴：有跳动时间就标「分:秒」，退回回合收盘价（没有真实时间）时标 1..10。
-  // 标签按「每根固定 tickMs」从末根往回推，不读每个点的真实时间戳——
-  // 浏览器切后台会节流定时器，两次跳动之间可能突然隔上一两分钟，
-  // 等距的蜡烛配一张不等距的钟，看着就是行情失真。
-  var tickMs = Math.max(1000, Number(fxSafe().tickMs) || 10000);
-  var XN = 10;
-  var step = cs.length ? iw / cs.length : iw / XN;
+
+  // 底部横轴：按容器宽度动态定刻度数、严格去重，跨度 <10 分钟时保留秒位避免相邻重复
+  var step = cs.length ? iw / cs.length : iw / 6;
   var t0 = cs.length ? Number(cs[0].t) || 0 : 0;
   var t1 = cs.length ? Number(cs[cs.length - 1].t) || 0 : 0;
   var timed = cs.length >= 2 && (t1 - t0) >= 1;
-  var clock = function(tk){
-    var d = Math.floor((Math.max(1, tk) - 1) / 60) + 1;
-    var hhmm = fxClockName(Math.max(1, tk)).slice(0, 5);
-    return 'D' + d + ' ' + hhmm;
-  };
-  for(var xa = 0; xa < XN; xa += 1){
-    var frac = (xa + 0.5) / XN;
-    var ax, lab;
-    if(timed){
-      var idx = Math.min(cs.length - 1, Math.round(frac * (cs.length - 1)));
-      ax = pl + step * (idx + 0.5);
-      lab = clock(Number(cs[idx] && cs[idx].t) || (t1 - (cs.length - 1 - idx)));
-    } else {
-      ax = pl + iw * frac;
-      lab = String(xa + 1);
+  var spanTicks = timed ? Math.max(0, t1 - t0) : 0;
+  var showSec = timed && spanTicks < 60;
+  var maxTicks = Math.max(2, Math.min(10, Math.floor(iw / (showSec ? 86 : 74))));
+  if(timed){
+    var tickCount = Math.min(maxTicks, cs.length);
+    var seenIdx = {};
+    var lastDay = -1;
+    for(var xa = 0; xa < tickCount; xa += 1){
+      var idx = tickCount === 1 ? 0 : Math.round((xa / (tickCount - 1)) * (cs.length - 1));
+      if(seenIdx[idx]) continue;
+      seenIdx[idx] = 1;
+      var ax = pl + step * (idx + 0.5);
+      var tk = Number(cs[idx] && cs[idx].t) || (t1 - (cs.length - 1 - idx));
+      var d = Math.floor((Math.max(1, tk) - 1) / 60) + 1;
+      var hms = fxClockName(Math.max(1, tk));
+      var lab = (d !== lastDay ? 'D' + d + ' ' : '') + (showSec ? hms : hms.slice(0, 5));
+      lastDay = d;
+      var lx = Math.max(pl + 26, Math.min(W - pr - 26, ax));
+      out.push('<line x1="' + ax.toFixed(1) + '" y1="' + (pt + ih) + '" x2="' + ax.toFixed(1) + '" y2="' + (pt + ih + 4) + '" stroke="var(--line2)" stroke-width="1" shape-rendering="crispEdges"/>');
+      out.push('<text x="' + lx.toFixed(1) + '" y="' + (pt + ih + 15) + '" text-anchor="middle" fill="var(--ink3)" font-size="10" font-family="var(--font-num)">' + lab + '</text>');
     }
-    out.push('<line x1="' + ax.toFixed(1) + '" y1="' + (pt + ih) + '" x2="' + ax.toFixed(1) + '" y2="' + (pt + ih + 4) + '" stroke="var(--line2)" stroke-width="1" shape-rendering="crispEdges"/>');
-    out.push('<text x="' + ax.toFixed(1) + '" y="' + (pt + ih + 15) + '" text-anchor="middle" fill="var(--ink3)" font-size="10" font-family="var(--font-num)">' + lab + '</text>');
+  } else {
+    var fCount = Math.min(maxTicks, Math.max(2, cs.length || 5));
+    for(var xb = 0; xb < fCount; xb += 1){
+      var fx = pl + iw * ((xb + 0.5) / fCount);
+      out.push('<line x1="' + fx.toFixed(1) + '" y1="' + (pt + ih) + '" x2="' + fx.toFixed(1) + '" y2="' + (pt + ih + 4) + '" stroke="var(--line2)" stroke-width="1" shape-rendering="crispEdges"/>');
+      out.push('<text x="' + fx.toFixed(1) + '" y="' + (pt + ih + 15) + '" text-anchor="middle" fill="var(--ink3)" font-size="10" font-family="var(--font-num)">' + (xb + 1) + '</text>');
+    }
   }
+
+  // 蜡烛主体与上下影线
   if(cs.length){
-    var n = cs.length;
-    var bw = Math.max(1.6, step * 0.62);
+    var bw = Math.max(1.6, Math.min(18, step * 0.62));
     cs.forEach(function(k, i){
       var cx = pl + step * i + step / 2;
       var up = k.c > k.o;
       var flat = Math.abs(k.c - k.o) < 0.0005;
       var col = flat ? '#8a97a0' : (up ? '#ff6b7a' : '#3ddc97');
-      // 影线：一根蜡烛只有一个点时 h=l=o=c，画出来是个点，看不出来也不必假装有影线
       if(Math.abs(k.h - k.l) > 0.0005){
         out.push('<line x1="' + cx.toFixed(1) + '" y1="' + Y(k.h).toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + Y(k.l).toFixed(1) + '" stroke="' + col + '" stroke-width="1" shape-rendering="crispEdges"/>');
       }
@@ -337,27 +453,95 @@ function fxChartDraw(row){
       out.push('<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="' + col + '" opacity="' + (up ? '0.92' : '0.9') + '" shape-rendering="crispEdges"/>');
     });
   }
-  // 基准价横线：涨跌幅的 0% 那一档，虚线一眼看出这一轮走了多远。
-  // 位置与标注都读折算后的 base —— 纵轴刻度也是折算后的，两边得说同一种话。
-  if(base > 0 && base >= lo && base <= hi){
-    var by = Y(base).toFixed(1);
-    out.push('<line x1="' + pl + '" y1="' + by + '" x2="' + (W - pr) + '" y2="' + by + '" stroke="var(--warn)" stroke-opacity=".55" stroke-width="1" stroke-dasharray="4 4"/>');
-    out.push('<rect x="' + (pl + 2) + '" y="' + (Number(by) - 7).toFixed(1) + '" width="74" height="14" rx="2" fill="var(--bg)" fill-opacity=".88" stroke="var(--warn)" stroke-opacity=".4"/>');
-    out.push('<text x="' + (pl + 6) + '" y="' + (Number(by) + 3.5).toFixed(1) + '" fill="var(--warn)" font-size="10" font-family="var(--font-num)">基准 ' + fxPx(base) + '</text>');
+
+  // 基准价横线 + 右侧纵轴价签（不遮挡左侧 K 线，边界夹紧）
+  if(hasBase){
+    var by = Y(base);
+    out.push('<line x1="' + pl + '" y1="' + by.toFixed(1) + '" x2="' + (W - pr) + '" y2="' + by.toFixed(1) + '" stroke="var(--warn)" stroke-opacity=".55" stroke-width="1" stroke-dasharray="4 4"/>');
+    if(showBaseRight){
+      out.push('<rect x="' + (W - pr + 3) + '" y="' + (baseBadgeY - 7).toFixed(1) + '" width="' + (pr - 6) + '" height="14" rx="2" fill="var(--bg)" fill-opacity=".92" stroke="var(--warn)" stroke-opacity=".55"/>');
+      out.push('<text x="' + (W - pr + 6) + '" y="' + (baseBadgeY + 3.5).toFixed(1) + '" fill="var(--warn)" font-size="9.5" font-family="var(--font-num)">' + fxPx(base) + '</text>');
+    }
   }
-  // 现价：一条虚线 + 右轴上的高亮价签。眼睛先落到「现在多少钱」，再去看蜡烛。
-  if(px > 0 && px >= lo && px <= hi){
-    var pcol = (prev > 0 && px < prev) ? '#3ddc97' : ((prev > 0 && px > prev) ? '#ff6b7a' : '#8a97a0');
+
+  // 当前品种持仓叠加线：开仓均价 / 强平价 / 止盈 / 止损（离屏自动贴顶/贴底提示，不压扁 K 线）
+  var activePos = posAll.filter(function(p){ return p && p.code === row.code; });
+  if(activePos.length){
+    var overlays = [];
+    activePos.forEach(function(p){
+      var isShort = p.dir === 'short';
+      var eCol = isShort ? '#3ddc97' : '#ff6b7a';
+      if(Number(p.entry) > 0){
+        overlays.push({ v: Number(p.entry), col: eCol, dash: '5 3', txt: (isShort ? '空' : '多') + p.lev + 'X ' + fxPx(p.entry) });
+      }
+      if(Number(p.liq) > 0){
+        overlays.push({ v: Number(p.liq), col: '#f59e0b', dash: '2 2', txt: '强平 ' + fxPx(p.liq) });
+      }
+      if(Number(p.tp) > 0){
+        overlays.push({ v: Number(p.tp), col: '#38bdf8', dash: '3 3', txt: '止盈 ' + fxPx(p.tp) });
+      }
+      if(Number(p.sl) > 0){
+        overlays.push({ v: Number(p.sl), col: '#fb7185', dash: '3 3', txt: '止损 ' + fxPx(p.sl) });
+      }
+    });
+    var inRange = [], offTop = [], offBot = [];
+    overlays.forEach(function(ov){
+      if(ov.v > hi) offTop.push(ov);
+      else if(ov.v < lo) offBot.push(ov);
+      else inRange.push(ov);
+    });
+    inRange.sort(function(a, b){ return Y(a.v) - Y(b.v); });
+    var usedLeftY = [];
+    inRange.forEach(function(ov){
+      var yLine = Y(ov.v);
+      out.push('<line x1="' + pl + '" y1="' + yLine.toFixed(1) + '" x2="' + (W - pr) + '" y2="' + yLine.toFixed(1) + '" stroke="' + ov.col + '" stroke-opacity=".85" stroke-width="1" stroke-dasharray="' + ov.dash + '"/>');
+      var yTag = clampY(yLine);
+      for(var tries = 0; tries < 6; tries += 1){
+        if(!usedLeftY.some(function(uy){ return Math.abs(yTag - uy) < 14; })) break;
+        yTag = clampY(yTag + 14);
+      }
+      usedLeftY.push(yTag);
+      var tw = Math.min(iw - 12, Math.max(54, Math.ceil(ov.txt.length * 6.5 + 12)));
+      out.push('<rect x="' + (pl + 3) + '" y="' + (yTag - 6.5).toFixed(1) + '" width="' + tw + '" height="13" rx="2" fill="var(--bg)" fill-opacity=".88" stroke="' + ov.col + '" stroke-opacity=".75"/>');
+      out.push('<text x="' + (pl + 7) + '" y="' + (yTag + 3).toFixed(1) + '" fill="' + ov.col + '" font-size="9.5" font-weight="600" font-family="var(--font-num)">' + esc(ov.txt) + '</text>');
+    });
+    var drawEdgePills = function(arr, yTop, arrow){
+      var xCur = pl + 3;
+      arr.slice(0, 4).forEach(function(ov){
+        var label = arrow + ' ' + ov.txt;
+        var tw = Math.ceil(label.length * 6.4 + 12);
+        if(xCur + tw > W - pr - 4) return;
+        out.push('<rect x="' + xCur + '" y="' + yTop + '" width="' + tw + '" height="13" rx="2" fill="var(--bg)" fill-opacity=".88" stroke="' + ov.col + '" stroke-opacity=".7"/>');
+        out.push('<text x="' + (xCur + 4) + '" y="' + (yTop + 9.5) + '" fill="' + ov.col + '" font-size="9" font-weight="600" font-family="var(--font-num)">' + esc(label) + '</text>');
+        xCur += tw + 4;
+      });
+    };
+    if(offTop.length) drawEdgePills(offTop, pt + 2, '▲');
+    if(offBot.length) drawEdgePills(offBot, pt + ih - 15, '▼');
+  }
+
+  // 现价虚线 + 右轴高亮价签（颜色与相对基准一致，边缘夹紧）
+  if(hasPx){
+    var pcol = (base > 0 && px < base) ? '#3ddc97' : ((base > 0 && px > base) ? '#ff6b7a' : '#8a97a0');
     var pyv = Y(px);
-    out.push('<line x1="' + pl + '" y1="' + pyv.toFixed(1) + '" x2="' + (W - pr) + '" y2="' + pyv.toFixed(1) + '" stroke="' + pcol + '" stroke-width="1" stroke-dasharray="2 3" opacity=".8"/>');
-    out.push('<rect x="' + (W - pr + 3) + '" y="' + (pyv - 7).toFixed(1) + '" width="' + (pr - 6) + '" height="14" rx="2" fill="' + pcol + '"/>');
-    out.push('<text x="' + (W - pr + 6) + '" y="' + (pyv + 3.5).toFixed(1) + '" fill="var(--bg)" font-size="10" font-weight="700" font-family="var(--font-num)">' + fxPx(px) + '</text>');
+    out.push('<line x1="' + pl + '" y1="' + pyv.toFixed(1) + '" x2="' + (W - pr) + '" y2="' + pyv.toFixed(1) + '" stroke="' + pcol + '" stroke-width="1" stroke-dasharray="2 3" opacity=".85"/>');
+    out.push('<rect x="' + (W - pr + 3) + '" y="' + (pxBadgeY - 7).toFixed(1) + '" width="' + (pr - 6) + '" height="14" rx="2" fill="' + pcol + '"/>');
+    out.push('<text x="' + (W - pr + 6) + '" y="' + (pxBadgeY + 3.5).toFixed(1) + '" fill="var(--bg)" font-size="10" font-weight="700" font-family="var(--font-num)">' + fxPx(px) + '</text>');
   }
-  /* 悬停价签要用到「第 i 根画在哪」，所以把这几件量好的东西留在外面，
-     鼠标一动就能反查是哪一根，不必重算整个图。 */
-  FxChart.geo = { W: W, pl: pl, pr: pr, step: step, cs: cs, tickMs: tickMs, t1: t1, timed: timed };
+
+  // 独立十字光标层：指针移动时仅更新该 <g>，无需重建整张 SVG
+  out.push('<g id="fx-xhair" pointer-events="none"></g>');
+
+  FxChart.geo = {
+    W: W, H: H, pl: pl, pr: pr, pt: pt, pb: pb, iw: iw, ih: ih,
+    step: step, cs: cs, lo: lo, hi: hi, span: span, base: base,
+    timed: timed, dec: dec, showSec: showSec,
+  };
   el.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
   el.innerHTML = out.join('');
+  if(FxChart.hover){
+    fxChartHoverAt(FxChart.hover.x, FxChart.hover.y);
+  }
 }
 
 /* ---------- 持仓与日志 ---------- */
@@ -428,6 +612,7 @@ function fxPosPatch(s){
 function renderFx(){
   var s = fxSafe();
   FxCache.rows = s.list || [];
+  FxCache.pos = s.pos || [];
   if($('fx-equity')) $('fx-equity').textContent = fxNum(s.equity);
   if($('fx-free')) $('fx-free').textContent = fxNum(s.free);
   if($('fx-used')) $('fx-used').textContent = fxNum(s.used);
@@ -480,7 +665,7 @@ function renderFx(){
         + ' · 本根 ' + (q1 > 0 ? '+' : '') + q1.toFixed(2) + '%';
     }
     if($('fx-chart-note')) $('fx-chart-note').textContent = s.live === false ? '实时已暂停' : '跳动 K 线';
-    fxChartDraw(cur);
+    fxChartDraw(cur, s.pos);
   }
   // 下单品种下拉：只在名单变了时重建
   var sel = $('fx-order-pair');
@@ -676,45 +861,39 @@ function bindFx(){
       stopCommit(e.target);
     });
   }
-  /* 悬停价签：鼠标落在哪根蜡烛上，就报那一根的开高低收与它自己的涨跌 */
+  /* 十字光标与悬停价签：Pointer Events 兼容桌面鼠标与触屏按住拖动，ResizeObserver 同步容器 1:1 比例 */
   var chart = $('fx-chart');
-  var tip = $('fx-tip');
-  if(chart && tip){
-    chart.addEventListener('mousemove', function(e){
-      var g = FxChart.geo;
-      if(!g || !g.cs || !g.cs.length){ tip.style.display = 'none'; return; }
-      var cr = chart.getBoundingClientRect();
-      var host = chart.offsetParent || chart.parentNode;
-      var hr = host ? host.getBoundingClientRect() : cr;
-      var vx = ((e.clientX - cr.left) / (cr.width || 1)) * g.W;
-      var i = Math.floor((vx - g.pl) / g.step);
-      if(i < 0) i = 0;
-      if(i > g.cs.length - 1) i = g.cs.length - 1;
-      var k = g.cs[i];
-      var pc = i > 0 ? g.cs[i - 1].c : k.o;
-      var d = pc > 0 ? (k.c / pc - 1) * 100 : 0;
-      var cls = d > 0 ? 'sk-up' : (d < 0 ? 'sk-dn' : 'sk-flat');
-      var when;
-      if(g.timed){
-        when = fxClockStamp(k.t);
-      } else {
-        when = '第 ' + (i + 1) + ' 根';
-      }
-      tip.innerHTML = '<b>' + fxPx(k.c) + '</b> <span class="' + cls + '">'
-        + (d > 0 ? '+' : '') + d.toFixed(2) + '%</span>'
-        + '<div><i>开</i>' + fxPx(k.o) + '　<i>高</i>' + fxPx(k.h) + '</div>'
-        + '<div><i>低</i>' + fxPx(k.l) + '　<i>收</i>' + fxPx(k.c) + '</div>'
-        + '<div><i>时间</i>' + when + '</div>';
-      tip.style.display = 'block';
-      var tw = tip.offsetWidth || 130, th = tip.offsetHeight || 70;
-      var bx = (e.clientX - hr.left) + 14;
-      var by = (e.clientY - hr.top) + 12;
-      if(bx + tw > hr.width - 4) bx = (e.clientX - hr.left) - tw - 14;
-      if(by + th > hr.height - 4) by = hr.height - th - 6;
-      tip.style.left = Math.max(2, bx) + 'px';
-      tip.style.top = Math.max(2, by) + 'px';
+  if(chart){
+    chart.style.cursor = 'crosshair';
+    chart.style.touchAction = 'pan-y';
+    chart.style.userSelect = 'none';
+    chart.addEventListener('pointermove', function(e){
+      fxChartHoverAt(e.clientX, e.clientY);
     });
-    chart.addEventListener('mouseleave', function(){ tip.style.display = 'none'; });
+    chart.addEventListener('pointerdown', function(e){
+      if(e.pointerType && e.pointerType !== 'mouse'){
+        fxChartHoverAt(e.clientX, e.clientY);
+      }
+    });
+    chart.addEventListener('pointerleave', fxChartHoverHide);
+    chart.addEventListener('pointercancel', fxChartHoverHide);
+    if(typeof ResizeObserver !== 'undefined' && !FxChart.ro){
+      var rafId = 0;
+      FxChart.ro = new ResizeObserver(function(){
+        if(rafId) return;
+        rafId = requestAnimationFrame(function(){
+          rafId = 0;
+          if(!FxChart.lastRow) return;
+          var r = chart.getBoundingClientRect ? chart.getBoundingClientRect() : null;
+          if(!r || !(r.width > 0) || !(r.height > 0)) return;
+          var nw = Math.round(r.width), nh = Math.round(r.height);
+          if(Math.abs(nw - FxChart.lastW) >= 2 || Math.abs(nh - FxChart.lastH) >= 2){
+            fxChartDraw(FxChart.lastRow, FxChart.lastPos);
+          }
+        });
+      });
+      FxChart.ro.observe(chart);
+    }
   }
 }
 bindFx();
