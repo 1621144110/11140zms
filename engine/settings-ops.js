@@ -14,14 +14,6 @@
     return { theme: S.theme };
   }
 
-  /* 材质系统已取消，保留空实现以兼容旧调用 */
-  function applyStyle() {
-    const S = readSettings();
-    S.style = '';
-    writeSettings(S);
-    applyShellStyle(stWin());
-    return { style: '' };
-  }
 
   function setInject(on) {
     const S = readSettings();

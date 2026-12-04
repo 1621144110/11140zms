@@ -162,15 +162,10 @@ def build_panel_html(src: Path, panel_manifest: dict) -> str:
     if re.search(r"</script", themes_js, re.IGNORECASE):
         raise ValueError("themes.js 包含非法 </script> 标签")
 
-    styles_js_path = src / "styles.js"
-    styles_js = read_text(styles_js_path) if styles_js_path.is_file() else ""
-    if re.search(r"</script", styles_js, re.IGNORECASE):
-        raise ValueError("styles.js 包含非法 </script> 标签")
 
     out = replace_required(tpl, "/*__ZB_PANEL_CSS__*/", panel_css, "panel.html")
     out = replace_required(out, "<!--__ZB_PANEL_HTML__-->", panel_views, "panel.html")
     out = replace_required(out, "/*__ZB_THEMES__*/", themes_js, "panel.html")
-    out = replace_required(out, "/*__ZB_STYLES__*/", styles_js, "panel.html")
     out = replace_required(out, "/*__ZB_PANEL_JS__*/", panel_js, "panel.html")
     return out
 

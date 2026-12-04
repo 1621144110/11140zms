@@ -193,7 +193,7 @@
     loanTimes: function () { return (readLedger().loans || []).length; },
     setMoney: setMoney, addMoney: addMoney, clearRoster: clearRoster,
     exportRoster: exportRoster, verify: verify, resync: resync, reload: reload,
-    settings: settings, setInject: setInject, applyTheme: applyTheme, applyStyle: applyStyle,
+    settings: settings, setInject: setInject, applyTheme: applyTheme,
     // v3.7.0 界面偏好：密度与性能档，存在全局设置里，换聊天不丢
     uiPref: function () { const S = readSettings(); return { density: S.density, perf: S.perf }; },
     setUiPref: setUiPref,
