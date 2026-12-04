@@ -145,27 +145,10 @@ function pillarDocItem(e, book, bi) {
 function pillarBuild(perBook) {
   const cats = {};
   PILLAR_CATS.forEach(function (k) { cats[k] = []; });
-  const items = [];
-  const books = [];
-  const map = {};
-  const seen = {};
-  const many = (perBook || []).length > 1;
-  (perBook || []).forEach(function (row, bi) {
-    const book = clean(row && row.book);
-    if (book && books.indexOf(book) < 0) books.push(book);
-    ((row && row.list) || []).forEach(function (e, ei) {
-      const it = pillarDocItem(e, book, bi);
-      if (!it) return;
-      let id = 'pwb_' + (it.uid == null ? ('x' + bi + '_' + items.length) : it.uid) + (many ? ('b' + (bi + 1)) : '');
-      while (seen[id]) id += '_';
-      seen[id] = 1;
-      it.id = id;
-      it._idx = ei;
-      it._bi = bi;
-      items.push(it);
-      cats[it.cat].push(it);
-      map[id] = it;
-    });
+  const idx = wbBuildIndex(perBook, 'pwb_', pillarDocItem, function (it, bi, ei) {
+    it._idx = ei;
+    it._bi = bi;
+    cats[it.cat].push(it);
   });
   PILLAR_CATS.forEach(function (k) {
     cats[k].sort(function (a, b) {
@@ -175,7 +158,7 @@ function pillarBuild(perBook) {
       return a._idx - b._idx;
     });
   });
-  return { v: 1, books: books, cats: cats, items: items, total: items.length, at: Date.now(), map: map };
+  return { v: 1, books: idx.books, cats: cats, items: idx.items, total: idx.items.length, at: Date.now(), map: idx.map };
 }
 
 function pillarDbInfo() {
@@ -278,8 +261,7 @@ function pillarRebuildSnaps(p) {
 
 function pillarRead() {
   const p = pillarDefault();
-  let raw = null;
-  try { raw = getVariables({ type: 'chat' })[VAR_PILLAR]; } catch (e) { raw = null; }
+  const raw = getVar('chat', VAR_PILLAR);
   if (!raw || typeof raw !== 'object') return p;
   const rawItems = (raw.items && typeof raw.items === 'object') ? raw.items : {};
   Object.keys(rawItems).forEach(function (k) {

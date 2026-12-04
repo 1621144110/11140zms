@@ -35,9 +35,9 @@ function aiCfg() {
   out.mode = out.mode === 'preview' ? 'preview' : 'auto';
   out.transport = out.transport === 'st' ? 'st' : 'http';
   out.applyUnits = out.applyUnits !== false;
-  out.history = Math.max(1, Math.min(40, Math.floor(Number(out.history) || 8)));
-  out.timeout = Math.max(5000, Math.min(180000, Math.floor(Number(out.timeout) || 45000)));
-  out.maxTokens = Math.max(0, Math.min(32000, Math.floor(Number(out.maxTokens) || 0)));
+  out.history = clamp(Math.floor(Number(out.history) || 8), 1, 40);
+  out.timeout = clamp(Math.floor(Number(out.timeout) || 45000), 5000, 180000);
+  out.maxTokens = clamp(Math.floor(Number(out.maxTokens) || 0), 0, 32000);
   out.models = Array.isArray(out.models) ? out.models.filter(function (x) { return typeof x === 'string'; }) : [];
   return out;
 }
@@ -55,9 +55,9 @@ function saveAiCfg(patch) {
     model: String(next.model || '').trim(),
     source: String(next.source || 'openai').trim(),
     proxyPreset: String(next.proxyPreset || '').trim(),
-    history: Math.max(1, Math.min(40, Math.floor(Number(next.history) || 8))),
-    timeout: Math.max(5000, Math.min(180000, Math.floor(Number(next.timeout) || 45000))),
-    maxTokens: Math.max(0, Math.min(32000, Math.floor(Number(next.maxTokens) || 0))),
+    history: clamp(Math.floor(Number(next.history) || 8), 1, 40),
+    timeout: clamp(Math.floor(Number(next.timeout) || 45000), 5000, 180000),
+    maxTokens: clamp(Math.floor(Number(next.maxTokens) || 0), 0, 32000),
     applyUnits: next.applyUnits !== false,
     models: Array.isArray(next.models)
       ? next.models.filter(function (x) { return typeof x === 'string' && x; }).slice(0, 300)
@@ -69,12 +69,8 @@ function saveAiCfg(patch) {
 }
 
 function readAiLog() {
-  try {
-    const bag = getVariables({ type: 'chat' });
-    const raw = bag ? bag[VAR_AI_LOG] : null;
-    if (Array.isArray(raw)) return raw;
-  } catch(e){ swallow('invariant', '读写聊天变量', e); }
-  return [];
+  const raw = getVar('chat', VAR_AI_LOG);
+  return Array.isArray(raw) ? raw : [];
 }
 
 function pushAiLog(entry) {
@@ -371,9 +367,9 @@ function pickMessageText(pick) {
    o.cap === false 表示这次调用不受上限约束（分类解析这种要长输出的）。 */
 function aiCapTokens(cfg, want, o) {
   const cap = (o && o.cap === false) ? 0
-    : Math.max(0, Math.min(32000, Math.floor(Number(cfg && cfg.maxTokens) || 0)));
+    : clamp(Math.floor(Number(cfg && cfg.maxTokens) || 0), 0, 32000);
   const base = (want === 0 || want == null) ? 0
-    : Math.max(64, Math.min(32000, Number(want) || 0));
+    : clamp(Number(want) || 0, 64, 32000);
   if (!cap) return base;
   return base ? Math.min(base, cap) : cap;
 }
@@ -500,17 +496,7 @@ function pickJson(text) {
 }
 
 function parseJsonLoose(text) {
-  const body = pickJson(text);
-  try {
-    return JSON.parse(body);
-  } catch (e) {
-    // 常见毛病：尾逗号、单引号、中文引号
-    const fixed = body
-      .replace(/[，,]\s*([}\]])/g, '$1')
-      .replace(/[‘’]/g, "'")
-      .replace(/[“”]/g, '"');
-    try { return JSON.parse(fixed); } catch (e2) {
-      throw new Error('模型返回的 JSON 解析失败：' + body.slice(0, 160));
-    }
-  }
+  return parseJsonBody(pickJson(text), function (body) {
+    return '模型返回的 JSON 解析失败：' + body.slice(0, 160);
+  });
 }
