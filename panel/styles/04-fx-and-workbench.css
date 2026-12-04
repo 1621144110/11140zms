@@ -144,26 +144,6 @@
 }
 .ph-act{display:flex; align-items:center; gap:var(--sp2); flex:0 0 auto; flex-wrap:wrap; justify-content:flex-end}
 
-/* ---------- 上下文条：贴在页头下面的常驻状态/条件 ---------- */
-.ctx{
-  display:flex; align-items:center; gap:var(--sp2); flex-wrap:wrap;
-  min-height:40px; padding:var(--sp2) var(--sp3); margin:0 0 var(--sp3);
-  border:1px solid var(--sf-line); border-radius:var(--radius-md);
-  background:rgba(var(--card-bg2-rgb, var(--sunk-rgb)),.6);
-}
-.ctx .ctx-t{color:var(--ink3); font-size:var(--fs-micro); letter-spacing:.12em; flex:0 0 auto}
-.ctx .ctx-grow{flex:1 1 auto; min-width:0}
-
-/* ---------- 页内分区标题 ---------- */
-.sec-h{
-  display:flex; align-items:center; gap:var(--sp2);
-  margin:var(--sp4) 0 var(--sp2); font-size:var(--fs-sec); font-weight:700;
-  color:var(--ph-txt, var(--ink-hi)); letter-spacing:.04em;
-}
-.sec-h:first-child{margin-top:0}
-.sec-h::after{content:""; flex:1; height:1px; background:linear-gradient(90deg, var(--ph-bd, var(--sf-line)), transparent)}
-.sec-h .sec-n{font-family:var(--font-num); font-size:var(--fs-micro); color:var(--ph-acc, var(--acc)); font-weight:700}
-
 /* ---------- 统一状态块（loading / empty / filtered / disconnected /
               unsupported / error / success / stale） ---------- */
 .state{
@@ -202,12 +182,6 @@
 }
 
 /* ---------- 按钮语义：primary / secondary / ghost / danger ---------- */
-.btn.ghost{
-  background:transparent; border-color:transparent; color:var(--ink2);
-}
-.btn.ghost:hover{color:var(--ink); background:rgba(var(--hover-rgb),.7); border-color:var(--sf-line2); box-shadow:none}
-.btn.dang.ghost{color:var(--red-fg); background:transparent; border-color:transparent}
-.btn.dang.ghost:hover{color:var(--red); background:rgba(var(--red-rgb),.12); border-color:var(--red-fg3)}
 /* 主操作尺寸单列一档，方便窄屏统一抬到 44 */
 .btn.lg{height:var(--ctl-h-lg); padding:0 var(--sp4); font-size:12.5px; font-weight:700}
 
@@ -240,10 +214,6 @@
     background:linear-gradient(180deg, rgba(var(--panel-rgb),.99), rgba(var(--bg-rgb),.99));
     -webkit-backdrop-filter:none; backdrop-filter:none;
   }
-  html[data-style="liquid"] .sheet{
-    background:linear-gradient(180deg, rgba(var(--panel-rgb),.99), rgba(var(--bg-rgb),.99));
-    -webkit-backdrop-filter:none; backdrop-filter:none;
-  }
 }
 
 /* ══════════════ 断点 2：宽屏 ≥900px ══════════════ */
@@ -258,16 +228,15 @@
 
 /* ══════════════ 断点 4：窄屏 ≤599px —— 底部固定导航 ══════════════ */
 @media (max-width:599px){
-  :root, html[data-density="comfortable"]{ --tap:44px; --ctl-h:40px; --ctl-h-lg:46px; }
-  html[data-density="compact"]{ --tap:40px; --ctl-h:36px; --ctl-h-lg:42px; }
+  :root, html[data-density="comfortable"]{ --ctl-h:40px; --ctl-h-lg:46px; }
+  html[data-density="compact"]{ --ctl-h:36px; --ctl-h-lg:42px; }
 
   body{padding:0 0 calc(var(--navh) + 8px); font-size:var(--fs-body)}
   /* 窄屏 .term 退成满屏的底，不再是一张卡片。
      注意必须连「液态玻璃」那条一起压掉：backdrop-filter 会让 .term 变成 fixed 后代的
      包含块，于是底部导航、筛选抽屉、结算条、全屏详情全都以 .term（一个几千像素高的
      长盒子）为基准定位，跑到视口外面去——`.hd` 那一处踩过同样的坑，见上面的注释。 */
-  .term,
-  html[data-style="liquid"] .term{
+  .term{
     display:flex; flex-direction:column;
     border:0; border-radius:0; box-shadow:none; max-width:100%;
     min-height:100vh; background:transparent;
@@ -646,7 +615,6 @@ html[data-perf="saver"] .ga-orbit-ccw{animation:none}
   .cr-bench,.mq-bench{grid-template-columns:minmax(0,1fr) 310px; gap:14px; align-items:start}
   .cr-side,.mq-side{position:sticky; top:8px}
 }
-#p-gaia .sub-hide-note{margin:0}
 
 /* ---------- 结算校验 / 虚拟对战 ---------- */
 .sp{flex:1 1 auto; min-width:0}
@@ -665,17 +633,12 @@ html[data-perf="saver"] .ga-orbit-ccw{animation:none}
 .led.vio::before{background:var(--violet); opacity:1}
 .led.sw::before{display:none}
 .led-cb{width:12px; height:12px; margin:0; accent-color:var(--ctl-acc, var(--acc)); flex:0 0 auto}
-.sec-bar{display:flex; align-items:center; gap:8px; margin:14px 0 8px}
-.sec-bar .sec{margin:0; flex:0 0 auto}
-.sec-bar .sp{flex:1 1 auto}
 .btn.glow{
   color:var(--ctl-acc, var(--acc)); border-color:rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.45);
   background:rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.10);
   box-shadow:0 0 20px -8px rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.9), inset 0 0 0 1px rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.16);
 }
 .btn.glow:hover{color:var(--ctl-acc, var(--acc)); background:rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.17); border-color:rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.62)}
-.chk-top{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px}
-.chk-top .dim{flex:1 1 auto; min-width:0}
 .chk-cols{display:grid; grid-template-columns:minmax(0,1fr); gap:12px}
 .chk-l,.chk-r{min-width:0}
 .chk-l>.wcard:first-child,.chk-r>.wcard:first-child{margin-top:0}
