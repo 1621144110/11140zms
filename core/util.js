@@ -92,3 +92,141 @@ function extractImages(text) {
   while ((m = md.exec(s))) pushImg(out, seen, m[1], true);
   return out;
 }
+
+/* ---------- 通用数值、深拷贝、变量读取与世界书同步工具 ---------- */
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function deepClone(v) {
+  try { return JSON.parse(JSON.stringify(v)); } catch (e) { return null; }
+}
+
+/** 读取单个聊天/脚本变量（与 core/ledger.js 中的 setVar 成对） */
+function getVar(type, key, fallback) {
+  try {
+    const bag = getVariables({ type });
+    if (bag && bag[key] !== undefined) return bag[key];
+  } catch (e) {
+    swallow('invariant', '读写聊天变量', e);
+  }
+  return arguments.length >= 3 ? fallback : null;
+}
+
+/** 宽松 JSON 解析：先原样解析，失败再修尾逗号和中文引号 */
+function parseJsonBody(body, errMsg) {
+  try {
+    return JSON.parse(body);
+  } catch (e) {
+    const fixed = String(body || '')
+      .replace(/[，,]\s*([}\]])/g, '$1')
+      .replace(/[‘’]/g, "'")
+      .replace(/[“”]/g, '"');
+    try { return JSON.parse(fixed); } catch (e2) {
+      throw new Error(typeof errMsg === 'function' ? errMsg(body) : (errMsg || ('JSON 解析失败：' + String(body || '').slice(0, 120))));
+    }
+  }
+}
+
+/** 规范化 { people, act, at } 角色列表结构（crest / mingqi 共用） */
+function applyPeopleState(target, raw, maxPeople, maxName, mapRow) {
+  const rows = Array.isArray(raw.people) ? raw.people.slice(0, maxPeople) : [];
+  const kept = [];
+  const used = {};
+  rows.forEach(function (row) {
+    if (!row || typeof row !== 'object') return;
+    let id = clean(row.id);
+    if (!id || used[id]) {
+      let n = 1;
+      while (used['p' + n]) n += 1;
+      id = 'p' + n;
+    }
+    used[id] = 1;
+    const base = {
+      id: id,
+      name: String(row.name == null ? '' : row.name).replace(/\s+/g, ' ').trim().slice(0, maxName),
+    };
+    kept.push(mapRow ? mapRow(base, row) : base);
+  });
+  if (kept.length) target.people = kept;
+  const act = Math.floor(Number(raw.act));
+  target.act = (act >= 0 && act < target.people.length) ? act : 0;
+  target.at = Number(raw.at) || 0;
+  return target;
+}
+
+/** 按世界书列表构建去重 ID 索引（augment / pillar 共用） */
+function wbBuildIndex(perBook, prefix, parseItem, onItem) {
+  const items = [];
+  const books = [];
+  const map = {};
+  const seen = {};
+  const many = (perBook || []).length > 1;
+  (perBook || []).forEach(function (row, bi) {
+    const book = clean(row && row.book);
+    if (book && books.indexOf(book) < 0) books.push(book);
+    ((row && row.list) || []).forEach(function (e, ei) {
+      const it = parseItem(e, book, bi, ei);
+      if (!it) return;
+      let id = prefix + (it.uid == null ? ('x' + bi + '_' + items.length) : it.uid) + (many ? ('b' + (bi + 1)) : '');
+      while (seen[id]) id += '_';
+      seen[id] = 1;
+      it.id = id;
+      items.push(it);
+      map[id] = it;
+      if (onItem) onItem(it, bi, ei);
+    });
+  });
+  return { books: books, items: items, map: map };
+}
+
+/** 构造一条默认启用的世界书蓝灯条目 */
+function wbConstantEntry(uid, name, content, order, extra) {
+  return {
+    uid: uid,
+    name: name,
+    enabled: true,
+    strategy: { type: 'constant', keys: [], keys_secondary: { logic: 'and_any', keys: [] }, scan_depth: 'same_as_global' },
+    position: { type: 'before_character_definition', role: 'system', depth: 4, order: order },
+    content: content,
+    probability: 100,
+    recursion: { prevent_incoming: false, prevent_outgoing: false, delay_until: null },
+    effect: { sticky: null, cooldown: null, delay: null },
+    extra: extra || {},
+  };
+}
+
+/** 批量同步多本世界书中的蓝灯条目并汇总结果（gaia-sync / custom-unit 共用） */
+async function wbSyncConstantBooks(books, mutateList) {
+  const results = [];
+  for (let i = 0; i < books.length; i += 1) {
+    const book = books[i];
+    try {
+      let onCount = 0;
+      await updateWorldbookWith(book, function (list) {
+        const arr = (list || []).slice();
+        let maxUid = 0;
+        arr.forEach(function (e) {
+          const u = Number(e && e.uid);
+          if (isFinite(u) && u > maxUid) maxUid = u;
+        });
+        const ctx = {
+          nextUid: function () { maxUid += 1; return maxUid; },
+          bumpOn: function () { onCount += 1; },
+        };
+        return mutateList(arr, ctx, book);
+      }, { render: 'debounced' });
+      results.push({ book: book, ok: true, on: onCount });
+    } catch (e) {
+      results.push({ book: book, ok: false, error: String((e && e.message) || e) });
+    }
+  }
+  const bad = results.filter(function (r) { return !r.ok; });
+  return {
+    ok: !bad.length,
+    books: results,
+    on: results.reduce(function (a, r) { return a + (r.on || 0); }, 0),
+    msg: bad.map(function (r) { return '「' + r.book + '」：' + r.error; }).join('；'),
+  };
+}

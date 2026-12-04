@@ -24,7 +24,7 @@ const BRIEF_POS_LABEL = {
 const BRIEF_PROBE = {};
 
 function briefPad(n) {
-  let s = String(Math.max(0, Math.min(999, Math.floor(Number(n) || 0))));
+  let s = String(clamp(Math.floor(Number(n) || 0), 0, 999));
   while (s.length < 3) s = '0' + s;
   return s;
 }
@@ -66,8 +66,7 @@ function wbLabel(list) {
 
 function readSettings() {
   try {
-    const bag = getVariables({ type: 'script' });
-    const raw = unwrapStore(VAR_SETTINGS, bag ? bag[VAR_SETTINGS] : null).data;
+    const raw = unwrapStore(VAR_SETTINGS, getVar('script', VAR_SETTINGS)).data;
     if (raw && typeof raw === 'object') {
       return {
         inject: raw.inject !== false,

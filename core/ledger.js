@@ -4,10 +4,9 @@
    否则 500 抽一下再退货就是无限刷钱。 */
 function readLedger() {
   try {
-    const bag = getVariables({ type: 'chat' });
     // 过一层读时迁移：现在所有存储都是 ver 1（裸写），这层是恒等变换；
     // 字段真要改形状时，只在这个入口后面加迁移，业务代码不用动。
-    const raw = unwrapStore(VAR_LEDGER, bag ? bag[VAR_LEDGER] : null).data;
+    const raw = unwrapStore(VAR_LEDGER, getVar('chat', VAR_LEDGER)).data;
     if (raw && typeof raw === 'object') {
       return {
         money: Number(raw.money) || 0,
@@ -24,7 +23,7 @@ function readLedger() {
 /** 某个单位里「抽奖来的」数量（不会超过持有量） */
 function drawnOf(L, name) {
   const n = Number(L.drawn && L.drawn[name]) || 0;
-  return Math.max(0, Math.min(n, Number(L.roster[name]) || 0));
+  return clamp(n, 0, Number(L.roster[name]) || 0);
 }
 
 /** 记一笔抽奖库存；数量归零时一起清掉，别留脏键 */

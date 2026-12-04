@@ -24,7 +24,7 @@
     const min = (o.min != null && o.min !== '') ? Number(o.min) : null;
     const max = (o.max != null && o.max !== '') ? Number(o.max) : null;
     const sort = o.sort || 'price-asc';
-    const pageSize = Math.max(1, Math.min(200, Number(o.pageSize) || 30));
+    const pageSize = clamp(Number(o.pageSize) || 30, 1, 200);
     const money = readLedger().money;
     // 家族里有几条形制：列表上标「N 形制」，提醒玩家去详情页的 FORMS 里挑
     const famN = Object.create(null);
