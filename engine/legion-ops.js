@@ -163,7 +163,7 @@
     if (i < 0) return { ok: false, msg: '军团不存在' };
     S.list.splice(i, 1);
     writeLegions(S);
-    try { if (typeof presencePrune === 'function') presencePrune(); } catch (e) {}
+    try { if (typeof presencePrune === 'function') presencePrune(); } catch (e) { swallow('noisy', '清理在场态残留', e); }
     return { ok: true, state: legionState() };
   }
 

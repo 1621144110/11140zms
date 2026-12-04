@@ -112,9 +112,9 @@
     L.spent = Math.max(0, L.spent - back);
     writeLedger(L);
     legionPrune();
-    try { if (typeof presencePrune === 'function') presencePrune(); } catch (e) {}
-    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) {}
-    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) {}
+    try { if (typeof presencePrune === 'function') presencePrune(); } catch (e) { swallow('noisy', '清理在场态残留', e); }
+    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) { swallow('noisy', '同步自建单位世界书', e); }
+    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) { swallow('noisy', '同步盖亚世界书', e); }
     return { ok: true, refund: back, money: L.money, qty: take, drawQty: drawTake };
   }
 
@@ -152,9 +152,9 @@
     L.drawn = {};
     writeLedger(L);
     legionPrune();
-    try { if (typeof presencePrune === 'function') presencePrune(); } catch (e) {}
-    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) {}
-    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) {}
+    try { if (typeof presencePrune === 'function') presencePrune(); } catch (e) { swallow('noisy', '清理在场态残留', e); }
+    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) { swallow('noisy', '同步自建单位世界书', e); }
+    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) { swallow('noisy', '同步盖亚世界书', e); }
     return { refund: back, money: L.money };
   }
 

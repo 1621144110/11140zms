@@ -1534,8 +1534,8 @@ function gaiaUpgradeWar(id, steps) {
   gaiaLog(g, (test ? '【测试模式】免费祝圣「' : '祝圣「') + label + '（' + def.stat + '）」至 Lv.' + g.war[def.id]
     + '（总加成 +' + pct + '%，消耗 ' + paid + ' ' + resName + '）。', g.epoch);
   writeGaia(g);
-  try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) {}
-  try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) {}
+  try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) { swallow('noisy', '同步盖亚世界书', e); }
+  try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) { swallow('noisy', '同步自建单位世界书', e); }
   return {
     ok: true, id: def.id, stat: def.stat, name: label, lv: g.war[def.id], pct: pct,
     cost: paid, testMode: test, state: gaiaState(),
@@ -1548,8 +1548,8 @@ function gaiaResetWar() {
   g.war = {};
   gaiaLog(g, '【测试模式】已清零全部战争星轮赐福等级。', g.epoch);
   writeGaia(g);
-  try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) {}
-  try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) {}
+  try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) { swallow('noisy', '同步盖亚世界书', e); }
+  try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) { swallow('noisy', '同步自建单位世界书', e); }
   return { ok: true, state: gaiaState() };
 }
 

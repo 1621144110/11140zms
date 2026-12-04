@@ -100,12 +100,6 @@ html[data-perf="saver"] .card:hover{transform:none; box-shadow:none}
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 
-/* 细腻自定义滚动条 */
-::-webkit-scrollbar{width:6px;height:6px}
-::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:var(--line2);border-radius:999px}
-::-webkit-scrollbar-thumb:hover{background:rgba(var(--acc-rgb),.55)}
-
 /* 页面画布：克制的高光氛围与微弱精密坐标 */
 body{
   position:relative;
@@ -280,7 +274,7 @@ html.zb-float #toast{bottom:12px}
 .tbadge{
   min-width:16px; height:16px; line-height:16px; padding:0 4px;
   text-align:center; font-family:var(--font-num); font-size:9px; letter-spacing:0;
-  border-radius:999px; background:var(--tab-badge-idle-bg, var(--bg2)); color:var(--tab-badge-idle-txt, var(--ink3));
+  border-radius:999px; background:var(--bg2); color:var(--ink3);
   border:1px solid var(--tab-bd, var(--line2)); font-variant-numeric:tabular-nums;
 }
 .tbadge.has{
@@ -290,8 +284,8 @@ html.zb-float #toast{bottom:12px}
 }
 .tab[aria-selected="true"] .tbadge.has,
 .tab.on .tbadge.has{
-  background:var(--tab-act-badge-bg, var(--tab-badge-bg, var(--tab-acc, var(--acc))));
-  color:var(--tab-act-badge-txt, var(--tab-badge-txt, var(--on-acc)));
+  background:var(--tab-badge-bg, var(--tab-acc, var(--acc)));
+  color:var(--tab-badge-txt, var(--on-acc));
 }
 
 /* ---------- 内容区 ---------- */
@@ -350,9 +344,9 @@ select option:disabled{color:var(--ink3)}
   transition:color .15s, background .15s, border-color .15s, transform .08s, box-shadow .15s;
 }
 .btn:hover{
-  color:var(--ctl-btn-hover-txt, var(--ctl-acc, var(--acc)));
+  color:var(--ctl-acc, var(--acc));
   border-color:rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.48);
-  background:var(--ctl-btn-hover-bg, rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.10));
+  background:rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.10);
 }
 .btn:active{transform:translateY(1px)}
 .btn:disabled{opacity:.36; cursor:not-allowed; transform:none; box-shadow:none}
@@ -398,7 +392,7 @@ select option:disabled{color:var(--ink3)}
   border:1px solid var(--ctl-bd, var(--line)); border-radius:999px; background:rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.65);
 }
 .chip input[type=checkbox]{accent-color:var(--ctl-acc, var(--acc)); margin:0 2px 0 0}
-.chip.acc{color:var(--chip-acc, var(--acc)); border-color:rgba(var(--chip-acc-rgb, var(--acc-rgb)),.40); background:rgba(var(--chip-acc-rgb, var(--acc-rgb)),.10)}
+.chip.acc{color:var(--acc); border-color:rgba(var(--acc-rgb),.40); background:rgba(var(--acc-rgb),.10)}
 .chip.amber{color:var(--warn); border-color:rgba(var(--warn-rgb),.40); background:rgba(var(--warn-rgb),.10)}
 .chip.red{color:var(--red); border-color:rgba(var(--red-rgb),.40); background:rgba(var(--red-rgb),.10)}
 .chip.vio{color:var(--violet); border-color:rgba(var(--violet-rgb),.40); background:rgba(var(--violet-rgb),.10)}
@@ -415,8 +409,8 @@ select option:disabled{color:var(--ink3)}
   min-width:14px; text-align:right; color:var(--ink2); font-variant-numeric:tabular-nums;
 }
 #wb-pick .wb-row .wb-t, #mq-wb-pick .wb-row .wb-t, #cwb-pick .wb-row .wb-t{flex:1 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-#wb-pick .wb-row.on, #mq-wb-pick .wb-row.on, #cwb-pick .wb-row.on{color:var(--chip-acc, var(--acc)); border-color:rgba(var(--chip-acc-rgb, var(--acc-rgb)),.42); background:rgba(var(--chip-acc-rgb, var(--acc-rgb)),.10)}
-#wb-pick .wb-row.on .wb-n, #mq-wb-pick .wb-row.on .wb-n, #cwb-pick .wb-row.on .wb-n{color:var(--chip-acc, var(--acc))}
+#wb-pick .wb-row.on, #mq-wb-pick .wb-row.on, #cwb-pick .wb-row.on{color:var(--acc); border-color:rgba(var(--acc-rgb),.42); background:rgba(var(--acc-rgb),.10)}
+#wb-pick .wb-row.on .wb-n, #mq-wb-pick .wb-row.on .wb-n, #cwb-pick .wb-row.on .wb-n{color:var(--acc)}
 
 /* 数量步进器 */
 .qty{

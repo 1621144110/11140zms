@@ -132,11 +132,11 @@ function cpGrabState() {
     const L = Engine.ledger();
     money = Number(L && L.money) || 0;
     unitCount = Number(L && L.count) || 0;
-  } catch (e) {}
+  } catch (e) { swallow('noisy', '统计快照编制摘要', e); }
   try {
     const G = Engine.gaia && Engine.gaia.state ? Engine.gaia.state() : null;
     gaiaEpoch = G && G.on ? (Number(G.epoch) || 0) : 0;
-  } catch (e) {}
+  } catch (e) { swallow('noisy', '统计快照盖亚纪元', e); }
   return { state: state, money: money, unitCount: unitCount, gaiaEpoch: gaiaEpoch };
 }
 
@@ -167,15 +167,15 @@ function cpApplyState(state) {
     if (typeof stockAutoSeen === 'object' && stockAutoSeen) {
       Object.keys(stockAutoSeen).forEach(function (k) { delete stockAutoSeen[k]; });
     }
-  } catch (e) {}
-  try { if (Engine.augment && Engine.augment.syncSoon) Engine.augment.syncSoon({}); } catch (e) {}
-  try { if (Engine.pillar && Engine.pillar.syncSoon) Engine.pillar.syncSoon({}); } catch (e) {}
-  try { if (Engine.mingqi && Engine.mingqi.syncSoon) Engine.mingqi.syncSoon({}); } catch (e) {}
-  try { if (Engine.crest && Engine.crest.syncSoon) Engine.crest.syncSoon({}); } catch (e) {}
-  try { if (Engine.units && Engine.units.syncSoon) Engine.units.syncSoon({}); } catch (e) {}
-  try { if (Engine.gaia && Engine.gaia.wbSyncSoon) Engine.gaia.wbSyncSoon({}); } catch (e) {}
-  try { if (typeof syncFab === 'function') syncFab(); } catch (e) {}
-  try { emitPanelRefresh(); } catch (e) {}
+  } catch (e) { swallow('noisy', '清理股市防重缓存', e); }
+  try { if (Engine.augment && Engine.augment.syncSoon) Engine.augment.syncSoon({}); } catch (e) { swallow('noisy', '回溯同步肉体改造书', e); }
+  try { if (Engine.pillar && Engine.pillar.syncSoon) Engine.pillar.syncSoon({}); } catch (e) { swallow('noisy', '回溯同步天柱书', e); }
+  try { if (Engine.mingqi && Engine.mingqi.syncSoon) Engine.mingqi.syncSoon({}); } catch (e) { swallow('noisy', '回溯同步名器书', e); }
+  try { if (Engine.crest && Engine.crest.syncSoon) Engine.crest.syncSoon({}); } catch (e) { swallow('noisy', '回溯同步淫纹书', e); }
+  try { if (Engine.units && Engine.units.syncSoon) Engine.units.syncSoon({}); } catch (e) { swallow('noisy', '回溯同步自建单位书', e); }
+  try { if (Engine.gaia && Engine.gaia.wbSyncSoon) Engine.gaia.wbSyncSoon({}); } catch (e) { swallow('noisy', '回溯同步盖亚书', e); }
+  try { if (typeof syncFab === 'function') syncFab(); } catch (e) { swallow('noisy', '摆放浮窗', e); }
+  try { emitPanelRefresh(); } catch (e) { swallow('noisy', '刷新界面', e); }
   return true;
 }
 
@@ -328,7 +328,7 @@ function cpImport(rawText, applyNow) {
   if (applyNow) {
     return cpRestore(entry.id, { pruneAfter: false });
   }
-  try { emitPanelRefresh(); } catch (e) {}
+  try { emitPanelRefresh(); } catch (e) { swallow('noisy', '刷新界面', e); }
   return { ok: true, entry: entry };
 }
 
@@ -367,8 +367,8 @@ function cpCheckRewind(reason) {
     };
     try {
       toastr.warning('检测到楼层回退/分支（当前 #' + tip + '，曾记录 #' + maxFloor + '），可在「模型同步 → 时光快照」一键回溯至 #' + target.floor);
-    } catch (e) {}
-    try { emitPanelRefresh(); } catch (e) {}
+    } catch (e) { swallow('cap', '弹出回退提示', e); }
+    try { emitPanelRefresh(); } catch (e) { swallow('noisy', '刷新界面', e); }
     return { checked: true, rewound: false, pending: CP_PENDING_REWIND };
   }
 
@@ -378,7 +378,7 @@ function cpCheckRewind(reason) {
   if (r && r.ok) {
     try {
       toastr.info('检测到' + (reason === 'branch' ? '分支回退' : '删楼') + '（当前 #' + tip + '），已自动回溯至 #' + target.floor + ' 快照');
-    } catch (e) {}
+    } catch (e) { swallow('cap', '弹出自动回溯提示', e); }
   }
   return { checked: true, rewound: !!(r && r.ok), target: target, result: r };
 }

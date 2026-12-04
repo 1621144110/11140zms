@@ -1089,7 +1089,7 @@ function bindFx(){
   if($('fx-col-btn')){
     $('fx-col-btn').addEventListener('click', function(){
       FxChart.colorMode = FxChart.colorMode === 'intl' ? 'cn' : 'intl';
-      try{ localStorage.setItem('zb_fx_color_mode', FxChart.colorMode); }catch(e){}
+      try{ localStorage.setItem('zb_fx_color_mode', FxChart.colorMode); }catch(e){ swallow('cap', '保存涨跌配色偏好', e); }
       fxChartToolsSync();
       if(FxChart.lastRow) fxChartDraw(FxChart.lastRow, FxChart.lastPos);
     });

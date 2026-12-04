@@ -290,7 +290,7 @@ function gaiaWarLoreText() {
           + (statTxt ? ('｜' + statTxt) : ''));
       });
     }
-  } catch (e) {}
+  } catch (e) { swallow('noisy', '拼装盖亚编制摘要', e); }
   return lines.join('\n');
 }
 
@@ -368,7 +368,7 @@ async function gaiaWbSync(opts) {
 }
 
 function gaiaWbSyncSoon(opts) {
-  try { clearTimeout(GAIA_WB_SYNC_T); } catch (e) {}
+  try { clearTimeout(GAIA_WB_SYNC_T); } catch (e) { swallow('cap', '清除同步定时器', e); }
   GAIA_WB_SYNC_T = setTimeout(function () {
     gaiaWbSync(opts || {}).catch(function (e) { swallow('noisy', '星球世界书同步', e); });
   }, 180);

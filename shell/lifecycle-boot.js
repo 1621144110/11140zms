@@ -99,7 +99,7 @@ $(async () => {
   ensureFab(stWin()) || revealScriptButton();
 
   const st = await Engine.ready();
-  try { if (typeof cpEnsureBaseline === 'function') cpEnsureBaseline(); } catch (e) {}
+  try { if (typeof cpEnsureBaseline === 'function') cpEnsureBaseline(); } catch (e) { swallow('noisy', '建立时光快照基线', e); }
   if (st.ok) {
     console.info('[招募书助手 ' + VERSION + '] 索引就绪：' + st.meta.unitCount + ' 条单位 / '
       + st.meta.familyCount + ' 个家族 / ' + st.meta.works.length + ' 部作品；世界书：' + st.meta.worldbook);

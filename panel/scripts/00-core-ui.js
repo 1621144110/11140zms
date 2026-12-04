@@ -752,7 +752,7 @@ function panelNativeFullToggle(){
     var fn = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
     if(typeof fn !== 'function') return false;
     var p = fn.call(el);
-    if(p && typeof p.catch === 'function') p.catch(function(){});
+    if(p && typeof p.catch === 'function') p.catch(function(e){ swallow('noisy', '异步动作回调', e); });
     return true;
   }catch(e){ return false; }
 }

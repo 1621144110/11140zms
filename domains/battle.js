@@ -216,7 +216,7 @@ function battlePool() {
         type: '自定义单位', work: cu.origin || '自建编制', form: '原版', price: cuPr,
       });
     });
-  } catch (e) {}
+  } catch (e) { swallow('noisy', '读取自建单位列表', e); }
   if (d) {
     const rest = d.units.filter(function (u) { return !seen[u.name]; })
       .slice()

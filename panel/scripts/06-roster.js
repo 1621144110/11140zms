@@ -102,7 +102,7 @@ function renderRoster(){
           var lbl = { present:'随行在场', garrison:'战区驻防', standby:'亚空间待命' }[res.status] || res.status;
           toast(res.name + ' → ' + lbl, 'ok');
           renderRoster();
-          try{ renderBrief(); }catch(e){}
+          try{ renderBrief(); }catch(e){ swallow('noisy', '刷新编制摘要', e); }
         }
       }catch(e){ toast('切换失败：'+e.message,'err'); }
     });
@@ -301,7 +301,7 @@ function renderLegions(){
           var lbl = { present:'随行在场', garrison:'战区驻防', standby:'亚空间待命' }[res.status] || res.status;
           toast('军团 → ' + lbl, 'ok');
           renderRoster();
-          try{ renderBrief(); }catch(e){}
+          try{ renderBrief(); }catch(e){ swallow('noisy', '刷新编制摘要', e); }
         }
       }catch(e){ toast('切换失败：'+e.message,'err'); }
     });
@@ -410,7 +410,7 @@ function renderSceneBar(){
       try{
         ZB.presence.setMode(b.dataset.scene);
         renderRoster();
-        try{ renderBrief(); }catch(e){}
+        try{ renderBrief(); }catch(e){ swallow('noisy', '刷新编制摘要', e); }
         toast('场景已切至「' + b.textContent + '」', 'ok');
       }catch(e){ toast('切换场景失败：'+e.message,'err'); }
     });
@@ -434,16 +434,16 @@ function renderSceneBar(){
       var st = ZB.presence.state();
       ZB.presence.resetPreset(st.mode);
       renderRoster();
-      try{ renderBrief(); }catch(e){}
+      try{ renderBrief(); }catch(e){ swallow('noisy', '刷新编制摘要', e); }
       toast('已按当前场景智能分配在场态', 'ok');
     }catch(e){ toast('操作失败：'+e.message,'err'); }
   });
   if($('btn-scene-all-p')) $('btn-scene-all-p').addEventListener('click', function(){
-    try{ ZB.presence.applyAll('present'); renderRoster(); try{ renderBrief(); }catch(e){} toast('已设全员随行在场', 'ok'); }
+    try{ ZB.presence.applyAll('present'); renderRoster(); try{ renderBrief(); }catch(e){ swallow('noisy', '刷新编制摘要', e); } toast('已设全员随行在场', 'ok'); }
     catch(e){ toast('操作失败：'+e.message,'err'); }
   });
   if($('btn-scene-all-s')) $('btn-scene-all-s').addEventListener('click', function(){
-    try{ ZB.presence.applyAll('standby'); renderRoster(); try{ renderBrief(); }catch(e){} toast('已设全员亚空间待命', 'ok'); }
+    try{ ZB.presence.applyAll('standby'); renderRoster(); try{ renderBrief(); }catch(e){ swallow('noisy', '刷新编制摘要', e); } toast('已设全员亚空间待命', 'ok'); }
     catch(e){ toast('操作失败：'+e.message,'err'); }
   });
   if($('btn-scene-inj')) $('btn-scene-inj').addEventListener('click', function(){
@@ -459,7 +459,7 @@ function renderSceneBar(){
       var r = ZB.checkpoints.capture({ manual: true });
       if(r && r.ok){
         toast('已保存快照：' + (r.entry && r.entry.note ? r.entry.note : ''), 'ok');
-        try{ if(typeof renderCheckpoints === 'function') renderCheckpoints(); }catch(e){}
+        try{ if(typeof renderCheckpoints === 'function') renderCheckpoints(); }catch(e){ swallow('noisy', '刷新时光快照', e); }
       }
     }catch(e){ toast('存快照失败：'+e.message,'err'); }
   });

@@ -92,7 +92,7 @@ function cwbRefreshViews(){
   try{ renderMingqi(); }catch(e){ swallow('noisy', '刷新界面', e); }
   try{ renderBrief(); }catch(e){ swallow('noisy', '刷新界面', e); }
   if($('sheet') && $('sheet').classList && $('sheet').classList.contains('on') && $('augpre-mat')){
-    try{ if($('sh-body')) $('sh-body').innerHTML = augPickerBody(augPickSlot); }catch(e){}
+    try{ if($('sh-body')) $('sh-body').innerHTML = augPickerBody(augPickSlot); }catch(e){ swallow('noisy', '刷新改造选件弹窗', e); }
   }
 }
 async function cwbLoadPicked(btn){
@@ -320,7 +320,7 @@ function augPickerOpen(slotKey, anchorEl){
         $('sh-body').innerHTML = augPickerBody(augPickSlot);
         if(keepSel && $('augpre-mat')) $('augpre-mat').value = keepSel;
         var inp = $('augpre-find');
-        if(inp){ try{ inp.focus(); inp.setSelectionRange(augPickFind.length, augPickFind.length); }catch(e){} }
+        if(inp){ try{ inp.focus(); inp.setSelectionRange(augPickFind.length, augPickFind.length); }catch(e){ swallow('cap', '聚焦搜索框', e); } }
       }
     });
   }

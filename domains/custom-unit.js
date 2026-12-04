@@ -502,7 +502,7 @@ function unitCur() {
 function unitRosterMap() {
   try {
     if (typeof readLedger === 'function') return readLedger().roster || {};
-  } catch (e) {}
+  } catch (e) { swallow('noisy', '读取编制花名册', e); }
   return {};
 }
 
@@ -798,7 +798,7 @@ function unitTestRecruit(qty) {
     const L = readLedger();
     L.roster[u2.name] = (Number(L.roster[u2.name]) || 0) + n;
     writeLedger(L);
-    try { if (typeof syncFab === 'function') syncFab(); } catch (e) {}
+    try { if (typeof syncFab === 'function') syncFab(); } catch (e) { swallow('noisy', '摆放浮窗', e); }
   }
   unitSyncSoon({});
   return { ok: true, name: u2.name, qty: n, cost: 0, testMode: true, state: unitState() };
@@ -1126,7 +1126,7 @@ function unitWbHasActiveSync() {
 }
 
 function unitSyncSoon(opts) {
-  try { clearTimeout(UNIT_WB_SYNC_T); } catch (e) {}
+  try { clearTimeout(UNIT_WB_SYNC_T); } catch (e) { swallow('cap', '清除同步定时器', e); }
   UNIT_WB_SYNC_T = setTimeout(function () {
     unitWbSync(opts || {}).catch(function (e) { swallow('noisy', '同步自定义单位开关', e); });
   }, 180);

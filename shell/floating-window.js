@@ -803,7 +803,7 @@ function fabEdgeSide(W, p) {
 
 function clearFabDockTimer() {
   if (FAB_DOCK_T) {
-    try { clearTimeout(FAB_DOCK_T); } catch (e) {}
+    try { clearTimeout(FAB_DOCK_T); } catch (e) { swallow('cap', '清除浮窗停靠定时器', e); }
     FAB_DOCK_T = 0;
   }
 }

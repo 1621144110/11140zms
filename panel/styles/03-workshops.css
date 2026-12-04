@@ -5,7 +5,7 @@
   transition:color .15s, background .15s}
 .gsub button:last-child{border-right:0}
 .gsub button:hover{color:var(--txt-hi); background:rgba(var(--tab-acc-rgb, var(--acc-rgb)),.06)}
-.gsub button.on{color:var(--tab-act-txt, var(--tab-acc, var(--acc))); background:var(--tab-act-bg, rgba(var(--tab-acc-rgb, var(--acc-rgb)),.14)); font-weight:600;
+.gsub button.on{color:var(--tab-act-txt, var(--tab-acc, var(--acc))); background:rgba(var(--tab-acc-rgb, var(--acc-rgb)),.14); font-weight:600;
   box-shadow:inset 0 0 0 1px rgba(var(--tab-acc-rgb, var(--acc-rgb)),.55); text-shadow:0 0 10px rgba(var(--tab-acc-rgb, var(--acc-rgb)),.32)}
 .gsub.ph-seg{margin:0; flex:0 0 auto; background:rgba(var(--tab-bg-rgb, var(--sunk-rgb)),.55)}
 .gsub.ph-seg button{flex:0 0 auto; padding:5px 14px; font-size:11.5px; letter-spacing:.08em}
@@ -21,19 +21,18 @@
 .auggrp-n{color:var(--red); font-size:11.5px; letter-spacing:.14em; font-weight:600}
 .auggrp-h{color:var(--dim); font-size:9.5px; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .augslot{position:relative; display:block; border:1px solid var(--ctl-bd, var(--line2)); border-radius:calc(var(--radius-sm) - 2px); padding:5px 6px; margin-top:4px;
-  background:linear-gradient(135deg, rgba(var(--card-acc-rgb, var(--acc-rgb)),.05), transparent 62%);
+  background:linear-gradient(135deg, rgba(var(--acc-rgb),.05), transparent 62%);
   clip-path:polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px)}
-.augslot.filled{border-color:rgba(var(--card-acc-rgb, var(--acc-rgb)),.38); background:linear-gradient(135deg, rgba(var(--card-acc-rgb, var(--acc-rgb)),.14), rgba(var(--card-bg-rgb, var(--panel-rgb)),.5) 65%)}
-.augslot.empty{opacity:.55; text-align:center; padding:9px 6px}
-.augslot.empty{cursor:pointer; transition:opacity .12s, border-color .12s}
-.augslot.empty:hover{opacity:1; border-color:rgba(var(--card-acc-rgb, var(--acc-rgb)),.55); background:rgba(var(--card-acc-rgb, var(--acc-rgb)),.08)}
+.augslot.filled{border-color:rgba(var(--acc-rgb),.38); background:linear-gradient(135deg, rgba(var(--acc-rgb),.14), rgba(var(--card-bg-rgb, var(--panel-rgb)),.5) 65%)}
+.augslot.empty{opacity:.55; text-align:center; padding:9px 6px; cursor:pointer; transition:opacity .12s, border-color .12s}
+.augslot.empty:hover{opacity:1; border-color:rgba(var(--acc-rgb),.55); background:rgba(var(--acc-rgb),.08)}
 .augslot-o{display:block; color:var(--dim); font-size:9px; letter-spacing:.16em; margin-top:3px}
-.augslot.empty:hover .augslot-o{color:var(--card-acc, var(--acc))}
+.augslot.empty:hover .augslot-o{color:var(--acc)}
 .augslot-x{color:var(--dim); font-size:13px}
 .augslot-t{color:var(--dim); font-size:9.5px; margin-left:5px; letter-spacing:.1em}
 .augslot-hd{display:flex; align-items:center; gap:5px}
 .augslot-n{flex:1; min-width:0; color:var(--ink-hi); font-size:11.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.augslot-s{color:var(--card-acc, var(--acc)); font-size:10px; margin-top:2px}
+.augslot-s{color:var(--acc); font-size:10px; margin-top:2px}
 .augslot-b{display:flex; gap:4px; margin-top:4px}
 .augslot-b button{appearance:none; background:transparent; border:1px solid var(--ctl-bd, var(--line2)); border-radius:calc(var(--radius-sm) - 2px);
   color:var(--txt2); font-family:inherit; font-size:9.5px; padding:1px 6px; cursor:pointer; transition:.15s}
@@ -42,13 +41,13 @@
 
 .augmid{display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 6px;
   border:1px solid var(--card-bd, var(--line)); border-radius:var(--radius-md);
-  background:radial-gradient(circle at 50% 34%, rgba(var(--viz-acc-rgb, var(--acc-rgb)),.10), rgba(var(--card-bg2-rgb, var(--sunk-rgb)),.55) 72%)}
+  background:radial-gradient(circle at 50% 34%, rgba(var(--viz-acc-rgb, var(--acc-rgb)),.10), rgba(var(--sunk-rgb),.55) 72%)}
 .augfig{width:100%; height:auto; max-height:330px; filter:drop-shadow(0 0 8px rgba(var(--viz-acc-rgb, var(--acc-rgb)),.24))}
 .augfig .holo-grid{fill:none; stroke:rgba(var(--viz-acc-rgb, var(--acc-rgb)),.16); stroke-width:.7}
-.augfig .bod{fill:rgba(var(--viz-line-rgb, var(--cool-rgb, var(--acc-rgb))),.065); stroke:var(--viz-line, var(--cool, var(--acc))); stroke-width:1.25; stroke-linejoin:round; stroke-linecap:round; transition:fill .18s, stroke .18s, stroke-width .18s}
-.augfig .rib{fill:none; stroke:rgba(var(--viz-sub-rgb, var(--acc2-rgb)),.7); stroke-width:.85; stroke-linejoin:round; stroke-linecap:round; transition:stroke .18s}
+.augfig .bod{fill:rgba(var(--cool-rgb, var(--acc-rgb)),.065); stroke:var(--cool, var(--acc)); stroke-width:1.25; stroke-linejoin:round; stroke-linecap:round; transition:fill .18s, stroke .18s, stroke-width .18s}
+.augfig .rib{fill:none; stroke:rgba(var(--acc2-rgb),.7); stroke-width:.85; stroke-linejoin:round; stroke-linecap:round; transition:stroke .18s}
 .augfig .spine{fill:none; stroke:rgba(var(--viz-acc-rgb, var(--acc-rgb)),.46); stroke-width:.85; stroke-dasharray:2.5 2.5}
-.augfig .node{fill:var(--bg); stroke:var(--viz-line, var(--cool, var(--acc))); stroke-width:1.05; transition:fill .18s, stroke .18s}
+.augfig .node{fill:var(--bg); stroke:var(--cool, var(--acc)); stroke-width:1.05; transition:fill .18s, stroke .18s}
 .augfig .aug-zone{cursor:pointer; transition:filter .18s, opacity .18s}
 .augfig .aug-zone:hover .bod{fill:rgba(var(--viz-acc-rgb, var(--acc-rgb)),.18); stroke:var(--viz-acc, var(--acc)); stroke-width:1.45}
 .augfig .aug-zone:hover .rib{stroke:var(--viz-acc, var(--acc))}
@@ -71,11 +70,11 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
   padding:8px 10px 5px}
 .gunfig{display:block; width:100%; height:auto; max-height:250px;
   filter:drop-shadow(0 0 7px rgba(var(--viz-acc-rgb, var(--acc-rgb)),.28))}
-.gunfig .bod{fill:rgba(var(--viz-line-rgb, var(--acc-rgb)),.07); stroke:var(--viz-line, var(--cool, var(--acc))); stroke-width:1.65; stroke-linejoin:round}
-.gunfig .rib{fill:none; stroke:rgba(var(--viz-sub-rgb, var(--acc2-rgb)),.78); stroke-width:1.35}
+.gunfig .bod{fill:rgba(var(--acc-rgb),.07); stroke:var(--cool, var(--acc)); stroke-width:1.65; stroke-linejoin:round}
+.gunfig .rib{fill:none; stroke:rgba(var(--acc2-rgb),.78); stroke-width:1.35}
 .gunfig .spine{fill:none; stroke:rgba(var(--viz-acc-rgb, var(--acc-rgb)),.5); stroke-width:1.2; stroke-dasharray:4 4}
 .gunfig-hd{display:flex; align-items:baseline; gap:6px; margin-bottom:2px}
-.gunfig-n{color:var(--ph-acc, var(--acc)); font-size:11px; letter-spacing:.16em; font-weight:600}
+.gunfig-n{color:var(--acc); font-size:11px; letter-spacing:.16em; font-weight:600}
 .gunfig-h{color:var(--dim); font-size:9.5px; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .gunfig-tag{color:var(--dim); font-size:9px; letter-spacing:.12em; border:1px solid var(--ctl-bd, var(--line2)); border-radius:calc(var(--radius-sm) - 2px); padding:1px 5px}
 .gunfig-cap{color:var(--dim); font-size:9.5px; line-height:1.5; margin-top:3px}
@@ -94,23 +93,23 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 .unleft{min-width:0; display:flex; flex-direction:column; gap:9px}
 .unright{min-width:0; align-self:stretch}
 .unboard{position:sticky; top:8px; border:1px solid var(--card-bd, var(--line3)); border-radius:var(--radius-md); padding:10px;
-  background:linear-gradient(160deg, rgba(var(--card-bg-rgb, var(--panel2-rgb)),.74), rgba(var(--card-bg2-rgb, var(--panel-rgb)),.52) 70%);
-  box-shadow:inset 0 0 26px -18px rgba(var(--card-acc-rgb, var(--acc-rgb)),.9)}
-.unbd-hd{display:flex; align-items:center; justify-content:space-between; color:var(--ph-acc, var(--acc)); font-size:10.5px;
+  background:linear-gradient(160deg, rgba(var(--card-bg-rgb, var(--panel2-rgb)),.74), rgba(var(--panel-rgb),.52) 70%);
+  box-shadow:inset 0 0 26px -18px rgba(var(--acc-rgb),.9)}
+.unbd-hd{display:flex; align-items:center; justify-content:space-between; color:var(--acc); font-size:10.5px;
   letter-spacing:.16em; margin-bottom:7px; padding-bottom:5px; border-bottom:1px dashed var(--line2)}
 .unbd-row{display:flex; align-items:baseline; gap:7px; padding:3px 0; font-size:10.5px;
   border-bottom:1px solid rgba(var(--line2-rgb,60,72,68),.35)}
 .unbd-row span{color:var(--dim); flex:0 0 auto; min-width:38px}
 .unbd-row b{color:var(--ink-hi); font-weight:500; min-width:0; flex:1; text-align:right; overflow:hidden;
   text-overflow:ellipsis; white-space:nowrap}
-.unbd-row b.on{color:var(--card-acc, var(--acc))}
+.unbd-row b.on{color:var(--acc)}
 .unbd-stats{display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px; padding:6px 7px;
   border:1px solid var(--stat-bd, var(--line2)); border-radius:var(--radius-sm); background:rgba(var(--stat-bg-rgb, var(--sunk-rgb)),.48)}
 .unbd-stat label{display:block; font-size:9.5px; color:var(--stat-lbl, var(--dim)); margin-bottom:2px}
 .unbd-stat .val{font-family:var(--font-num); font-size:13px; font-weight:700; color:var(--stat-num, var(--acc))}
 .unbd-stat input{width:100%; margin-top:3px; font-size:10.5px; padding:3px 5px}
 .unbd-bio{margin-top:7px; color:var(--txt2); font-size:10px; line-height:1.55; max-height:84px;
-  overflow:auto; border-left:2px solid rgba(var(--card-acc-rgb, var(--acc-rgb)),.3); padding-left:7px}
+  overflow:auto; border-left:2px solid rgba(var(--acc-rgb),.3); padding-left:7px}
 .unbd-bio em{color:var(--dim); font-style:normal}
 .unbd-act{display:flex; flex-direction:column; gap:5px; margin-top:8px}
 .unbd-act .btn{width:100%; height:28px; font-size:11px}
@@ -119,7 +118,7 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 .uncard{border:1px solid var(--card-bd, var(--line3)); border-radius:var(--radius-md); padding:9px 10px; background:rgba(var(--card-bg-rgb, var(--panel-rgb)),.32); min-width:0}
 .uncard-hd{display:flex; align-items:center; justify-content:space-between; gap:8px; padding-bottom:5px;
   margin-bottom:7px; border-bottom:1px solid var(--line3)}
-.uncard-hd b{color:var(--ph-acc, var(--acc)); font-size:11.5px; letter-spacing:.08em}
+.uncard-hd b{color:var(--acc); font-size:11.5px; letter-spacing:.08em}
 .uncard-hd span{color:var(--dim); font-size:10px}
 .unrow-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px}
 @media (max-width:720px){ .unrow-grid{grid-template-columns:minmax(0,1fr)} }
@@ -160,7 +159,7 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 .statbar b.ph{color:var(--ph)}
 
 .augpool-c{border:1px solid var(--card-bd, var(--line2)); border-radius:var(--radius-sm); padding:7px 9px; margin-top:6px;
-  background:linear-gradient(135deg, rgba(var(--viz-vio-rgb, var(--violet-rgb)),.06), transparent 60%)}
+  background:linear-gradient(135deg, rgba(var(--violet-rgb),.06), transparent 60%)}
 .augpool-c .c-top{display:flex; align-items:center; gap:6px}
 .augpool-c .c-name{flex:1; min-width:0; color:var(--ink-hi); font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .augpool-c .c-meta{color:var(--txt2); font-size:10.5px; margin-top:3px}
@@ -169,7 +168,7 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 .gskin-c .c-top{align-items:baseline}
 .gskin-fx{color:var(--txt2); font-size:10px; line-height:1.5; margin-top:3px; padding-left:8px;
   border-left:2px solid var(--line3)}
-.gskin-fx b{color:var(--card-acc, var(--acc)); font-weight:600; font-size:9.5px; letter-spacing:.06em; margin-right:5px}
+.gskin-fx b{color:var(--acc); font-weight:600; font-size:9.5px; letter-spacing:.06em; margin-right:5px}
 .gskin-fl{color:var(--ink3); font-size:10px; line-height:1.5; margin-top:4px; font-style:italic}
 /* 附魔卡（v2.9.7）：十张并排铺开，选中的那张描边加亮 */
 /* 3 列网格：前十张排成三列，最后一行用满三列（第四行只有一张时它自己撑满）。
@@ -208,12 +207,12 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 .gpane .row:first-child{margin-top:0}
 .glab{color:var(--dim); font-size:11px; min-width:38px; padding-top:8px; flex:0 0 auto}
 .gpane-hd{color:var(--txt2); font-size:11px; margin-top:14px; padding-left:8px;
-  border-left:2px solid rgba(var(--ph-acc-rgb, var(--acc-rgb)),.45)}
+  border-left:2px solid rgba(var(--acc-rgb),.45)}
 
 /* 重构协议抽屉：从右栏底部滑出，默认收起 */
 .gdrawer{
   margin-top:10px; border:1px solid var(--line2); border-radius:var(--radius-sm);
-  background:linear-gradient(135deg, rgba(var(--viz-vio-rgb, var(--violet-rgb)),.10), rgba(var(--pop-bg-rgb, var(--panel-rgb)),.6) 60%);
+  background:linear-gradient(135deg, rgba(var(--violet-rgb),.10), rgba(var(--pop-bg-rgb, var(--panel-rgb)),.6) 60%);
   padding:10px 12px;
   max-height:0; opacity:0; overflow:hidden; padding-top:0; padding-bottom:0; border-width:0;
   transition:max-height .22s ease, opacity .18s ease, padding .18s ease;
@@ -251,25 +250,25 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
    挑配件在提档里——提档由锚点或这一行自己弹出。 */
 .gpart-line{
   display:block; margin-top:5px; padding:6px 10px; cursor:pointer;
-  border:1px solid var(--card-bd, var(--line2)); border-left:2px solid rgba(var(--card-acc-rgb, var(--acc-rgb)),.3);
+  border:1px solid var(--card-bd, var(--line2)); border-left:2px solid rgba(var(--acc-rgb),.3);
   border-radius:0 var(--radius-sm) var(--radius-sm) 0;
   background:rgba(var(--card-bg-rgb, var(--panel-rgb)),.3); transition:border-color .14s, background .14s;
 }
 .gpart-hd{display:flex; align-items:baseline; gap:8px}
-.gpart-line:hover{border-color:var(--line3); border-left-color:var(--card-acc, var(--acc)); background:rgba(var(--card-acc-rgb, var(--acc-rgb)),.06)}
-.gpart-line.has{border-left-color:var(--card-acc, var(--acc))}
+.gpart-line:hover{border-color:var(--line3); border-left-color:var(--acc); background:rgba(var(--acc-rgb),.06)}
+.gpart-line.has{border-left-color:var(--acc)}
 .gpart-k{color:var(--dim); font-size:11px; flex:0 0 auto}
 .gpart-n{color:var(--ink-hi); font-size:11.5px; flex:1 1 auto; min-width:0}
 .gpart-n i{font-style:normal; color:var(--dim)}
 .gpart-d{display:block; color:var(--txt2); font-size:10.5px; line-height:1.5; margin-top:2px}
 .gpart-o{flex:0 0 auto; color:var(--dim); font-size:9px; letter-spacing:.12em;
   border:1px solid var(--ctl-bd, var(--line2)); border-radius:calc(var(--radius-sm) - 2px); padding:1px 5px}
-.gpart-line:hover .gpart-o{color:var(--card-acc, var(--acc)); border-color:rgba(var(--card-acc-rgb, var(--acc-rgb)),.5)}
+.gpart-line:hover .gpart-o{color:var(--acc); border-color:rgba(var(--acc-rgb),.5)}
 /* 提档里的配件卡：一行名字加按钮，一行文案 */
 .gpre-c{border:1px solid var(--card-bd, var(--line2)); border-radius:var(--radius-sm); background:rgba(var(--card-bg-rgb, var(--panel-rgb)),.35);
   padding:7px 9px; margin-top:6px; transition:border-color .14s, background .14s}
 .gpre-c:hover{border-color:var(--line3)}
-.gpre-c.has{border-color:rgba(var(--card-acc-rgb, var(--acc-rgb)),.55); background:rgba(var(--card-acc-rgb, var(--acc-rgb)),.07)}
+.gpre-c.has{border-color:rgba(var(--acc-rgb),.55); background:rgba(var(--acc-rgb),.07)}
 .gpre-c .c-top{display:flex; align-items:baseline; gap:8px}
 .gpre-c .c-name{color:var(--ink-hi); font-size:12px; font-weight:600; flex:1; min-width:0}
 .gpre-c .c-top .btn{flex:0 0 auto; padding:2px 9px; font-size:10.5px}
@@ -278,20 +277,19 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 #gun-ench-list .gench-c{margin-top:0; display:flex; flex-direction:column; min-width:0}
 /* 附魔卡：没装的是「柜子里的货」，装了的那张才是「枪上的」。
    十张一样重的时候，眼睛得逐个读字才知道自己装了什么，等于没有激活态。 */
-.gench-c{cursor:pointer; position:relative;
-  transition:border-color .18s, background .18s, opacity .18s, box-shadow .18s}
 /* —— 未选中：不压暗、不降饱和，只靠底/边/字分主次（v3.14.5） —— */
-/* v3.14.5：原来整张卡 opacity .72 + saturate(.35)，连字一起压灰。改成底/边/字分档，卡片本体不透明 */
-.gench-c{background:rgba(var(--card-bg-rgb, var(--panel-rgb)),.55); border-color:var(--card-bd, var(--line2))}
+.gench-c{cursor:pointer; position:relative;
+  background:rgba(var(--card-bg-rgb, var(--panel-rgb)),.55); border-color:var(--card-bd, var(--line2));
+  transition:border-color .18s, background .18s, opacity .18s, box-shadow .18s}
 .gench-c .c-name{color:var(--txt)}
-.gench-c .c-desc{color:var(--txt2)}
+.gench-c .c-desc{color:var(--txt2); margin-top:3px}
 .gench-c .gench-mech{color:var(--ink2); border-left-color:var(--line2)}
 .gench-c .gench-mech b{color:var(--ink2)}
 .gench-c:not(.on) .chip{color:var(--dim); border-color:var(--line3); background:transparent}
-.gench-c:hover{opacity:1; filter:none; border-color:rgba(var(--card-acc-rgb, var(--acc-rgb)),.45); background:rgba(var(--card-hover-rgb, var(--panel-rgb)),.6)}
+.gench-c:hover{opacity:1; filter:none; border-color:rgba(var(--acc-rgb),.45); background:rgba(var(--card-hover-rgb, var(--panel-rgb)),.6)}
 /* —— 选中：恢复实色 + 一圈微光 + 呼吸 —— */
-.gench-c.on{opacity:1; filter:none; border-color:var(--card-acc, var(--acc));
-  background:linear-gradient(135deg, rgba(var(--card-acc-rgb, var(--acc-rgb)),.12), rgba(var(--card-bg-rgb, var(--panel-rgb)),.5) 70%);
+.gench-c.on{opacity:1; filter:none; border-color:var(--acc);
+  background:linear-gradient(135deg, rgba(var(--acc-rgb),.12), rgba(var(--card-bg-rgb, var(--panel-rgb)),.5) 70%);
   animation:zbEnchBreath 2.8s ease-in-out infinite}
 .gench-c.on .c-name{color:var(--ink-hi)}
 .gench-c.on .c-desc{color:var(--txt2)}
@@ -299,29 +297,28 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 .gench-c.on .gench-mech b{color:var(--red)}
 /* 选中的那张左上角挂一个点，余光扫过去就能定位 */
 .gench-c.on::before{content:''; position:absolute; left:-1px; top:-1px; width:3px; height:22px;
-  border-radius:2px 0 0 2px; background:var(--card-acc, var(--acc)); box-shadow:0 0 8px rgba(var(--card-acc-rgb, var(--acc-rgb)),.8)}
+  border-radius:2px 0 0 2px; background:var(--acc); box-shadow:0 0 8px rgba(var(--acc-rgb),.8)}
 @keyframes zbEnchBreath{
-  0%,100%{box-shadow:0 0 0 0 rgba(var(--card-acc-rgb, var(--acc-rgb)),.26), inset 0 0 14px 0 rgba(var(--card-acc-rgb, var(--acc-rgb)),.05)}
-  50%{box-shadow:0 0 12px 2px rgba(var(--card-acc-rgb, var(--acc-rgb)),.42), inset 0 0 20px 0 rgba(var(--card-acc-rgb, var(--acc-rgb)),.13)}
+  0%,100%{box-shadow:0 0 0 0 rgba(var(--acc-rgb),.26), inset 0 0 14px 0 rgba(var(--acc-rgb),.05)}
+  50%{box-shadow:0 0 12px 2px rgba(var(--acc-rgb),.42), inset 0 0 20px 0 rgba(var(--acc-rgb),.13)}
 }
-.gench-c .c-desc{margin-top:3px}
 /* v3.20.0 淫纹卡多一段「部位」：部位/纹样/效果各挂一个标签，四段一眼分得开 */
 .gench-c .cr-part{color:var(--dim); font-size:10px; line-height:1.5; margin-top:3px}
 /* v4.4.0 名器：六类摆成 3×2 的格子，点开一格弹悬浮窗多选 */
 #mq-picks{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px}
 #mq-picks .mq-cell{display:flex; align-items:center; gap:6px; min-width:0; text-align:left; cursor:pointer;
   font:inherit; color:var(--ink); padding:6px 8px; border-radius:var(--radius-sm);
-  background:rgba(var(--card-bg2-rgb, var(--sunk-rgb)),.55); border:1px solid var(--card-bd, var(--line))}
-#mq-picks .mq-cell:hover{border-color:rgba(var(--card-acc-rgb, var(--acc-rgb)),.45); background:rgba(var(--card-acc-rgb, var(--acc-rgb)),.08)}
-#mq-picks .mq-cell.on{border-color:rgba(var(--card-acc-rgb, var(--acc-rgb)),.5); background:rgba(var(--card-acc-rgb, var(--acc-rgb)),.1)}
+  background:rgba(var(--sunk-rgb),.55); border:1px solid var(--card-bd, var(--line))}
+#mq-picks .mq-cell:hover{border-color:rgba(var(--acc-rgb),.45); background:rgba(var(--acc-rgb),.08)}
+#mq-picks .mq-cell.on{border-color:rgba(var(--acc-rgb),.5); background:rgba(var(--acc-rgb),.1)}
 #mq-picks .mq-cat{flex:0 0 auto; min-width:30px; text-align:center; font-size:11px; letter-spacing:.04em;
-  color:var(--ink-hi); background:rgba(var(--card-acc-rgb, var(--acc-rgb)),.12); border:1px solid rgba(var(--card-acc-rgb, var(--acc-rgb)),.3);
+  color:var(--ink-hi); background:rgba(var(--acc-rgb),.12); border:1px solid rgba(var(--acc-rgb),.3);
   border-radius:calc(var(--radius-sm) - 1px); padding:2px 5px}
 #mq-picks .mq-cell-t{flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
   font-size:11px; color:var(--ink-hi)}
 #mq-picks .mq-cell-n{flex:0 0 auto; font-family:var(--font-num); font-size:9.5px; color:var(--dim)}
 #mq-preview .mq-item{margin-top:6px; padding:7px 9px; border-radius:var(--radius-sm);
-  background:rgba(var(--card-bg2-rgb, var(--sunk-rgb)),.55); border:1px solid var(--card-bd, var(--line))}
+  background:rgba(var(--sunk-rgb),.55); border:1px solid var(--card-bd, var(--line))}
 #mq-preview .mq-item-h{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
 #mq-preview .mq-item-h b{font-size:11.5px; color:var(--ink-hi)}
 /* 一件只摆「名称 + 构造特征」：构造特征按正文原样分行，pre-line 保住段内换行，不压成一行。 */
@@ -342,7 +339,7 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 #mq-pick .mqpk-list{margin-top:8px; flex:1 1 auto; min-height:0; overflow:auto}
 #mq-pick .mqpk-row{display:block; width:100%; text-align:left; font:inherit; color:var(--ink); cursor:pointer;
   margin-top:6px; padding:7px 9px; border-radius:var(--radius-sm);
-  background:rgba(var(--card-bg2-rgb, var(--sunk-rgb)),.55); border:1px solid var(--card-bd, var(--line))}
+  background:rgba(var(--sunk-rgb),.55); border:1px solid var(--card-bd, var(--line))}
 #mq-pick .mqpk-row:hover{border-color:rgba(var(--pop-acc-rgb, var(--acc-rgb)),.45); background:rgba(var(--pop-acc-rgb, var(--acc-rgb)),.08)}
 #mq-pick .mqpk-row.on{border-color:rgba(var(--pop-acc-rgb, var(--acc-rgb)),.6); background:rgba(var(--pop-acc-rgb, var(--acc-rgb)),.13)}
 #mq-pick .mqpk-rh{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
@@ -380,9 +377,9 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 @media (max-width:560px){ #gun-ench-list{grid-template-columns:minmax(0, 1fr)} }
 .augpool-b{display:flex; gap:6px; align-items:center; margin-top:6px; flex-wrap:wrap}
 .augpool-b .btn{padding:2px 9px; font-size:10.5px}
-.augpre-c{border:1px solid var(--card-bd, var(--line2)); border-radius:4px; padding:7px 9px; margin-top:6px; background:linear-gradient(135deg, rgba(var(--card-acc-rgb, var(--acc-rgb)),.05), transparent 62%)}
+.augpre-c{border:1px solid var(--card-bd, var(--line2)); border-radius:4px; padding:7px 9px; margin-top:6px; background:linear-gradient(135deg, rgba(var(--acc-rgb),.05), transparent 62%)}
 .augpre-c.lock{opacity:.5}
-.augpre-c.has{border-color:rgba(var(--card-acc-rgb, var(--acc-rgb)),.4)}
+.augpre-c.has{border-color:rgba(var(--acc-rgb),.4)}
 .augpre-c .c-top{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
 .augpre-c .c-name{flex:1; min-width:0; color:var(--ink-hi); font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .augpre-c .c-meta{color:var(--txt2); font-size:10.5px; margin-top:3px}
@@ -397,13 +394,13 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
   color:var(--ink-hi); font-weight:600}
 .aug-sets-grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:8px; margin-top:6px}
 .augset-c{border:1px solid var(--card-bd, var(--line2)); border-radius:4px; padding:8px 10px; display:flex; flex-direction:column; gap:5px;
-  background:linear-gradient(135deg, rgba(var(--card-acc-rgb, var(--acc-rgb)),.05), rgba(var(--card-bg-rgb, var(--panel-rgb)),.55) 68%)}
-.augset-c.on{border-color:rgba(var(--card-acc-rgb, var(--acc-rgb)),.55); background:linear-gradient(135deg, rgba(var(--card-acc-rgb, var(--acc-rgb)),.14), rgba(var(--card-bg-rgb, var(--panel-rgb)),.55) 70%)}
+  background:linear-gradient(135deg, rgba(var(--acc-rgb),.05), rgba(var(--card-bg-rgb, var(--panel-rgb)),.55) 68%)}
+.augset-c.on{border-color:rgba(var(--acc-rgb),.55); background:linear-gradient(135deg, rgba(var(--acc-rgb),.14), rgba(var(--card-bg-rgb, var(--panel-rgb)),.55) 70%)}
 .augset-c .c-top{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
 .augset-c .c-name{flex:1; min-width:0; color:var(--ink-hi); font-size:12.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .augset-items{display:flex; flex-wrap:wrap; gap:4px}
 .augset-p{font-size:10px; padding:1px 6px; border-radius:3px; border:1px solid var(--line2); color:var(--txt2); background:rgba(var(--sunk-rgb),.45)}
-.augset-p.owned{border-color:rgba(var(--card-acc-rgb, var(--acc-rgb)),.55); color:var(--card-acc, var(--acc)); background:rgba(var(--card-acc-rgb, var(--acc-rgb)),.1)}
+.augset-p.owned{border-color:rgba(var(--acc-rgb),.55); color:var(--acc); background:rgba(var(--acc-rgb),.1)}
 .augset-ft{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:auto; padding-top:3px}
 .augset-ft .dim{flex:1 1 auto; min-width:0; font-size:10px}
 .augset-acts{display:inline-flex; align-items:center; gap:5px; flex-wrap:wrap}
@@ -413,25 +410,8 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 /* 二级选中比一级更轻（v3.14.5）：只铺 8% 底 + 一道 2px 主色下划线，字走亮白 */
 .gsub.sm button.on{color:var(--txt-hi); background:rgba(var(--tab-acc-rgb, var(--acc-rgb)),.08); font-weight:600;
   box-shadow:inset 0 -2px 0 var(--tab-acc, var(--acc)); text-shadow:none}
-.augface{flex:0 0 auto; width:96px; text-align:center; position:sticky; top:6px; z-index:3}
-.augface .fbox{position:relative; width:96px; height:124px; border:1px solid rgba(var(--viz-sub-rgb, var(--acc2-rgb)),.40); border-radius:3px; overflow:hidden;
-  background:rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.55); box-shadow:inset 0 0 14px rgba(var(--viz-sub-rgb, var(--acc2-rgb)),.12)}
-.augface .fbox img{width:100%; height:100%; object-fit:cover; object-position:50% 18%; display:block}
-.augface .fbox .emp{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-  color:var(--dim); font-size:26px; letter-spacing:.05em}
-.augface .fbox.miss img{display:none}
-.augface .fbox.has .emp{display:none}
-.augface .fname{display:block; margin-top:3px; font-size:10px; color:var(--txt2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.augface .fwhy{display:block; margin-top:2px; font-size:9.5px; color:var(--warn); line-height:1.4; text-align:left}
-/* 六键分两行：一行三个，中间只留一道细缝，仍是一整块开关 */
-#aug-mod{display:flex; flex-direction:column; gap:4px; margin:0 0 10px}
-#aug-mod .gsub{margin:0}
-/* 天柱：十条挂载铺两列。每条 desc 都过百字，三列会把字挤成竖条 */
-#pil-func-list{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:7px; margin-top:10px}
-#pil-func-list .gench-c{margin-top:0; display:flex; flex-direction:column; min-width:0}
 #pil-func-list .c-top{flex-wrap:wrap}
 #pil-func-list .c-name{flex:1 1 100%}
-@media (max-width:760px){ #pil-func-list{grid-template-columns:minmax(0, 1fr)} }
 /* 性奴淫纹的卡片排版：默认一行两列，可切一行四列（v3.10.0）。四列只在宽屏给，
    窄了自动降回两列、再窄降成一列——四列挤在手机上会把字压成竖条。 */
 /* v3.12.0：作用常驻显示之后，每张卡的内容长短差得远，所以隐式行统一成 1fr——
@@ -467,32 +447,36 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 .ga-top-l{display:flex; flex-direction:column; gap:4px; min-width:0}
 .ga-top:not(.aug-on){display:none}
 /* 六格导航：两块 .gsub 并排，各自保留分段外观，中间只留一道缝 */
-#aug-mod{flex-direction:row; align-items:stretch; gap:4px; margin:0}
+#aug-mod{display:flex; flex-direction:row; align-items:stretch; gap:4px; margin:0}
 #aug-mod .gsub{flex:1 1 0; min-width:0; margin:0}
 #aug-mod .gsub button{font-size:11px; padding:6px 4px; white-space:nowrap;
   overflow:hidden; text-overflow:ellipsis}
 /* 身份胶囊：立绘保持竖矩形，名字与理由分居右侧上下半区 */
-.augface{width:auto; max-width:none; margin:0; padding:0 2px 0 0; text-align:left;
+.augface{flex:0 0 auto; width:auto; max-width:none; margin:0; padding:0 2px 0 0; text-align:left;
   display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:1fr 1fr;
   column-gap:8px; align-items:center; align-self:stretch;
-  position:static; box-sizing:border-box}
-.augface .fbox{grid-column:1; grid-row:1 / 3; width:34px; min-height:42px; height:100%;
-  border-radius:var(--radius-sm)}
+  position:static; z-index:3; box-sizing:border-box}
+.augface .fbox{position:relative; grid-column:1; grid-row:1 / 3; width:34px; min-height:42px; height:100%;
+  border:1px solid rgba(var(--acc2-rgb),.40); border-radius:var(--radius-sm); overflow:hidden;
+  background:rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.55); box-shadow:inset 0 0 14px rgba(var(--acc2-rgb),.12)}
 @media (max-width:640px){
   #aug-mod{flex-direction:column}
   .augface .fbox{width:42px}
 }
-.augface .fbox .emp{font-size:15px}
-.augface .fbox img{object-position:50% 0}
-.augface .fname{grid-column:2; grid-row:1; margin-top:0; font-size:11px; color:var(--txt);
+.augface .fbox .emp{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  color:var(--dim); font-size:15px; letter-spacing:.05em}
+.augface .fbox img{width:100%; height:100%; object-fit:cover; object-position:50% 0; display:block}
+.augface .fbox.miss img{display:none}
+.augface .fbox.has .emp{display:none}
+.augface .fname{display:block; grid-column:2; grid-row:1; margin-top:0; font-size:11px; color:var(--txt);
   align-self:end; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.augface .fwhy{grid-column:2; grid-row:2; margin-top:1px; font-size:9.5px; line-height:1.35;
-  align-self:start; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+.augface .fwhy{display:-webkit-box; grid-column:2; grid-row:2; margin-top:1px; font-size:9.5px; color:var(--warn); line-height:1.35;
+  align-self:start; -webkit-line-clamp:2; -webkit-box-orient:vertical;
   overflow:hidden; text-overflow:ellipsis; text-align:left}
 /* 基础参数改成等宽卡片网格，卡片内「标题 + 满宽下拉 + 说明」竖排 */
 .pil-cards{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin-top:10px}
 .pcard{min-width:0; padding:10px 11px 9px; border:1px solid var(--card-bd, var(--line)); border-radius:var(--radius-md);
-  background:linear-gradient(160deg, rgba(var(--card-bg-rgb, var(--panel-rgb)),.45), rgba(var(--card-bg2-rgb, var(--bg-rgb)),.42));
+  background:linear-gradient(160deg, rgba(var(--card-bg-rgb, var(--panel-rgb)),.45), rgba(var(--bg-rgb),.42));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
 .pcard-hd{display:flex; align-items:center; gap:8px; margin-bottom:8px; min-height:22px}
 .pcard-hd b{font-size:11.5px; color:var(--txt); letter-spacing:.02em; white-space:nowrap}
@@ -503,7 +487,7 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 .pcard .note{margin-top:7px; min-height:0; padding:0 6px 0 2em; border:0; background:none;
   font-size:10.5px; line-height:1.65; color:var(--txt2); text-indent:0;
   overflow-wrap:anywhere}
-.pcard .note strong{color:var(--card-acc2, var(--acc2)); font-weight:600}
+.pcard .note strong{color:var(--acc2); font-weight:600}
 /* 03 / 05 互斥：同一张卡里用分段切换，不再上下各摆一组 */
 .pseg{display:inline-flex; gap:2px; margin-left:auto; padding:2px; border-radius:var(--radius-sm);
   background:rgba(var(--tab-bg-rgb, var(--sunk-rgb)),.62); border:1px solid var(--tab-bd, var(--line))}
@@ -514,24 +498,26 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 /* 04 特性区：标题栏带进度与清空 */
 .plist-hd{display:flex; align-items:center; gap:9px; margin-top:16px; padding-left:8px}
 .plist-hd b{font-size:11px; color:var(--txt2); letter-spacing:.02em}
-.plist-hd .cnt{font-family:var(--font-num); font-size:10.5px; color:var(--ph-acc, var(--acc)); font-variant-numeric:tabular-nums}
+.plist-hd .cnt{font-family:var(--font-num); font-size:10.5px; color:var(--acc); font-variant-numeric:tabular-nums}
 .plist-hd .cnt.zero{color:var(--dim)}
 .plist-hd .btn{margin-left:auto; font-size:10px; padding:3px 9px}
 /* 特性卡：宽屏三列；右上角给一个明确的勾选圈，选中点亮主色顶光 */
-#pil-func-list{grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-top:8px}
-#pil-func-list .gench-c{position:relative; padding:10px 32px 10px 11px; border-radius:var(--radius-md);
+#pil-func-list{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-top:8px}
+@media (max-width:760px){ #pil-func-list{grid-template-columns:minmax(0, 1fr)} }
+#pil-func-list .gench-c{margin-top:0; display:flex; flex-direction:column; min-width:0;
+  position:relative; padding:10px 32px 10px 11px; border-radius:var(--radius-md);
   transition:border-color .16s, box-shadow .16s}
 #pil-func-list .gench-c::after{content:''; position:absolute; right:10px; top:10px;
   width:14px; height:14px; border-radius:50%;
-  border:1.5px solid rgba(var(--card-acc-rgb, var(--acc-rgb)),.34); background:rgba(var(--bg-rgb),.55)}
-#pil-func-list .gench-c.on::after{border-color:var(--card-acc, var(--acc)); background:rgba(var(--card-acc-rgb, var(--acc-rgb)),.92);
-  box-shadow:0 0 10px -1px rgba(var(--card-acc-rgb, var(--acc-rgb)),.85)}
-#pil-func-list .gench-c.on{border-color:rgba(var(--card-acc-rgb, var(--acc-rgb)),.55);
-  background:linear-gradient(160deg, rgba(var(--card-acc-rgb, var(--acc-rgb)),.14), rgba(var(--card-bg2-rgb, var(--bg-rgb)),.55));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 0 22px -14px rgba(var(--card-acc-rgb, var(--acc-rgb)),.95)}
+  border:1.5px solid rgba(var(--acc-rgb),.34); background:rgba(var(--bg-rgb),.55)}
+#pil-func-list .gench-c.on::after{border-color:var(--acc); background:rgba(var(--acc-rgb),.92);
+  box-shadow:0 0 10px -1px rgba(var(--acc-rgb),.85)}
+#pil-func-list .gench-c.on{border-color:rgba(var(--acc-rgb),.55);
+  background:linear-gradient(160deg, rgba(var(--acc-rgb),.14), rgba(var(--bg-rgb),.55));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 0 22px -14px rgba(var(--acc-rgb),.95)}
 /* 卡内小胶囊：默认那档原来太暗，字提一档 */
-#pil-func-list .chip.sec{color:var(--txt2); border-color:rgba(var(--chip-acc2-rgb, var(--acc2-rgb)),.22);
-  background:rgba(var(--chip-acc2-rgb, var(--acc2-rgb)),.07)}
+#pil-func-list .chip.sec{color:var(--txt2); border-color:rgba(var(--acc2-rgb),.22);
+  background:rgba(var(--acc2-rgb),.07)}
 /* 底部 sticky 操作条：校验提示与两个动作永远在视野里 */
 .sticky-act{position:sticky; bottom:0; z-index:20; align-items:center; gap:9px;
   margin-top:18px; padding:11px 13px; border-radius:var(--radius-md) var(--radius-md) 0 0;
@@ -541,7 +527,7 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
   box-shadow:0 -10px 26px -18px rgba(0,0,0,.92), inset 0 1px 0 rgba(255,255,255,.05)}
 .sticky-act .note{margin:0; flex:1 1 160px; min-width:0; padding:0; border:0; background:none;
   font-size:11px; line-height:1.5; color:var(--txt2)}
-.sticky-act .note strong{color:var(--card-acc2, var(--acc2))}
+.sticky-act .note strong{color:var(--acc2)}
 .sticky-act .btn{flex:0 0 auto}
 /* 摘要条空值退暗，一眼扫出还差哪几项 */
 .pilstat b.ph{color:var(--dim); text-shadow:none}

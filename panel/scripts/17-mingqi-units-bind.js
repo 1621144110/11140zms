@@ -213,7 +213,7 @@ function mqPickOpen(cat){
   if(f) f.value = '';
   box.style.display = 'block';
   mqPickRender();
-  if(f) setTimeout(function(){ try{ f.focus(); }catch(e){} }, 30);
+  if(f) setTimeout(function(){ try{ f.focus(); }catch(e){ swallow('cap', '聚焦输入框', e); } }, 30);
 }
 function mqPickClose(){
   var box = document.getElementById('mq-pick');
@@ -408,7 +408,7 @@ function bindUnits(){
   if($('un-wb-auto')){
     $('un-wb-auto').addEventListener('change', function(){
       var on = !!$('un-wb-auto').checked;
-      try{ ZB.units.auto(on); }catch(e){}
+      try{ ZB.units.auto(on); }catch(e){ swallow('noisy', '切换单位蓝灯开关', e); }
       unitRefresh();
       toast(on ? '已开启自建单位蓝灯自动同步' : '已关闭自建单位自动同步', 'ok');
     });
@@ -433,7 +433,7 @@ function bindUnits(){
       var r = unitRun(function(){ return ZB.units.testRecruit(1); });
       if(r && r.ok){
         toast('【测试模式】已 0 CR 直入编制：「' + r.name + '」×1', 'ok');
-        try{ renderRoster(); syncFab(); }catch(e){}
+        try{ renderRoster(); syncFab(); }catch(e){ swallow('noisy', '刷新编制与浮窗', e); }
       }
     });
   }

@@ -8,7 +8,7 @@
   var REDUCED = false;
   try {
     REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  } catch (e) {}
+  } catch (e) { swallow('cap', '读取动效减弱偏好', e); }
 
   /* ---------- 1. 墨滴双主题开关（非悬浮模式放在主题胶囊左侧） ---------- */
   function initInkSwitch() {
@@ -48,7 +48,7 @@
         attributes: true,
         attributeFilter: ['data-theme'],
       });
-    } catch (e) {}
+    } catch (e) { swallow('cap', '监听主题切换', e); }
 
     syncInk();
   }
@@ -119,7 +119,7 @@
       new MutationObserver(function () {
         requestAnimationFrame(function () { syncAll(false); });
       }).observe(subnav, { attributes: true, subtree: true, attributeFilter: ['class', 'aria-selected'] });
-    } catch (e) {}
+    } catch (e) { swallow('cap', '监听二级导航变化', e); }
 
     requestAnimationFrame(function () { syncAll(false); });
   }
@@ -150,7 +150,7 @@
     try {
       new MutationObserver(function () { requestAnimationFrame(syncRail); })
         .observe(cts, { attributes: true, subtree: true, attributeFilter: ['aria-selected', 'class'] });
-    } catch (e) {}
+    } catch (e) { swallow('cap', '监听分类栏变化', e); }
     requestAnimationFrame(syncRail);
   }
 
@@ -238,7 +238,7 @@
     try {
       new MutationObserver(function () { enhanceNumberInputs(); })
         .observe(document.body, { childList: true, subtree: true });
-    } catch (e) {}
+    } catch (e) { swallow('cap', '监听界面节点变化', e); }
   }
 
   /* ---------- 5. 档位滑块气泡 (Detent Slider Bubble) ---------- */
@@ -372,7 +372,7 @@
 
     try {
       new MutationObserver(markHoldButtons).observe(document.body, { childList: true, subtree: true });
-    } catch (e) {}
+    } catch (e) { swallow('cap', '监听长按按钮挂载', e); }
     markHoldButtons();
   }
 
@@ -450,7 +450,7 @@
           void el.offsetWidth;
           el.classList.add('um-bell-ring');
         }).observe(el, { characterData: true, childList: true, subtree: true });
-      } catch (e) {}
+      } catch (e) { swallow('cap', '监听数值变动', e); }
     });
 
     var cash = document.getElementById('cash');
@@ -463,7 +463,7 @@
           void cashBox.offsetWidth;
           cashBox.classList.add('um-cash-flash');
         }).observe(cash, { characterData: true, childList: true, subtree: true });
-      } catch (e) {}
+      } catch (e) { swallow('cap', '监听资金变动', e); }
     }
   }
 

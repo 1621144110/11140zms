@@ -363,8 +363,8 @@
     writeCart({});
     writeCartFree({});
     writeCartUnit({});
-    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) {}
-    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) {}
+    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) { swallow('noisy', '同步自建单位世界书', e); }
+    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) { swallow('noisy', '同步盖亚世界书', e); }
     return { ok: true, cart: cartList() };
   }
 
@@ -422,8 +422,8 @@
     writeCart({});
     writeCartFree({});
     writeCartUnit({});
-    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) {}
-    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) {}
+    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) { swallow('noisy', '同步自建单位世界书', e); }
+    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) { swallow('noisy', '同步盖亚世界书', e); }
     // 把这一单记进「本回合购物结算」，下一张摘要会带上它；注入完成后自动清掉
     try {
       setVar('chat', VAR_CART_DONE, {

@@ -752,7 +752,7 @@ function bindGaia(){
       syncGaiaTestUi(on);
       renderGaia(); renderAug(); renderUnits(); renderBrief();
       if($('sheet') && $('sheet').classList && $('sheet').classList.contains('on') && $('sh-body') && augPickSlot){
-        try{ $('sh-body').innerHTML = augPickerBody(augPickSlot); }catch(e){}
+        try{ $('sh-body').innerHTML = augPickerBody(augPickSlot); }catch(e){ swallow('noisy', '刷新改造选件弹窗', e); }
       }
       toast(on
         ? '已开启测试模式：解除整个改造终端（星球改造 + 个人定制）的门槛、冷却与费用限制'
@@ -989,7 +989,7 @@ function bindGaia(){
         var r = gaiaCall(ZB.gaia.upgradeWar, [id, steps]);
         if(!r.ok){ toast(r.msg || '祝圣失败', 'err'); return; }
         renderGaia();
-        try{ renderUnits(); renderRoster(); renderBrief(); }catch(e){}
+        try{ renderUnits(); renderRoster(); renderBrief(); }catch(e){ swallow('noisy', '刷新联动界面', e); }
         toast('「' + r.name + '」升至 Lv.' + r.lv + '（' + r.stat + ' +' + r.pct + '%）', 'ok');
         return;
       }
@@ -998,7 +998,7 @@ function bindGaia(){
         var r2 = gaiaCall(ZB.gaia.resetWar, []);
         if(!r2.ok){ toast(r2.msg || '清零失败', 'err'); return; }
         renderGaia();
-        try{ renderUnits(); renderRoster(); renderBrief(); }catch(e){}
+        try{ renderUnits(); renderRoster(); renderBrief(); }catch(e){ swallow('noisy', '刷新联动界面', e); }
         toast('已清零战争星轮赐福', 'ok');
       }
     });
