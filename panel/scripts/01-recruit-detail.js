@@ -1,7 +1,13 @@
 /* ========================================================
-   4. 检索
+   4. 检索（事件委托，零单卡闭包分配）
    ======================================================== */
 var searchTimer = null;
+function _resetSearchFilters(){
+  $('q').value=''; $('f-work').value=''; $('f-type').value='';
+  $('f-min').value=''; $('f-max').value=''; $('f-sort').value='price-asc'; $('f-afford').checked=false;
+  state.page=0; search();
+}
+
 function bindSearch(){
   ['q','f-work','f-type','f-min','f-max','f-sort','f-afford'].forEach(function(id){
     var el = $(id);
@@ -11,11 +17,37 @@ function bindSearch(){
       else { state.page=0; search(); }
     });
   });
-  $('btn-reset').addEventListener('click', function(){
-    $('q').value=''; $('f-work').value=''; $('f-type').value='';
-    $('f-min').value=''; $('f-max').value=''; $('f-sort').value='price-asc'; $('f-afford').checked=false;
-    state.page=0; search();
-  });
+  $('btn-reset').addEventListener('click', _resetSearchFilters);
+
+  /* 事件委托：#list 与 #pager 各只挂 1 个监听，翻页/输入零重复绑定 */
+  var listEl = $('list');
+  if(listEl){
+    listEl.addEventListener('click', function(ev){
+      var resetBtn = ev.target && ev.target.closest ? ev.target.closest('#btn-empty-reset') : null;
+      if(resetBtn){ _resetSearchFilters(); return; }
+      var addBtn = ev.target && ev.target.closest ? ev.target.closest('.c-add') : null;
+      if(addBtn){
+        ev.stopPropagation();
+        ev.preventDefault();
+        addToCart(addBtn.dataset.add, 1, { bump:true });
+        return;
+      }
+      var card = ev.target && ev.target.closest ? ev.target.closest('.card') : null;
+      if(card) openDetail(Number(card.dataset.i), card);
+    });
+  }
+
+  var pagerEl = $('pager');
+  if(pagerEl){
+    pagerEl.addEventListener('click', function(ev){
+      var btn = ev.target && ev.target.closest ? ev.target.closest('button[data-p]') : null;
+      if(!btn || btn.disabled) return;
+      var pages = Number(btn.dataset.pages) || 1;
+      state.page = Math.max(0, Math.min(pages-1, state.page + Number(btn.dataset.p)));
+      search();
+      $('term').scrollIntoView({behavior:'smooth', block:'start'});
+    });
+  }
 }
 
 function currentQuery(){
@@ -34,8 +66,9 @@ function currentQuery(){
 
 function search(){
   if(!HOST_OK) return;
+  var qObj = currentQuery();
   var res;
-  try{ res = ZB.search(currentQuery()); }
+  try{ res = ZB.search(qObj); }
   catch(e){
     toast('检索失败：'+e.message,'err');
     $('s-match').textContent = 'ERR';
@@ -48,27 +81,18 @@ function search(){
   $('s-match').textContent = fmt(res.total);
   var list = $('list');
   if(!res.total){
-    // 空结果分两种：本来就没筛选 → 单位库空；筛过一轮 → 条件太窄。
-    // 后者直接把「清除全部条件」递到手上，别让人去翻抽屉。
-    var q = currentQuery();
-    var narrowed = !!(q.q || q.work || q.type || q.min != null || q.max != null || q.afford);
+    var narrowed = !!(qObj.q || qObj.work || qObj.type || qObj.min != null || qObj.max != null || qObj.afford);
     list.innerHTML = narrowed
       ? stateBlock('filtered', '没有符合条件的单位',
           '当前条件筛掉了全部单位，放宽一点再看。',
           '<button class="btn" data-clr="all" id="btn-empty-reset">清除全部条件</button>')
       : stateBlock('empty', '单位库还是空的',
           '世界书里还没解析出单位。确认《AAA异世界单位招募》已导入并勾选为全局。', '');
-    var er = $('btn-empty-reset');
-    if(er) er.addEventListener('click', function(){
-      $('q').value=''; $('f-work').value=''; $('f-type').value='';
-      $('f-min').value=''; $('f-max').value=''; $('f-sort').value='price-asc'; $('f-afford').checked=false;
-      state.page=0; search();
-    });
     $('pager').innerHTML='';
     return;
   }
 
-  var cartNames = {};
+  var cartNames = Object.create(null);
   try{
     cartSafe().items.forEach(function(it){ cartNames[it.name] = it.qty; });
   }catch(e){ swallow('noisy', 'cartSafe().items.forEach(f', e); }
@@ -98,41 +122,17 @@ function search(){
     '</div>';
   }).join('');
 
-  list.querySelectorAll('.card').forEach(function(el){
-    el.addEventListener('click', function(ev){
-      if(ev.target && ev.target.classList && ev.target.classList.contains('c-add')) return;
-      openDetail(Number(el.dataset.i), el);
-    });
-  });
-  list.querySelectorAll('.c-add').forEach(function(b){
-    b.addEventListener('click', function(ev){
-      ev.stopPropagation();
-      ev.preventDefault();
-      addToCart(b.dataset.add, 1, { bump:true });
-    });
-  });
-
-  // 页数必须用「本次请求的」pageSize 算。引擎只回 total/offset/items，
-  // 用 res.pageSize 会得到 NaN，页码永远卡在第一页。
   var pages = Math.max(1, Math.ceil(res.total/state.pageSize));
   $('pager').innerHTML =
-    '<button class="btn" '+(state.page<=0?'disabled':'')+' data-p="-1">‹ 上一页</button>'+
+    '<button class="btn" '+(state.page<=0?'disabled':'')+' data-p="-1" data-pages="'+pages+'">‹ 上一页</button>'+
     '<span>第 <b>'+(state.page+1)+'</b> / '+pages+' 页 · 共 '+fmt(res.total)+' 条</span>'+
-    '<button class="btn" '+(state.page>=pages-1?'disabled':'')+' data-p="1">下一页 ›</button>';
-  $('pager').querySelectorAll('button').forEach(function(b){
-    b.addEventListener('click', function(){
-      state.page = Math.max(0, Math.min(pages-1, state.page + Number(b.dataset.p)));
-      search();
-      $('term').scrollIntoView({behavior:'smooth', block:'start'});
-    });
-  });
+    '<button class="btn" '+(state.page>=pages-1?'disabled':'')+' data-p="1" data-pages="'+pages+'">下一页 ›</button>';
 }
 
 /* ========================================================
    5. 详情面板
    ======================================================== */
 function statBars(stats){
-  // 引擎返回的是 {属性名: 数值} 键值对象；这里同时兼容 [{k,v}] / {key,value} 形态
   var pairs = [];
   if (Array.isArray(stats)) {
     stats.forEach(function(x){
@@ -206,11 +206,8 @@ function openDetail(target, anchor){
   '</div></div>';
 
   if(d.bg) h += '<div class="sect"><h4>BRIEFING</h4><div class="prose">'+esc(d.bg)+'</div></div>';
-  // 外观参考：条目正文里贴的图片直链。地址由引擎 extractImages 清洗过，
-  // 这里再走一遍 esc 防引号截断，只认 http(s)。
   if(d.imgs && d.imgs.length){
     h += '<div class="sect"><h4>APPEARANCE <span class="dim">外观参考</span></h4>'+
-      // 只有一张图走 solo：让它按自己的比例撑满这块区域；多图还是紧凑换行
       '<div class="img-cv'+(d.imgs.length === 1 ? ' solo' : '')+'">'+d.imgs.map(function(u,k){
         return '<span class="img-box" data-k="'+k+'"><img src="'+esc(u)+'" alt="外观 '+esc(d.name)+' '+k+'" loading="lazy" referrerpolicy="no-referrer"></span>';
       }).join('')+'</div>'+
@@ -222,9 +219,6 @@ function openDetail(target, anchor){
     var wNote = wKeys.length ? ('<div class="note" style="margin-top:4px;color:var(--acc)">神国战争赐福生效中：'
       + wKeys.map(function(k){ return esc(k) + ' +' + wb[k].pct + '%(原' + fmt(wb[k].base) + ')'; }).join(' · ') + '</div>') : '';
     h += '<div class="sect"><h4>PARAMETERS</h4><div class="stats">'+statBars(d.stats)+'</div>'+wNote+'</div>';
-  }
-  if(d.body){
-    // 正文里可能含完整属性面板块，这里给结构化摘要即可
   }
   if(d.keys && d.keys.length){
     var need = d.keysNeeded || [];
@@ -238,7 +232,6 @@ function openDetail(target, anchor){
     '</div></div>';
   }
 
-  // FORMS：整个家族的形制对比表（原来的「形制图谱」整页搬到了这里）
   var av = (d.forms || []).filter(function(f){ return f.available; });
   if(av.length > 1){
     h += '<div class="sect"><h4>FORMS <span class="dim">'+av.length+' 个形制</span></h4>'+
@@ -258,13 +251,11 @@ function openDetail(target, anchor){
     '</div>';
   }
 
-  // 全文
   if(d.content){
     h += '<div class="sect"><h4>FULL RECORD</h4><div class="prose">'+esc(d.content)+'</div></div>';
   }
 
   $('sh-body').innerHTML = h;
-  // 图片真的挂了才挂 .bad：只认 error 事件，不给假成功留退路
   $('sh-body').querySelectorAll('.img-box img').forEach(function(im){
     im.addEventListener('error', function(){
       var box = im.parentNode;
@@ -280,7 +271,6 @@ function openDetail(target, anchor){
     });
   });
 
-  // 底部操作
   var L = ZB.ledger();
   var owned = L.roster.filter(function(r){ return r.name===d.name; });
   var canRecruit = i != null || !!d.custom;

@@ -39,6 +39,7 @@ function isCurrencyMat(name) {
    方便人看这个单位长什么样。这里把正文里的图片直链挑出来，
    面板只负责显示，判定和清洗都在引擎里做完。 */
 const IMG_URL_RE = /https?:\/\/[^\s"'<>，。；、！？）】」』》]+/gi;
+const IMG_MD_RE = /!\[[^\]]*\]\(\s*<?([^\s)>]+)>?\s*\)/g;
 const IMG_EXT_RE = /\.(?:png|jpe?g|gif|webp|bmp|avif|svg)(?:[?#]|$)/i;
 const IMG_HOST_RE = /^https?:\/\/(?:files\.catbox\.moe|catbox\.moe|i\.imgur\.com|imgur\.com|cdn\.discordapp\.com|media\.discordapp\.net|pbs\.twimg\.com|images\.unsplash\.com|i\.ibb\.co|ibb\.co|postimg\.cc|i\.postimg\.cc|g\.imgur\.com|pic\.uiuc\.xyz|img\.pixiv\.net|i\.pixiv\.net|raw\.githubusercontent\.com|cdn\.jsdelivr\.net|files\.slack-edge\.com|pbs\.twimg\.com)\//i;
 /* 从句尾剥掉这些：中文标点、英式右括号、超链接常带的多余尾巴。
@@ -79,40 +80,111 @@ function pushImg(out, seen, raw, force) {
   out.push(u);
 }
 
-/** 正文里所有看起来是图的 http(s) 链接，去重、保序 */
+/** 正文里所有看起来是图的 http(s) 链接，去重、保序（快路径跳过无链接条目） */
 function extractImages(text) {
-  const out = [];
-  const seen = {};
   const s = String(text || '');
-  IMG_URL_RE.lastIndex = 0;
+  const hasHttp = s.indexOf('http') >= 0 || s.indexOf('HTTP') >= 0;
+  const hasMd = s.indexOf('![') >= 0;
+  if (!hasHttp && !hasMd) return [];
+  const out = [];
+  const seen = Object.create(null);
   let m;
-  while ((m = IMG_URL_RE.exec(s))) pushImg(out, seen, m[0]);
+  if (hasHttp) {
+    IMG_URL_RE.lastIndex = 0;
+    while ((m = IMG_URL_RE.exec(s))) pushImg(out, seen, m[0]);
+  }
   // Markdown 图片语法 ![](url)：有些图床地址没有扩展名，靠这里才认得出来
-  const md = /!\[[^\]]*\]\(\s*<?([^\s)>]+)>?\s*\)/g;
-  while ((m = md.exec(s))) pushImg(out, seen, m[1], true);
+  if (hasMd) {
+    IMG_MD_RE.lastIndex = 0;
+    while ((m = IMG_MD_RE.exec(s))) pushImg(out, seen, m[1], true);
+  }
   return out;
 }
 
-/* ---------- 通用数值、深拷贝、变量读取与世界书同步工具 ---------- */
+/* ---------- 通用数值、深拷贝、变量读取缓存与世界书同步工具 ---------- */
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
 function deepClone(v) {
+  if (v == null || typeof v !== 'object') return v;
+  try {
+    if (typeof structuredClone === 'function') return structuredClone(v);
+  } catch (e) {}
   try { return JSON.parse(JSON.stringify(v)); } catch (e) { return null; }
+}
+
+/* ---------- 宿主变量包短周期读缓存 + 事务批量写 ---------- */
+const _VAR_BAG_CACHE = { chat: null, script: null };
+const _VAR_BAG_AT = { chat: 0, script: 0 };
+const _VAR_BATCH_DEPTH = { chat: 0, script: 0 };
+const _VAR_BATCH_DIRTY = { chat: false, script: false };
+const VAR_BAG_TTL_MS = 250;
+
+function invalidateVarCache(type) {
+  if (type) {
+    _VAR_BAG_CACHE[type] = null;
+    _VAR_BAG_AT[type] = 0;
+  } else {
+    _VAR_BAG_CACHE.chat = null;
+    _VAR_BAG_CACHE.script = null;
+    _VAR_BAG_AT.chat = 0;
+    _VAR_BAG_AT.script = 0;
+  }
+}
+
+function _readVarBag(type) {
+  const now = Date.now();
+  if (_VAR_BAG_CACHE[type] && (_VAR_BATCH_DEPTH[type] > 0 || (now - _VAR_BAG_AT[type]) < VAR_BAG_TTL_MS)) {
+    return _VAR_BAG_CACHE[type];
+  }
+  const bag = getVariables({ type }) || {};
+  _VAR_BAG_CACHE[type] = bag;
+  _VAR_BAG_AT[type] = now;
+  return bag;
 }
 
 /** 读取单个聊天/脚本变量（与 core/ledger.js 中的 setVar 成对） */
 function getVar(type, key, fallback) {
   try {
-    const bag = getVariables({ type });
+    const bag = _readVarBag(type);
     if (bag && bag[key] !== undefined) return bag[key];
   } catch (e) {
     swallow('invariant', '读写聊天变量', e);
   }
   return arguments.length >= 3 ? fallback : null;
 }
+
+/** 批量写变量：将事务内多次 setVar 合并为 1 次 replaceVariables */
+function batchVars(type, fn) {
+  _VAR_BATCH_DEPTH[type] = (_VAR_BATCH_DEPTH[type] || 0) + 1;
+  try {
+    return fn();
+  } finally {
+    _VAR_BATCH_DEPTH[type] -= 1;
+    if (_VAR_BATCH_DEPTH[type] === 0 && _VAR_BATCH_DIRTY[type]) {
+      _VAR_BATCH_DIRTY[type] = false;
+      const bag = _VAR_BAG_CACHE[type];
+      if (bag && typeof replaceVariables === 'function') {
+        try {
+          replaceVariables(bag, { type });
+          _VAR_BAG_AT[type] = Date.now();
+        } catch (e) {
+          invalidateVarCache(type);
+          swallow('invariant', '批量写入聊天变量', e);
+        }
+      }
+    }
+  }
+}
+
+// 切聊天时立刻清空 chat 变量缓存，避免跨聊天脏读
+try {
+  if (typeof eventOn === 'function' && typeof tavern_events !== 'undefined' && tavern_events.CHAT_CHANGED) {
+    eventOn(tavern_events.CHAT_CHANGED, () => invalidateVarCache('chat'));
+  }
+} catch (e) {}
 
 /** 宽松 JSON 解析：先原样解析，失败再修尾逗号和中文引号 */
 function parseJsonBody(body, errMsg) {

@@ -1,8 +1,5 @@
 /* ====================== AI 感知注入 ====================== */
-/* ---------- 编制摘要：一整段战役快照 ----------
-   模型每轮要的东西其实就这六样：编制、建筑、收益、余额、市值、这轮在股市上的盈亏。
-   以前股市结算是一段单独填进输入框的文案，现在它作为摘要里的一段跟着摘要在同一处注入，
-   位置 / 深度 / 顺序都跟摘要共用一套设置（面板「结算校验 → 编制摘要」）。        */
+/* ---------- 编制摘要：一整段战役快照 ---------- */
 
 const BRIEF_TAG_OPEN = '<招募书摘要>';
 const BRIEF_TAG_CLOSE = '</招募书摘要>';
@@ -24,19 +21,15 @@ function briefUnwrap(body) {
   return t.replace(/^\s+/, '').replace(/\s+$/, '');
 }
 
-/** 第一段：当前编制（只列单位；建筑归【集团建筑】，不在这里重复）。 */
+/** 第一段：当前编制（直接复用 Engine.index().byName O(1) 查找，不再每次重建全量映射）。 */
 function briefRosterPart() {
   let L = null;
   try { L = Engine.ledger(); } catch (e) { return []; }
   if (!L || !L.count) return [];
-  // 建筑类单位由集团系统单独记账，摘要里只在【集团建筑】出现一次。
-  let byName = null;
-  try {
-    byName = {};
-    Engine.index().units.forEach(function (u) { byName[u.name] = u; });
-  } catch (e) { byName = null; }
+  let idx = null;
+  try { idx = Engine.index(); } catch (e) { idx = null; }
   const isB = function (r) {
-    const u = byName ? byName[r.name] : unitByName(r.name);
+    const u = idx ? unitInIndex(idx, r.name) : unitByName(r.name);
     return !!(u && isBuilding(u));
   };
   const all = (L.roster || []).filter(function (r) { return r && (Number(r.qty) || 0) > 0; });
@@ -166,7 +159,6 @@ function clearCartDone() {
 }
 
 function briefCartPart() {
-  // 先看车里现在有什么：加进购物车就立刻出现在摘要里（还没结算也一样）。
   let live = null;
   try { live = Engine.cart.list(); } catch (e) { live = null; }
   if (live && live.count > 0 && Array.isArray(live.items) && live.items.length) {
@@ -187,7 +179,6 @@ function briefCartPart() {
     return out;
   }
 
-  // 车空了（一般就是发送时刚结算完）：显示本回合已经成交的那一单
   const r = readCartDone();
   const rows = (r && Array.isArray(r.rows)) ? r.rows.filter(x => typeof x === 'string' && x) : [];
   if (!rows.length) return [];
@@ -244,7 +235,7 @@ function briefBuildingPart() {
   return ['【集团建筑】' + bs.length + ' 种 / 合计 ' + totalQty + ' 座 · 全部部署在' + gaiaHomeLabel() + '（不在玩家当前所在的世界）'].concat(rows);
 }
 
-/** 第三段：集团收益。分红取自行情里这一轮算的钱，分销所得取自集团回合日志的最后一笔。 */
+/** 第三段：集团收益。 */
 function briefIncomePart() {
   let div = 0;
   let sold = 0;
@@ -289,7 +280,7 @@ function briefIncomePart() {
   return out;
 }
 
-/** 第四段：余额、股市市值、本回合股市盈亏。盈亏 =（现金 + 市值）−（上轮收盘现金 + 上轮收盘市值）。 */
+/** 第四段：余额、股市市值、本回合股市盈亏。 */
 function briefMoneyPart() {
   let money = 0;
   try { money = Number(readLedger().money) || 0; } catch (e) { money = 0; }
@@ -323,7 +314,7 @@ function briefMoneyPart() {
   return out;
 }
 
-/** 第五段：这一轮的股市结算。本回合真有过买卖才写，没动过就不占篇幅。 */
+/** 第五段：这一轮的股市结算。 */
 function briefStockPart() {
   let st = null;
   try { st = stockState(); } catch (e) { return []; }
@@ -335,7 +326,7 @@ function briefStockPart() {
   return ['【股市结算】'].concat(String(txt).replace(/\s+$/, '').split('\n'));
 }
 
-/** 集团仓库：已经入到手、还没卖掉的物资（含每回合新产的、按单位原价计的）。 */
+/** 集团仓库：已经入到手、还没卖掉的物资。 */
 function briefStorePart() {
   let g = null;
   try { g = readGroup(); } catch (e) { return []; }
@@ -391,12 +382,12 @@ function rosterBrief() {
       .concat(briefStockPart())
       .concat(briefGaiaPart())
       .concat(briefAugPart())
-  .concat(briefGunPart())
-  .concat(briefPillarPart())
-  .concat(briefCrestPart())
-  .concat(briefMingqiPart())
-  .concat(unitBrief())
-  .concat(briefFxPart());
+      .concat(briefGunPart())
+      .concat(briefPillarPart())
+      .concat(briefCrestPart())
+      .concat(briefMingqiPart())
+      .concat(unitBrief())
+      .concat(briefFxPart());
     if (!parts.length) return '';
     return briefWrap(parts.join('\n'));
   } catch (e) {
@@ -404,9 +395,6 @@ function rosterBrief() {
   }
 }
 
-/* 关键词扫描那条路：只喂给世界书扫描器、不进模型上下文。
-   它与「摘要在不在上下文」无关，所以不受 inject 开关影响——
-   关掉摘要只是不让模型看到编制表，该点亮的条目还得点亮。 */
 function setKeysPrompt(text) {
   const body = text || '';
   const ctx = stContext();
@@ -437,7 +425,6 @@ function setKeysPrompt(text) {
 
 eventOn(tavern_events.GENERATION_AFTER_COMMANDS, () => {
   try {
-    // 发送消息即结算：车里有东西就整单买入、入编、清车（允许透支），再拼这一轮的摘要
     try { if (Engine.cart.autoSettle()) emitPanelRefresh(); } catch(e){ swallow('noisy', '刷新界面', e); }
     try {
       if (typeof cpCapture === 'function' && typeof cpChatTip === 'function') {
@@ -449,17 +436,12 @@ eventOn(tavern_events.GENERATION_AFTER_COMMANDS, () => {
 
     if (!Engine.settings().inject) { withdrawBrief(); return; }
     const s = briefState();
-    // 编制为空 / 摘要被清空：把上一轮挂着的撤掉，别让模型继续看到旧底账
     if (!s.text) { withdrawBrief(); return; }
     const r = injectBrief(s);
-    // 摘要进了上下文，购物结算这条一次性信息就用完了
     if (r && r.ok) clearCartDone();
   } catch(e){ swallow('noisy', '刷新界面', e); }
 });
 
-/* ---------- 摘要状态 / 保存 ---------- */
-/* 面板上显示的就是这段：text 优先用自定义的那份，否则给自动生成的。
-   custom 单独带出来，面板据此标「自动 / 自定义」。 */
 function briefState() {
   const S = readSettings();
   const b = S.brief;
@@ -483,7 +465,6 @@ function briefState() {
   };
 }
 
-/* 只改传进来的字段，别的原样保留；正文传空串＝回到每轮自动生成 */
 function briefSave(patch) {
   const o = patch && typeof patch === 'object' ? patch : {};
   const S = readSettings();
@@ -501,7 +482,6 @@ function briefSave(patch) {
   return briefState();
 }
 
-/* 恢复自动：正文清空，位置/深度/顺序/身份保持用户当前的选择 */
 function briefReset() {
   const S = readSettings();
   const cur = S.brief || readBrief(null);
@@ -512,10 +492,6 @@ function briefReset() {
   return briefState();
 }
 
-/* ---------- 真正把摘要塞进上下文 ---------- */
-
-/* 换过顺序 / 关掉注入之后，旧 id 的那段还挂在酒馆里（同一聊天内不会自己消失），
-   不清掉会出现「两份摘要」。只清本脚本自己的前缀，别人的注入不碰。 */
 function clearBriefPrompts(keep) {
   let n = 0;
   try {
@@ -530,10 +506,6 @@ function clearBriefPrompts(keep) {
   return n;
 }
 
-/* 返回这次实际走了哪条路，面板和离线测试都能查：
-   via='st'      → setExtensionPrompt（位置 0/1/2/-1、深度、role 全支持）
-   via='helper'  → 老宿主只有 injectPrompts（只支持 in_chat / none）时的退路
-   via='none'    → 宿主两样都没有，这次没注入成功 */
 function injectBrief(st) {
   const s = st || briefState();
   const pos = BRIEF_POS[s.pos] != null ? BRIEF_POS[s.pos] : BRIEF_POS.in_chat;
@@ -567,9 +539,6 @@ function injectBrief(st) {
       should_scan: out.scan,
     }], { once: true });
     out.ok = true; out.via = 'helper';
-    /* 退路只有 in_chat / none 两档，位置 0 与 2 在这里必然被压成 in_chat。
-       这不是 bug 而是该 API 的固有形状，但必须让人看得见——否则用户以为选了
-       「提示词内」，实际进的是「对话中」。 */
     if (s.pos === 'in_prompt' || s.pos === 'before') {
       out.degraded = true;
       out.effectivePos = 'in_chat';
@@ -581,7 +550,6 @@ function injectBrief(st) {
   return out;
 }
 
-/** 记下这一档位置刚才实际发生了什么，供能力探针与实际验收清单回溯。 */
 function recordBriefProbe(posId, out) {
   if (!posId) return;
   BRIEF_PROBE[posId] = {
@@ -595,7 +563,6 @@ function recordBriefProbe(posId, out) {
   };
 }
 
-/* 关掉注入 / 编制清空时撤掉已经挂上去的那段（否则它在同一聊天里会一直生效） */
 function withdrawBrief() {
   const b = readSettings().brief;
   const n = clearBriefPrompts('');

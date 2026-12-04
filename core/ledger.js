@@ -35,7 +35,7 @@ function bumpDrawn(L, name, delta) {
 }
 
 /**
- * 写一个变量。
+ * 写一个变量（与 core/util.js 的变量包缓存与 batchVars 联动）。
  *
  * 这里必须用 replaceVariables —— insertOrAssignVariables 是「读出来 → lodash 深合并 → 写回去」，
  * 深合并意味着写成 `{}` 或删掉某个键都不会真的删掉旧值：购物车清空后仍然有点击无反应、编制清空后
@@ -43,16 +43,25 @@ function bumpDrawn(L, name, delta) {
  */
 function setVar(type, key, value) {
   try {
-    const bag = getVariables({ type }) || {};
+    const bag = _readVarBag(type);
     // 写之前按该存储当前版本套形状：ver 1 原样裸写（与 v3.4.2 逐字节一致），
     // 以后某条存储提到 ver 2 时，这里自动打上 { schemaVersion, data } 信封。
     bag[key] = wrapStore(key, value);
+    _VAR_BAG_AT[type] = Date.now();
+    if (_VAR_BATCH_DEPTH[type] > 0) {
+      _VAR_BATCH_DIRTY[type] = true;
+      return true;
+    }
     if (typeof replaceVariables === 'function') {
       replaceVariables(bag, { type });
       return true;
     }
-  } catch(e){ swallow('invariant', '读写聊天变量', e); }
+  } catch(e){
+    invalidateVarCache(type);
+    swallow('invariant', '读写聊天变量', e);
+  }
   try {
+    invalidateVarCache(type);
     insertOrAssignVariables({ [key]: wrapStore(key, value) }, { type });
     return false;
   } catch(e){ swallow('invariant', '读写聊天变量', e); }

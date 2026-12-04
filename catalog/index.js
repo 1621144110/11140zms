@@ -1,3 +1,7 @@
+const ZH_COLLATOR = typeof Intl !== 'undefined' && Intl.Collator
+  ? new Intl.Collator('zh')
+  : { compare: (a, b) => String(a).localeCompare(String(b), 'zh') };
+
 function isUnitEntry(e) {
   if (!e || e.enabled === false) return false;
   const nm = clean(e.name);
@@ -52,76 +56,125 @@ function splitEntryName(raw) {
 
 function assemble(units, rules) {
   const forms = ['原版'].concat(FORM_SUFFIXES);
-  units.forEach((u, i) => { u.i = i; });
+  const formRank = new Map();
+  for (let i = 0; i < forms.length; i++) formRank.set(forms[i], i);
 
-  const works = Array.from(new Set(units.map(u => u.work))).sort((a, b) => a.localeCompare(b, 'zh'));
-  const types = Array.from(new Set(units.map(u => u.type))).sort((a, b) => a.localeCompare(b, 'zh'));
-
+  const workSet = new Set();
+  const typeSet = new Set();
   const famMap = new Map();
-  units.forEach((u, i) => {
-    const key = u.work + '|' + u.family;
-    if (!famMap.has(key)) famMap.set(key, { key: key, name: u.family, work: u.work, forms: [] });
-    famMap.get(key).forms.push(i);
-  });
-
-  const families = Array.from(famMap.values());
-  for (const f of families) {
-    f.forms.sort((a, b) => forms.indexOf(units[a].form) - forms.indexOf(units[b].form));
-    const orig = f.forms.find(i => units[i].form === '原版');
-    const prices = f.forms.map(i => units[i].price).filter(p => p != null);
-    f.price = orig != null ? units[orig].price : (prices.length ? Math.min.apply(null, prices) : null);
-    f.formList = f.forms.map(i => units[i].form);
-    f.tags = Array.from(new Set(f.forms.map(i => {
-      const u = units[i];
-      return u.work + ' ' + u.family + ' ' + u.type + ' ' + u.sub + ' ' + (u.rank || '') + ' ' + u.bg + ' ' + (u.keys || []).join(' ');
-    }))).join(' ').toLowerCase();
-  }
-
-  const hay = units.map(u =>
-    (u.name + ' ' + u.work + ' ' + u.family + ' ' + u.type + ' ' + u.sub + ' ' + (u.rank || '') + ' '
-      + (u.bg || '') + ' ' + (u.keys || []).join(' ')).toLowerCase()
-  );
-
-  /* 按名字 / 按 uid 的两张查找表。
-     原来「拿名字找单位」全靠 units.find(...) 线性扫，而这个动作遍布进货、编制、
-     对战、关键词扫描各处，几千个单位时一次点击要扫几遍。这里建一次表，后面 O(1)。
-
-     两个刻意的保守选择：
-     1. 同名只留第一条。units 里同一个名字可能有多条形制，原来的 find 返回的
-        是最先出现的那条——Map 用 has 判一下就复刻了这个语义，不会悄悄换人。
-     2. 只是「额外的索引」，units 数组本身一个字段都没动，所有按 units 遍历的
-        旧代码照旧。真要回退，把这些 Map 从返回值里去掉即可。 */
   const byName = new Map();
   const byUid = new Map();
-  units.forEach(u => {
+  const baseUnits = [];
+  const hay = new Array(units.length);
+  const py = new Array(units.length);
+  const pyCache = new Map();
+  const pyCached = s => {
+    let v = pyCache.get(s);
+    if (!v) { v = pyOf(s); pyCache.set(s, v); }
+    return v;
+  };
+
+  let formUnitCount = 0;
+  for (let i = 0; i < units.length; i++) {
+    const u = units[i];
+    u.i = i;
+    workSet.add(u.work);
+    typeSet.add(u.type);
+    if (u.form === '原版') baseUnits.push(u);
+    else formUnitCount++;
+
+    const key = u.work + '|' + u.family;
+    u._famKey = key;
+    let fam = famMap.get(key);
+    if (!fam) {
+      fam = { key: key, name: u.family, work: u.work, forms: [] };
+      famMap.set(key, fam);
+    }
+    fam.forms.push(i);
+
     if (u.name != null && !byName.has(u.name)) byName.set(u.name, u);
     if (u.uid != null && !byUid.has(u.uid)) byUid.set(u.uid, u);
-  });
 
-  // 拼音索引：名称、作品、家族各存一份全拼与首字母。检索时只在查询串
-  // 全是字母数字时才启用，中文查询完全走原来的 hay。
-  const py = units.map(u => {
-    const n = pyOf(u.name), w = pyOf(u.work), f = pyOf(u.family);
-    return {
+    hay[i] = (u.name + ' ' + u.work + ' ' + u.family + ' ' + u.type + ' ' + u.sub + ' '
+      + (u.rank || '') + ' ' + (u.bg || '') + ' ' + (u.keys || []).join(' ')).toLowerCase();
+
+    const n = pyOf(u.name), w = pyCached(u.work), f = pyCached(u.family);
+    py[i] = {
       full: n.full + '|' + w.full + '|' + f.full,
       ini: n.ini + '|' + w.ini + '|' + f.ini,
     };
+  }
+
+  const works = Array.from(workSet).sort(ZH_COLLATOR.compare);
+  const types = Array.from(typeSet).sort(ZH_COLLATOR.compare);
+  const families = Array.from(famMap.values());
+  const famN = Object.create(null);
+  const multiFamilies = [];
+
+  for (let fi = 0; fi < families.length; fi++) {
+    const f = families[fi];
+    if (f.forms.length > 1) {
+      f.forms.sort((a, b) => (formRank.get(units[a].form) ?? 99) - (formRank.get(units[b].form) ?? 99));
+    }
+    let origPrice = null;
+    let minPrice = Infinity;
+    const formList = new Array(f.forms.length);
+    const tagSet = new Set();
+    for (let j = 0; j < f.forms.length; j++) {
+      const u = units[f.forms[j]];
+      formList[j] = u.form;
+      if (origPrice == null && u.form === '原版') origPrice = u.price;
+      if (u.price != null && u.price < minPrice) minPrice = u.price;
+      tagSet.add(u.work + ' ' + u.family + ' ' + u.type + ' ' + u.sub + ' ' + (u.rank || '') + ' ' + u.bg + ' ' + (u.keys || []).join(' '));
+    }
+    f.price = origPrice != null ? origPrice : (minPrice < Infinity ? minPrice : null);
+    f.formList = formList;
+    f.tags = Array.from(tagSet).join(' ').toLowerCase();
+    famN[f.key] = f.forms.length;
+    if (formList.length > 1 || formList[0] !== '原版') multiFamilies.push(f);
+  }
+  multiFamilies.sort((a, b) => (a.price == null ? Infinity : a.price) - (b.price == null ? Infinity : b.price));
+
+  for (let i = 0; i < units.length; i++) {
+    units[i]._formN = famN[units[i]._famKey] || 1;
+  }
+
+  /* 预排序池 + 按作品倒排索引：searchIndex 查询时零 .sort()，翻页与筛选达百倍提速 */
+  const makeSorted = arr => ({
+    'price-asc': arr.slice().sort((a, b) => a.price - b.price),
+    'price-desc': arr.slice().sort((a, b) => b.price - a.price),
+    'power-desc': arr.slice().sort((a, b) => b.power - a.power),
+    'name': arr.slice().sort((a, b) => ZH_COLLATOR.compare(a.name, b.name)),
   });
+  const sortedBase = makeSorted(baseUnits);
+  const sortedAll = makeSorted(units);
+
+  const byWorkBase = Object.create(null);
+  for (let wi = 0; wi < works.length; wi++) {
+    byWorkBase[works[wi]] = { 'price-asc': [], 'price-desc': [], 'power-desc': [], 'name': [] };
+  }
+  const sortKeys = ['price-asc', 'price-desc', 'power-desc', 'name'];
+  for (let sk = 0; sk < sortKeys.length; sk++) {
+    const sKey = sortKeys[sk];
+    const arr = sortedBase[sKey];
+    for (let i = 0; i < arr.length; i++) {
+      const bucket = byWorkBase[arr[i].work];
+      if (bucket) bucket[sKey].push(arr[i]);
+    }
+  }
 
   return {
     units: units, families: families, works: works, types: types, forms: forms, rules: rules,
     hay: hay, py: py, byName: byName, byUid: byUid,
+    byFamilyKey: famMap, famN: famN, multiFamilies: multiFamilies,
+    sortedBase: sortedBase, sortedAll: sortedAll, byWorkBase: byWorkBase,
+    metaCounts: { familyCount: multiFamilies.length, formUnitCount: formUnitCount },
   };
 }
 
 /**
  * 按名字取单位——「拿名字找单位」这件事全项目有十几处（进货、编制、对战、
  * 关键词扫描），统一走这里。
- *
- * 索引里有 byName 就直接查表（O(1)）；没有就走原来的线性扫描。后者是给
- * 「手搓一份索引对象」的测试用的：那些对象没有 byName，行为必须与原来一致。
- * 表存在时不再回退线性扫——表是从 units 一次建成的，两者不会不同步，
- * 而每次找不到都全表扫一遍，正好把优化花掉（自定义单位就不在世界书里）。
  */
 function unitInIndex(d, name) {
   if (!d || !Array.isArray(d.units)) return null;

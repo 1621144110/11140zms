@@ -1,6 +1,7 @@
 /* ==========================================================================
    UI Moments · 交互微动效与原创加载器增强层 (guanmo-ai/ui-moments, MIT License)
    12 项渐进增强交互控件 + 8 款原创纯 CSS 加载动效，完整适配双旗舰主题
+   性能优化：单 rAF 批处理 addedNodes 观察器 + 缓存 Rect 的 rAF 微光 + 零同步回流
    ========================================================================== */
 (function () {
   'use strict';
@@ -8,11 +9,18 @@
   var REDUCED = false;
   try {
     REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  } catch (e) { swallow('cap', '读取动效减弱偏好', e); }
+  } catch (e) {}
+
+  function restartAnimClass(el, cls) {
+    if (!el || REDUCED) return;
+    el.classList.remove(cls);
+    requestAnimationFrame(function () {
+      if (el.isConnected) el.classList.add(cls);
+    });
+  }
 
   /* ---------- 1. 墨滴双主题开关（非悬浮模式放在主题胶囊左侧） ---------- */
   function initInkSwitch() {
-    // 悬浮窗模式下由外壳标题栏在主题芯片左侧原生渲染，面板内部不再重复插入
     if (window.__ZB_FLOAT__) return;
     var thmBox = document.querySelector('.hd .thm');
     if (!thmBox || document.getElementById('umInkTheme')) return;
@@ -27,7 +35,6 @@
     sw.innerHTML = '<span class="um-ink-fill" aria-hidden="true"></span>'
       + '<span class="um-ink-knob" aria-hidden="true"></span>';
 
-    // 插入到主题按钮的左侧
     thmBox.parentNode.insertBefore(sw, thmBox);
 
     function syncInk() {
@@ -48,7 +55,7 @@
         attributes: true,
         attributeFilter: ['data-theme'],
       });
-    } catch (e) { swallow('cap', '监听主题切换', e); }
+    } catch (e) {}
 
     syncInk();
   }
@@ -83,9 +90,7 @@
     subg.classList.add('um-has-leaf');
 
     if (animate && !REDUCED) {
-      leaf.classList.remove('flipping');
-      void leaf.offsetWidth;
-      leaf.classList.add('flipping');
+      restartAnimClass(leaf, 'flipping');
     }
   }
 
@@ -93,35 +98,41 @@
     var subnav = document.querySelector('.subnav');
     if (!subnav) return;
 
-    function syncAll(animate) {
-      var groups = subnav.querySelectorAll('.subg');
-      for (var i = 0; i < groups.length; i++) {
-        if (groups[i].classList.contains('on')) syncSubgLeaf(groups[i], animate);
-      }
+    var rafId = 0;
+    var wantAnimate = false;
+    function scheduleSync(animate) {
+      if (animate) wantAnimate = true;
+      if (rafId) return;
+      rafId = requestAnimationFrame(function () {
+        var anim = wantAnimate;
+        rafId = 0;
+        wantAnimate = false;
+        var groups = subnav.querySelectorAll('.subg');
+        for (var i = 0; i < groups.length; i++) {
+          if (groups[i].classList.contains('on')) syncSubgLeaf(groups[i], anim);
+        }
+      });
     }
 
     subnav.addEventListener('click', function (ev) {
       var tab = ev.target && ev.target.closest ? ev.target.closest('.tab') : null;
       if (!tab) return;
-      requestAnimationFrame(function () { syncAll(true); });
+      scheduleSync(true);
     });
 
     var cts = document.getElementById('cts');
     if (cts) {
-      cts.addEventListener('click', function () {
-        requestAnimationFrame(function () { syncAll(false); });
-      });
+      cts.addEventListener('click', function () { scheduleSync(false); });
     }
 
-    window.addEventListener('resize', function () { syncAll(false); });
+    window.addEventListener('resize', function () { scheduleSync(false); }, { passive: true });
 
     try {
-      new MutationObserver(function () {
-        requestAnimationFrame(function () { syncAll(false); });
-      }).observe(subnav, { attributes: true, subtree: true, attributeFilter: ['class', 'aria-selected'] });
-    } catch (e) { swallow('cap', '监听二级导航变化', e); }
+      new MutationObserver(function () { scheduleSync(false); })
+        .observe(subnav, { attributes: true, subtree: true, attributeFilter: ['class', 'aria-selected'] });
+    } catch (e) {}
 
-    requestAnimationFrame(function () { syncAll(false); });
+    scheduleSync(false);
   }
 
   /* ---------- 3. 左侧主导航磁吸光轨 (Magnetic Rail Indicator) ---------- */
@@ -133,25 +144,30 @@
     ind.setAttribute('aria-hidden', 'true');
     cts.appendChild(ind);
 
-    function syncRail() {
-      var active = cts.querySelector('.ctr[aria-selected="true"]') || cts.querySelector('.ctr.on');
-      if (!active || active.offsetHeight <= 0) {
-        ind.classList.remove('ready');
-        return;
-      }
-      var pad = Math.round(active.offsetHeight * 0.22);
-      ind.style.setProperty('--um-ry', (active.offsetTop + pad) + 'px');
-      ind.style.setProperty('--um-rh', Math.max(14, active.offsetHeight - pad * 2) + 'px');
-      ind.classList.add('ready');
+    var rafId = 0;
+    function scheduleRail() {
+      if (rafId) return;
+      rafId = requestAnimationFrame(function () {
+        rafId = 0;
+        var active = cts.querySelector('.ctr[aria-selected="true"]') || cts.querySelector('.ctr.on');
+        if (!active || active.offsetHeight <= 0) {
+          ind.classList.remove('ready');
+          return;
+        }
+        var pad = Math.round(active.offsetHeight * 0.22);
+        ind.style.setProperty('--um-ry', (active.offsetTop + pad) + 'px');
+        ind.style.setProperty('--um-rh', Math.max(14, active.offsetHeight - pad * 2) + 'px');
+        ind.classList.add('ready');
+      });
     }
 
-    cts.addEventListener('click', function () { requestAnimationFrame(syncRail); });
-    window.addEventListener('resize', syncRail);
+    cts.addEventListener('click', scheduleRail);
+    window.addEventListener('resize', scheduleRail, { passive: true });
     try {
-      new MutationObserver(function () { requestAnimationFrame(syncRail); })
+      new MutationObserver(scheduleRail)
         .observe(cts, { attributes: true, subtree: true, attributeFilter: ['aria-selected', 'class'] });
-    } catch (e) { swallow('cap', '监听分类栏变化', e); }
-    requestAnimationFrame(syncRail);
+    } catch (e) {}
+    scheduleRail();
   }
 
   /* ---------- 4. 滚轮步进器 (Odometer Stepper) ---------- */
@@ -170,75 +186,71 @@
     if (next > max) next = max;
     if (String(next) === String(inp.value)) return;
     inp.value = String(next);
-    if (!REDUCED) {
-      inp.classList.remove('um-step-bump');
-      void inp.offsetWidth;
-      inp.classList.add('um-step-bump');
-    }
+    restartAnimClass(inp, 'um-step-bump');
     inp.dispatchEvent(new Event('input', { bubbles: true }));
     inp.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
-  function enhanceNumberInputs() {
-    var list = document.querySelectorAll('input[type="number"]');
-    for (var i = 0; i < list.length; i++) {
-      var inp = list[i];
-      if (inp.getAttribute('data-um-step') === '1' || inp.getAttribute('data-um-step') === 'off') continue;
-      if (inp.closest && inp.closest('.um-step-wrap')) continue;
-      if (!inp.parentNode) continue;
+  function enhanceSingleNumberInput(inp) {
+    if (!inp || inp.tagName !== 'INPUT' || inp.type !== 'number') return;
+    if (inp.getAttribute('data-um-step') === '1' || inp.getAttribute('data-um-step') === 'off') return;
+    if (inp.closest && inp.closest('.um-step-wrap')) return;
+    if (!inp.parentNode) return;
 
-      inp.setAttribute('data-um-step', '1');
-      var wrap = document.createElement('span');
-      wrap.className = 'um-step-wrap';
+    inp.setAttribute('data-um-step', '1');
+    var wrap = document.createElement('span');
+    wrap.className = 'um-step-wrap';
 
-      var minus = document.createElement('button');
-      minus.type = 'button';
-      minus.className = 'um-step-btn';
-      minus.setAttribute('aria-label', '减少');
-      minus.textContent = '−';
+    var minus = document.createElement('button');
+    minus.type = 'button';
+    minus.className = 'um-step-btn';
+    minus.setAttribute('aria-label', '减少');
+    minus.textContent = '−';
 
-      var plus = document.createElement('button');
-      plus.type = 'button';
-      plus.className = 'um-step-btn';
-      plus.setAttribute('aria-label', '增加');
-      plus.textContent = '+';
+    var plus = document.createElement('button');
+    plus.type = 'button';
+    plus.className = 'um-step-btn';
+    plus.setAttribute('aria-label', '增加');
+    plus.textContent = '+';
 
-      inp.parentNode.insertBefore(wrap, inp);
-      wrap.appendChild(minus);
-      wrap.appendChild(inp);
-      wrap.appendChild(plus);
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(minus);
+    wrap.appendChild(inp);
+    wrap.appendChild(plus);
 
-      (function (target, btnM, btnP) {
-        function bindRepeat(btn, dir) {
-          var t1 = 0, t2 = 0;
-          function stop() {
-            clearTimeout(t1); clearInterval(t2);
-            t1 = 0; t2 = 0;
-          }
-          btn.addEventListener('pointerdown', function (ev) {
-            if (ev.button !== 0 && ev.pointerType === 'mouse') return;
-            ev.preventDefault();
-            stepInput(target, dir);
-            t1 = setTimeout(function () {
-              t2 = setInterval(function () { stepInput(target, dir); }, 75);
-            }, 340);
-          });
-          btn.addEventListener('pointerup', stop);
-          btn.addEventListener('pointerleave', stop);
-          btn.addEventListener('pointercancel', stop);
+    (function (target, btnM, btnP) {
+      function bindRepeat(btn, dir) {
+        var t1 = 0, t2 = 0;
+        function stop() {
+          clearTimeout(t1); clearInterval(t2);
+          t1 = 0; t2 = 0;
         }
-        bindRepeat(btnM, -1);
-        bindRepeat(btnP, 1);
-      })(inp, minus, plus);
-    }
+        btn.addEventListener('pointerdown', function (ev) {
+          if (ev.button !== 0 && ev.pointerType === 'mouse') return;
+          ev.preventDefault();
+          stepInput(target, dir);
+          t1 = setTimeout(function () {
+            t2 = setInterval(function () { stepInput(target, dir); }, 75);
+          }, 340);
+        });
+        btn.addEventListener('pointerup', stop);
+        btn.addEventListener('pointerleave', stop);
+        btn.addEventListener('pointercancel', stop);
+      }
+      bindRepeat(btnM, -1);
+      bindRepeat(btnP, 1);
+    })(inp, minus, plus);
   }
 
-  function initOdometerSteppers() {
-    enhanceNumberInputs();
-    try {
-      new MutationObserver(function () { enhanceNumberInputs(); })
-        .observe(document.body, { childList: true, subtree: true });
-    } catch (e) { swallow('cap', '监听界面节点变化', e); }
+  function enhanceNumberInputsIn(root) {
+    if (!root || root.nodeType !== 1) return;
+    if (root.tagName === 'INPUT' && root.type === 'number') {
+      enhanceSingleNumberInput(root);
+      return;
+    }
+    if (!root.querySelectorAll) return;
+    var list = root.querySelectorAll('input[type="number"]:not([data-um-step])');
+    for (var i = 0; i < list.length; i++) enhanceSingleNumberInput(list[i]);
   }
 
   /* ---------- 5. 档位滑块气泡 (Detent Slider Bubble) ---------- */
@@ -289,6 +301,26 @@
     return (btn.classList.contains('red') || btn.classList.contains('danger')) && DANGER_TEXT_RE.test(text);
   }
 
+  function markSingleHoldButton(btn) {
+    if (!isHoldTarget(btn)) return;
+    btn.classList.add('um-hold');
+    if (!btn.getAttribute('data-um-titled')) {
+      var oldTitle = btn.getAttribute('title') || '';
+      btn.setAttribute('title', oldTitle ? (oldTitle + '（长按确认）') : '长按 0.5 秒确认执行');
+      btn.setAttribute('data-um-titled', '1');
+    }
+  }
+
+  function markHoldButtonsIn(root) {
+    if (!root || root.nodeType !== 1) return;
+    if (root.matches && root.matches('.btn.red, .btn.danger, [data-um-hold="on"]')) {
+      markSingleHoldButton(root);
+    }
+    if (!root.querySelectorAll) return;
+    var btns = root.querySelectorAll('.btn.red:not(.um-hold), .btn.danger:not(.um-hold), [data-um-hold="on"]:not(.um-hold)');
+    for (var i = 0; i < btns.length; i++) markSingleHoldButton(btns[i]);
+  }
+
   function showHoldTip(btn, msg) {
     var old = document.querySelector('.um-hold-tip');
     if (old && old.parentNode) old.parentNode.removeChild(old);
@@ -304,20 +336,6 @@
 
   function initHoldConfirm() {
     var active = null;
-
-    function markHoldButtons() {
-      var btns = document.querySelectorAll('.btn.red, .btn.danger, [data-um-hold="on"]');
-      for (var i = 0; i < btns.length; i++) {
-        if (isHoldTarget(btns[i])) {
-          btns[i].classList.add('um-hold');
-          if (!btns[i].getAttribute('data-um-titled')) {
-            var oldTitle = btns[i].getAttribute('title') || '';
-            btns[i].setAttribute('title', oldTitle ? (oldTitle + '（长按确认）') : '长按 0.5 秒确认执行');
-            btns[i].setAttribute('data-um-titled', '1');
-          }
-        }
-      }
-    }
 
     function cancelHold(showHint) {
       if (!active) return;
@@ -369,11 +387,59 @@
       ev.stopImmediatePropagation();
       showHoldTip(btn, '请长按 0.5 秒确认');
     }, true);
+  }
 
+  /* ---------- 统一单 Observer + rAF 批处理（替代双全文档扫描） ---------- */
+  var _umSuppressMo = false;
+  var _umPendingNodes = typeof Set === 'function' ? new Set() : null;
+  var _umMoRaf = 0;
+
+  function flushDomEnhancements() {
+    _umMoRaf = 0;
+    if (!_umPendingNodes || !_umPendingNodes.size) return;
+    var roots = Array.from(_umPendingNodes);
+    _umPendingNodes.clear();
+    _umSuppressMo = true;
     try {
-      new MutationObserver(markHoldButtons).observe(document.body, { childList: true, subtree: true });
-    } catch (e) { swallow('cap', '监听长按按钮挂载', e); }
-    markHoldButtons();
+      for (var i = 0; i < roots.length; i++) {
+        var root = roots[i];
+        if (!root || root.nodeType !== 1 || !root.isConnected) continue;
+        enhanceNumberInputsIn(root);
+        markHoldButtonsIn(root);
+      }
+    } finally {
+      _umSuppressMo = false;
+    }
+  }
+
+  function initUnifiedDomObserver() {
+    _umSuppressMo = true;
+    try {
+      enhanceNumberInputsIn(document.body);
+      markHoldButtonsIn(document.body);
+    } finally {
+      _umSuppressMo = false;
+    }
+    if (!_umPendingNodes) return;
+    try {
+      new MutationObserver(function (mutations) {
+        if (_umSuppressMo) return;
+        for (var i = 0; i < mutations.length; i++) {
+          var added = mutations[i].addedNodes;
+          for (var j = 0; j < added.length; j++) {
+            var n = added[j];
+            if (!n || n.nodeType !== 1) continue;
+            if (typeof SVGElement !== 'undefined' && n instanceof SVGElement) continue;
+            var cls = n.className;
+            if (typeof cls === 'string' && cls.indexOf('um-') >= 0) continue;
+            _umPendingNodes.add(n);
+          }
+        }
+        if (_umPendingNodes.size && !_umMoRaf) {
+          _umMoRaf = requestAnimationFrame(flushDomEnhancements);
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    } catch (e) {}
   }
 
   /* ---------- 7. 星芒粒子爆发 & 纸飞机发送 & 复制态变 ---------- */
@@ -438,19 +504,16 @@
     });
   }
 
-  /* ---------- 8. 通知铃角标轻摇 & 余额脉冲跳动 ---------- */
+  /* ---------- 8. 通知铃角标轻摇 & 余额脉冲跳动（零强制回流） ---------- */
   function initBadgeAndCashMotion() {
     ['cart-n', 'grp-n', 'ga-n'].forEach(function (id) {
       var el = document.getElementById(id);
       if (!el) return;
       try {
         new MutationObserver(function () {
-          if (REDUCED) return;
-          el.classList.remove('um-bell-ring');
-          void el.offsetWidth;
-          el.classList.add('um-bell-ring');
+          restartAnimClass(el, 'um-bell-ring');
         }).observe(el, { characterData: true, childList: true, subtree: true });
-      } catch (e) { swallow('cap', '监听数值变动', e); }
+      } catch (e) {}
     });
 
     var cash = document.getElementById('cash');
@@ -458,26 +521,46 @@
     if (cash && cashBox) {
       try {
         new MutationObserver(function () {
-          if (REDUCED) return;
-          cashBox.classList.remove('um-cash-flash');
-          void cashBox.offsetWidth;
-          cashBox.classList.add('um-cash-flash');
+          restartAnimClass(cashBox, 'um-cash-flash');
         }).observe(cash, { characterData: true, childList: true, subtree: true });
-      } catch (e) { swallow('cap', '监听资金变动', e); }
+      } catch (e) {}
     }
   }
 
-  /* ---------- 9. 卡片磁吸微光 (Card Magnetic Sheen) ---------- */
+  /* ---------- 9. 卡片磁吸微光 (缓存 Rect + rAF 节流，消除 60-144Hz 布局抖动) ---------- */
   function initCardSheen() {
     if (REDUCED) return;
+    var activeCard = null;
+    var activeRect = null;
+    var pendingX = 0;
+    var pendingY = 0;
+    var rafId = 0;
+
+    function invalidateRect() { activeRect = null; }
+    window.addEventListener('scroll', invalidateRect, { passive: true, capture: true });
+    window.addEventListener('resize', invalidateRect, { passive: true });
+
     document.addEventListener('pointermove', function (ev) {
       if (ev.pointerType !== 'mouse') return;
       var card = ev.target && ev.target.closest ? ev.target.closest('.card, .wk-card, .box') : null;
-      if (!card) return;
-      var r = card.getBoundingClientRect();
-      card.classList.add('um-sheen');
-      card.style.setProperty('--um-mx', Math.round(ev.clientX - r.left) + 'px');
-      card.style.setProperty('--um-my', Math.round(ev.clientY - r.top) + 'px');
+      if (!card) { activeCard = null; activeRect = null; return; }
+      if (card !== activeCard) {
+        activeCard = card;
+        activeRect = card.getBoundingClientRect();
+        if (!card.classList.contains('um-sheen')) card.classList.add('um-sheen');
+      } else if (!activeRect) {
+        activeRect = card.getBoundingClientRect();
+      }
+      pendingX = Math.round(ev.clientX - activeRect.left);
+      pendingY = Math.round(ev.clientY - activeRect.top);
+      if (!rafId) {
+        rafId = requestAnimationFrame(function () {
+          rafId = 0;
+          if (!activeCard) return;
+          activeCard.style.setProperty('--um-mx', pendingX + 'px');
+          activeCard.style.setProperty('--um-my', pendingY + 'px');
+        });
+      }
     }, { passive: true });
   }
 
@@ -508,45 +591,16 @@
     loaderHtml: loaderHtml,
   };
 
-
-  /* ==========================================================================
-     13. 翘板开关（Rocker Switch · 改造终端测试模式）
-     ========================================================================== */
-  function initTestModeRocker() {
-    var wrap = document.getElementById('gaia-test-wrap');
-    var cb = document.getElementById('gaia-test-mode');
-    if (!wrap || !cb || wrap.querySelector('.um-rocker')) return;
-
-    wrap.classList.add('um-has-rocker');
-    var rocker = document.createElement('span');
-    rocker.className = 'um-rocker';
-    rocker.setAttribute('aria-hidden', 'true');
-    rocker.innerHTML =
-      '<span class="um-rocker-face">'
-      + '<svg class="on" viewBox="0 0 16 16"><path d="M8 3v10"/></svg>'
-      + '<svg class="off" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.8"/></svg>'
-      + '</span>';
-
-    cb.insertAdjacentElement('afterend', rocker);
-
-    function sync() {
-      wrap.classList.toggle('on', !!cb.checked);
-    }
-    cb.addEventListener('change', sync);
-    sync();
-  }
-
   function bootMoments() {
     initInkSwitch();
     initLeafTabs();
     initRailIndicator();
-    initOdometerSteppers();
     initDetentSliders();
     initHoldConfirm();
+    initUnifiedDomObserver();
     initActionFeedback();
     initBadgeAndCashMotion();
     initCardSheen();
-    initTestModeRocker();
   }
 
   if (document.readyState === 'loading') {
