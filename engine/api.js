@@ -15,7 +15,7 @@
     // 浮窗/悬浮球现在挂着多少监听，验收时用来对照「开合多次后有没有涨」
     lifecycle: lifecycleStats,
     meta: meta, search: search, detail: detail, detailByName: detailByName, families: families, family: familyByKey,
-    ledger: ledger, recruit: recruit, recruitByName: recruitByName, refund: refund,
+    ledger: ledger, ledgerQuick: ledgerQuick, recruit: recruit, recruitByName: recruitByName, refund: refund,
     legions: {
       state: legionState, create: legionCreate, rename: legionRename, remove: legionRemove,
       add: legionAdd, setQty: legionSetQty, setLeader: legionSetLeader, prune: legionPrune,

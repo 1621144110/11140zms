@@ -277,9 +277,14 @@ async function aiAnalyze(opt) {
   let msgId = o.messageId;
   if (msgId == null) {
     try {
-      const msgs = getChatMessages('0-' + getLastMessageId()) || [];
-      for (let i = msgs.length - 1; i >= 0; i--) {
-        if (!msgs[i].is_user && !msgs[i].is_system) { msgId = msgs[i].message_id; break; }
+      let hi = Number(getLastMessageId());
+      while (isFinite(hi) && hi >= 0 && msgId == null) {
+        const lo = Math.max(0, hi - 19);
+        const msgs = getChatMessages(lo + '-' + hi, { include_swipes: false }) || [];
+        for (let i = msgs.length - 1; i >= 0; i--) {
+          if (msgs[i] && !msgs[i].is_user && !msgs[i].is_system) { msgId = msgs[i].message_id; break; }
+        }
+        hi = lo - 1;
       }
     } catch(e){ swallow('noisy', '读聊天记录', e); }
   }

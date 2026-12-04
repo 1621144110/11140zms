@@ -101,10 +101,34 @@ function customWbNeedsRefresh(loadedBooks) {
   } catch (e) { return false; }
 }
 
-/* 写世界书条目的统一垫片：新版 updateWorldbookWith（嵌套 strategy），旧版 setLorebookEntries（平铺 type）。 */
+/* 写世界书条目的统一垫片：新版 updateWorldbookWith（嵌套 strategy），旧版 setLorebookEntries（平铺 type）。
+   写入前先比对现值，全部目标条目已处于期望状态时直接跳过写回（0 次 HTTP POST）。 */
 function customWbWriter() {
   if (typeof updateWorldbookWith === 'function') {
     return async function (book, mine, want, setOn) {
+      if (typeof getWorldbook === 'function') {
+        try {
+          const cur = await getWorldbook(book);
+          if (Array.isArray(cur)) {
+            let changed = false;
+            let on = 0;
+            for (let i = 0; i < cur.length; i += 1) {
+              const e = cur[i];
+              if (!e || !mine[e.uid]) continue;
+              const live = !!want[e.uid];
+              if (live) on += 1;
+              if (!!e.enabled !== live || !(e.strategy && e.strategy.type === 'constant')) {
+                changed = true;
+                break;
+              }
+            }
+            if (!changed) {
+              setOn(on);
+              return;
+            }
+          }
+        } catch (e) { /* 读取失败时退回常规 updateWorldbookWith */ }
+      }
       let on = 0;
       await updateWorldbookWith(book, function (list) {
         on = 0;
@@ -112,6 +136,7 @@ function customWbWriter() {
           if (!mine[e.uid]) return e;
           const live = !!want[e.uid];
           if (live) on += 1;
+          if (!!e.enabled === live && e.strategy && e.strategy.type === 'constant') return e;
           return Object.assign({}, e, {
             enabled: live,
             strategy: Object.assign({}, e.strategy, { type: 'constant' }),
@@ -135,6 +160,45 @@ function customWbWriter() {
   return null;
 }
 
+/* 同书多模块合并写回队列：义体 / 天柱 / 淫纹 / 名器共用同一本「个人定制」世界书，
+   切聊天时四个域同时触发同步，合并为 1 次读 + 差量判断 + 至多 1 次写回。 */
+const _CWB_COALESCE = {};
+function _cwbCoalesceWrite(writer, book, mine, want) {
+  let slot = _CWB_COALESCE[book];
+  if (!slot) {
+    slot = { mine: Object.create(null), want: Object.create(null), waiters: [], timer: 0 };
+    _CWB_COALESCE[book] = slot;
+  }
+  const keys = Object.keys(mine);
+  for (let i = 0; i < keys.length; i += 1) {
+    const u = keys[i];
+    slot.mine[u] = 1;
+    if (want[u]) slot.want[u] = 1;
+    else delete slot.want[u];
+  }
+  return new Promise(function (resolve, reject) {
+    slot.waiters.push({ mine: mine, want: want, resolve: resolve, reject: reject });
+    if (slot.timer) return;
+    slot.timer = setTimeout(async function () {
+      const batch = _CWB_COALESCE[book];
+      delete _CWB_COALESCE[book];
+      if (!batch) return;
+      try {
+        await writer(book, batch.mine, batch.want, function () {});
+        for (let i = 0; i < batch.waiters.length; i += 1) {
+          const w = batch.waiters[i];
+          let on = 0;
+          const wk = Object.keys(w.mine);
+          for (let j = 0; j < wk.length; j += 1) { if (w.want[wk[j]]) on += 1; }
+          w.resolve(on);
+        }
+      } catch (err) {
+        for (let i = 0; i < batch.waiters.length; i += 1) batch.waiters[i].reject(err);
+      }
+    }, 12);
+  });
+}
+
 /* 同步一个模块的条目开关到世界书。各域提供 ownByBook / wantedMap / autoSettingKey。 */
 async function customWbSyncDomain(opts, readAuto, getByBook, getWanted, domainLabel) {
   const o = opts || {};
@@ -153,7 +217,11 @@ async function customWbSyncDomain(opts, readAuto, getByBook, getWanted, domainLa
     const w = want[book] || {};
     let on = 0;
     try {
-      await writer(book, mine, w, function (n) { on = n; });
+      if (o.force) {
+        await writer(book, mine, w, function (n) { on = n; });
+      } else {
+        on = await _cwbCoalesceWrite(writer, book, mine, w);
+      }
       out.push({ book: book, total: Object.keys(mine).length, on: on });
     } catch (e) {
       out.push({ book: book, total: Object.keys(mine).length, on: 0, error: String((e && e.message) || e) });
@@ -187,9 +255,13 @@ async function customWbLoad(names, opts) {
   }
   const perBook = [];
   const errs = [];
+  const loaded = await Promise.all(want.map(function (name) {
+    return readBook(name).catch(function (e) {
+      return { ok: false, error: String((e && e.message) || e) };
+    });
+  }));
   for (let i = 0; i < want.length; i += 1) {
-    let r = null;
-    try { r = await readBook(want[i]); } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
+    const r = loaded[i];
     if (!r || !r.ok) { errs.push('「' + want[i] + '」：' + ((r && r.error) || '读取失败')); continue; }
     perBook.push({ book: r.used || want[i], list: r.list || [] });
   }

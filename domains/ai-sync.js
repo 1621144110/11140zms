@@ -84,21 +84,36 @@ function pushAiLog(entry) {
 /* ---------- 读上下文 ---------- */
 
 function chatSlice(n) {
+  const need = Math.max(2, Number(n) || 2);
   const out = [];
   try {
-    const last = getLastMessageId();
-    const msgs = getChatMessages('0-' + last, { include_swipes: false }) || [];
-    for (const m of msgs) {
-      if (m.is_system) continue;
-      const text = String(m.message || '').trim();
-      if (!text) continue;
-      out.push({ role: m.is_user ? '用户' : '角色', text: text });
+    const last = Number(getLastMessageId());
+    if (!isFinite(last) || last < 0) return [];
+    // 从聊天末尾按窗口向前取，避免旧聊天（上千楼）每次结算全量拉取 0-last
+    let hi = last;
+    let step = Math.max(need * 3, 24);
+    while (hi >= 0 && out.length < need) {
+      const lo = Math.max(0, hi - step + 1);
+      const msgs = getChatMessages(lo + '-' + hi, { include_swipes: false }) || [];
+      const chunk = [];
+      for (let i = 0; i < msgs.length; i += 1) {
+        const m = msgs[i];
+        if (!m || m.is_system) continue;
+        const text = String(m.message || '').trim();
+        if (!text) continue;
+        chunk.push({ role: m.is_user ? '用户' : '角色', text: text });
+      }
+      if (chunk.length) {
+        for (let i = chunk.length - 1; i >= 0; i -= 1) out.unshift(chunk[i]);
+      }
+      hi = lo - 1;
+      step = 60;
     }
   } catch(e){ swallow('noisy', '读聊天记录', e); }
   /* 至少留 2 条：一轮 = 玩家那一句 + 它的回复。回看设成 1 时如果真只取 1 条，
      留下的永远是 AI 自己那段，玩家本轮的指令（「招募单位」「让她出战」）反而被切掉，
      模型就只剩一堆旁白可依据——这正是把编制现状读成新招募的土壤之一。 */
-  return out.slice(-Math.max(2, n));
+  return out.slice(-need);
 }
 
 /* 把窗口拆成「本轮」与「前情」。

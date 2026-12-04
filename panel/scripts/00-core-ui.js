@@ -451,6 +451,11 @@ function showPane(paneId, opt){
   state.pane = paneId;
   uiSave();
 
+  if(paneId==='p-recruit' && !_bootedRecruit){
+    _bootedRecruit = true;
+    try{ renderClass(); }catch(e){ swallow('noisy', '刷新界面', e); }
+    try{ search(); }catch(e){ swallow('noisy', '刷新界面', e); }
+  }
   if(paneId==='p-roster') renderRoster();
   if(paneId==='p-cart') renderCart();
   if(paneId==='p-stock') renderStock();
@@ -835,6 +840,23 @@ window.addEventListener('message', function(ev){
       var tb = document.getElementById('thmBtn');
       if(tb){ tb.click(); }
     }
+  }else if(p.cmd === 'softRefresh'){
+    try{
+      if(ZB && typeof ZB.ready === 'function'){
+        refreshCash();
+        try{ syncCartBadge(); }catch(e){}
+        if(state.pane === 'p-recruit'){
+          _bootedRecruit = true;
+          try{ renderClass(); }catch(e){}
+          try{ search(); }catch(e){}
+        }else{
+          _bootedRecruit = false;
+          showPane(state.pane);
+        }
+      }
+    }catch(e){ swallow('noisy', '软刷新面板', e); }
+    barPush();
+    return;
   }else if(p.closeMenus){
     closeAppearanceMenus();
   }
@@ -968,20 +990,41 @@ function waitIndexAndStart(){
   });
 }
 
+var _bootedRecruit = false;
+
 function startPanes(){
   try{ fillOptions(); }catch(e){ showIndexError({ error:'读取索引失败：' + e.message }, true); return; }
+  // 先读记忆页签，只渲染当前可见的单个页签，避免冷启动时重复渲染所有隐藏标签页（股市 SVG / 集团 / 校验 / 招募）
+  var targetPane = 'p-recruit', targetSub = 'planet', targetMod = 'cyber';
+  try{
+    var o = uiLoad();
+    if(o){
+      var p = String(o.pane || ''), el = p ? document.getElementById(p) : null;
+      if(el && el.classList && el.classList.contains('pane')) targetPane = p;
+      targetSub = o.gaiaSub === 'aug' ? 'aug' : 'planet';
+      var m = String(o.augMod || 'cyber');
+      if(UI_AUG.indexOf(m) >= 0) targetMod = m;
+    }
+  }catch(e){ swallow('noisy', '恢复界面', e); }
+  state.gaiaSub = targetSub;
+  state.augMod = targetMod;
+  _bootedRecruit = false;
   try{ refreshCash(); }catch(e){ swallow('noisy', '刷新界面', e); }
-  try{ search(); }catch(e){ swallow('noisy', '刷新界面', e); }
-  try{ aiFill(); }catch(e){ swallow('noisy', '刷新界面', e); }
-  try{ fillWbPick(false); }catch(e){ swallow('noisy', '刷新界面', e); }
-  try{ cwbEnsure(false); }catch(e){ swallow('noisy', '自动挂载个人定制世界书', e); }
-  try{ renderClass(); }catch(e){ swallow('noisy', '刷新界面', e); }
   try{ syncCartBadge(); }catch(e){ swallow('noisy', '刷新界面', e); }
-  try{ renderStock(); }catch(e){ swallow('noisy', '刷新界面', e); }
-  try{ renderGroup(); }catch(e){ swallow('noisy', '刷新界面', e); }
   $('pager').style.display = '';
-  /* 页面都铺好了再把上次那一页摆回来：第一次进来没有存档，就停在默认的招募页。 */
-  try{ uiRestore(); }catch(e){ swallow('noisy', '恢复界面', e); }
+  try{ showPane(targetPane); }catch(e){ swallow('noisy', '恢复界面', e); }
+  if(targetPane === 'p-gaia'){
+    try{ gaiaSubSet(targetSub); }catch(e){ swallow('noisy', '恢复界面', e); }
+    if(targetSub === 'aug'){
+      try{ augModSet(targetMod); }catch(e){ swallow('noisy', '恢复界面', e); }
+    }
+  }
+  if(targetPane !== 'p-gaia' && targetPane !== 'p-check'){
+    setTimeout(function(){
+      try{ cwbEnsure(false); }catch(e){ swallow('noisy', '自动挂载个人定制世界书', e); }
+    }, 120);
+  }
+  try{ window.zbPanelReady = true; }catch(e){}
 }
 
 function showIndexError(st, fatal, noRetry){
@@ -1033,7 +1076,7 @@ function fillOptions(){
 }
 
 function refreshCash(){
-  var L = ZB.ledger();
+  var L = (ZB.ledgerQuick ? ZB.ledgerQuick() : ZB.ledger());
   $('cash').textContent = fmt(L.money);
   $('cashBox').classList.toggle('warn', L.money <= 0);
   barPush();
@@ -1055,7 +1098,7 @@ function cashPaintTop(money){
      股市终端那条路自己取。ZB.ledger() 在索引还没就绪时会抛，这时安静不动，等下一次脉冲。 */
   var m = (typeof money === 'number') ? money : null;
   if(m === null){
-    try{ m = ZB.ledger().money; }catch(e){ return; }
+    try{ m = (ZB.ledgerQuick ? ZB.ledgerQuick() : ZB.ledger()).money; }catch(e){ return; }
   }
   var tx = fmt(m);
   if(el.textContent === tx) return;

@@ -42,6 +42,19 @@
     return rows;
   }
 
+  /** 轻量账本摘要：只读余额与编制总数，不构建/排序 rosterRows、不计算盖亚加成，供悬浮球与快照热路径使用。 */
+  function ledgerQuick() {
+    const L = readLedger();
+    let count = 0;
+    const r = L.roster || {};
+    const keys = Object.keys(r);
+    for (let i = 0; i < keys.length; i += 1) {
+      const q = Number(r[keys[i]]) || 0;
+      if (q > 0) count += q;
+    }
+    return { money: L.money, spent: L.spent, count: count };
+  }
+
   function ledger() {
     const L = readLedger();
     const roster = rosterRows(L);

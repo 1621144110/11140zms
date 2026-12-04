@@ -26,17 +26,22 @@
       : (clean(o.name) ? [clean(o.name)] : forcedWbs);
     let books = [];
     let entries = [];
-    for (const want of wanted) {
-      const got = await inspectBook(want);
-      if (!got.ok) {
-        if (o.strict) throw new Error(got.error);
-        // 上次选的库里有一本没了，静默退回自动探测，别把界面卡死
-        books = []; entries = [];
-        break;
+    if (wanted.length) {
+      const results = wanted.length === 1
+        ? [await inspectBook(wanted[0])]
+        : await Promise.all(wanted.map(inspectBook));
+      for (let i = 0; i < results.length; i += 1) {
+        const got = results[i];
+        if (!got.ok) {
+          if (o.strict) throw new Error(got.error);
+          // 上次选的库里有一本没了，静默退回自动探测，别把界面卡死
+          books = []; entries = [];
+          break;
+        }
+        // 书名读通了就用规范名，下次刷新不用再猜
+        books.push(clean(got.used) || wanted[i]);
+        entries = entries.concat(got.list);
       }
-      // 书名读通了就用规范名，下次刷新不用再猜
-      books.push(clean(got.used) || want);
-      entries = entries.concat(got.list);
     }
     if (!books.length) {
       const picked = await findRecruitWorldbook();
@@ -86,10 +91,13 @@
     if (same && idx) return { ok: true, meta: meta(), unchanged: true };
     const books = [];
     let entries = [];
-    for (const n of wanted) {
-      const got = await inspectBook(n);
+    const results = wanted.length === 1
+      ? [await inspectBook(wanted[0])]
+      : await Promise.all(wanted.map(inspectBook));
+    for (let i = 0; i < results.length; i += 1) {
+      const got = results[i];
       if (!got.ok) return { ok: false, error: got.error };
-      books.push(clean(got.used) || n);
+      books.push(clean(got.used) || wanted[i]);
       entries = entries.concat(got.list);
     }
     const next = buildIndex(entries, classMapForList(books));

@@ -682,6 +682,23 @@ function reloadFloat(host) {
   } catch(e){ swallow('noisy', '改宿主节点', e); }
 }
 
+/* 原地软刷新：切聊天或收起后再打开时，若面板 iframe 已就绪则直接发消息重读当前聊天变量并重绘当前页签，
+   省去销毁并重新解析 892 KB srcdoc 的数百毫秒卡顿；手动点「重新载入」按钮仍走硬重载 reloadFloat。 */
+function softRefreshFloat(host) {
+  applyShellTheme(stWin());
+  try {
+    const frame = host && host.querySelector('.zb-f-frame');
+    const win = frame && frame.contentWindow;
+    if (win && win.zbPanelReady) {
+      const W = stWin();
+      if (W) { try { W[HANDOFF_KEY] = Engine; } catch (e) {} }
+      barCommand(host, 'softRefresh');
+      return;
+    }
+  } catch (e) { /* 跨源或未就绪时退回硬重载 */ }
+  reloadFloat(host);
+}
+
 function floatIsOpen(W) {
   const host = W.document.getElementById(FLOAT_ID);
   return !!(host && !host.classList.contains('zb-hidden') && !host.classList.contains('zb-min'));
@@ -997,7 +1014,7 @@ function syncFab() {
       scheduleFabDock(W, el);
     }
     let n = 0;
-    try { n = (Engine.ledger() || {}).count || 0; } catch (e) { n = 0; }
+    try { n = ((Engine.ledgerQuick ? Engine.ledgerQuick() : Engine.ledger()) || {}).count || 0; } catch (e) { n = 0; }
     el.classList.toggle('zb-has', n > 0);
     const badge = el.querySelector('.zb-fab-badge');
     if (badge) badge.textContent = n > 99 ? '99+' : String(n);
@@ -1071,8 +1088,8 @@ async function openTerminal() {
   }
   applyGeom(host, loadGeom(W));
 
-  // 折叠过或首次显示时，重新载入一次界面，保证读到的是当前聊天的账本
-  if (wasHidden) reloadFloat(host);
+  // 折叠过或首次显示时，优先原地软刷新（<5ms），避免整页重建 892KB iframe
+  if (wasHidden) softRefreshFloat(host);
 
   try { host.scrollIntoView({ block: 'nearest' }); } catch(e){ swallow('cap', '恢复焦点与选区', e); }
   syncFab();
@@ -1091,9 +1108,15 @@ async function openTerminalInChat() {
 
   let found = -1;
   try {
-    const msgs = getChatMessages('0-' + getLastMessageId());
-    for (const m of msgs) {
-      if (m.message && m.message.indexOf(MARK_TERMINAL) >= 0) found = m.message_id;
+    let hi = Number(getLastMessageId());
+    while (isFinite(hi) && hi >= 0 && found < 0) {
+      const lo = Math.max(0, hi - 39);
+      const msgs = getChatMessages(lo + '-' + hi, { include_swipes: false }) || [];
+      for (let i = msgs.length - 1; i >= 0; i -= 1) {
+        const m = msgs[i];
+        if (m && m.message && m.message.indexOf(MARK_TERMINAL) >= 0) { found = m.message_id; break; }
+      }
+      hi = lo - 1;
     }
   } catch(e){ swallow('noisy', '读聊天记录', e); }
 

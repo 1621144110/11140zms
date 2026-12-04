@@ -32,6 +32,7 @@ try {
    否则会拿上一个聊天的余额和编制继续用。 */
 try {
   eventOn(tavern_events.CHAT_CHANGED, () => {
+    try { if (typeof invalidateVarCache === 'function') invalidateVarCache('chat'); } catch(e){}
     try {
       if (typeof customWbAutoMount === 'function') {
         customWbAutoMount().catch(function (e) { swallow('noisy', '自动挂载个人定制世界书', e); });
@@ -53,14 +54,17 @@ try {
     try { if (Engine.gaia && Engine.gaia.wbSyncSoon) Engine.gaia.wbSyncSoon({}); }
     catch(e){ swallow('noisy', '同步星球世界书', e); }
     try {
-      if (typeof cpCheckRewind === 'function') cpCheckRewind('branch');
-      if (typeof cpEnsureBaseline === 'function') cpEnsureBaseline();
+      if (typeof cpOnChatChanged === 'function') cpOnChatChanged('branch');
+      else {
+        if (typeof cpCheckRewind === 'function') cpCheckRewind('branch');
+        if (typeof cpEnsureBaseline === 'function') cpEnsureBaseline();
+      }
     } catch (e) { swallow('noisy', '分支快照检测', e); }
     try {
       const W = stWin();
       if (!W) return;
       const host = W.document.getElementById(FLOAT_ID);
-      if (host && !host.classList.contains('zb-hidden')) reloadFloat(host);
+      if (host && !host.classList.contains('zb-hidden')) softRefreshFloat(host);
       syncFab();
     } catch(e){ swallow('noisy', '取宿主上下文', e); }
   });

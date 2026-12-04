@@ -269,27 +269,78 @@ function wbConstantEntry(uid, name, content, order, extra) {
   };
 }
 
-/** 批量同步多本世界书中的蓝灯条目并汇总结果（gaia-sync / custom-unit 共用） */
+function _wbEntryEq(a, b) {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  if (a.uid !== b.uid || a.name !== b.name || !!a.enabled !== !!b.enabled) return false;
+  if (String(a.content || '') !== String(b.content || '')) return false;
+  const stA = (a.strategy && a.strategy.type) || '';
+  const stB = (b.strategy && b.strategy.type) || '';
+  if (stA !== stB) return false;
+  const ordA = a.position ? a.position.order : undefined;
+  const ordB = b.position ? b.position.order : undefined;
+  if (ordA !== ordB) return false;
+  const exA = a.extra, exB = b.extra;
+  if (exA !== exB) {
+    try { if (JSON.stringify(exA || {}) !== JSON.stringify(exB || {})) return false; } catch (e) { return false; }
+  }
+  return true;
+}
+
+function _wbListSame(orig, next) {
+  if (!Array.isArray(orig) || !Array.isArray(next) || orig.length !== next.length) return false;
+  for (let i = 0; i < orig.length; i += 1) {
+    if (!_wbEntryEq(orig[i], next[i])) return false;
+  }
+  return true;
+}
+
+/** 批量同步多本世界书中的蓝灯条目并汇总结果（gaia-sync / custom-unit 共用）。无变更时直接跳过写回。 */
 async function wbSyncConstantBooks(books, mutateList) {
   const results = [];
   for (let i = 0; i < books.length; i += 1) {
     const book = books[i];
     try {
       let onCount = 0;
-      await updateWorldbookWith(book, function (list) {
-        const arr = (list || []).slice();
-        let maxUid = 0;
-        arr.forEach(function (e) {
-          const u = Number(e && e.uid);
-          if (isFinite(u) && u > maxUid) maxUid = u;
-        });
-        const ctx = {
-          nextUid: function () { maxUid += 1; return maxUid; },
-          bumpOn: function () { onCount += 1; },
-        };
-        return mutateList(arr, ctx, book);
-      }, { render: 'debounced' });
-      results.push({ book: book, ok: true, on: onCount });
+      let skipped = false;
+      if (typeof getWorldbook === 'function') {
+        try {
+          const orig = await getWorldbook(book);
+          if (Array.isArray(orig)) {
+            const arr = orig.slice();
+            let maxUid = 0;
+            for (let j = 0; j < arr.length; j += 1) {
+              const u = Number(arr[j] && arr[j].uid);
+              if (isFinite(u) && u > maxUid) maxUid = u;
+            }
+            const ctx = {
+              nextUid: function () { maxUid += 1; return maxUid; },
+              bumpOn: function () { onCount += 1; },
+            };
+            const next = mutateList(arr, ctx, book);
+            if (_wbListSame(orig, next)) {
+              skipped = true;
+            }
+          }
+        } catch (e) { skipped = false; }
+      }
+      if (!skipped) {
+        onCount = 0;
+        await updateWorldbookWith(book, function (list) {
+          const arr = (list || []).slice();
+          let maxUid = 0;
+          for (let j = 0; j < arr.length; j += 1) {
+            const u = Number(arr[j] && arr[j].uid);
+            if (isFinite(u) && u > maxUid) maxUid = u;
+          }
+          const ctx = {
+            nextUid: function () { maxUid += 1; return maxUid; },
+            bumpOn: function () { onCount += 1; },
+          };
+          return mutateList(arr, ctx, book);
+        }, { render: 'debounced' });
+      }
+      results.push({ book: book, ok: true, on: onCount, skipped: skipped });
     } catch (e) {
       results.push({ book: book, ok: false, error: String((e && e.message) || e) });
     }

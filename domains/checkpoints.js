@@ -41,16 +41,22 @@ function cpSetSettingMode(mode) {
   return m;
 }
 
-function cpNormEntry(e, idx) {
+function cpNormEntry(e, idx, cloneState) {
   if (!e || typeof e !== 'object' || !e.state || typeof e.state !== 'object') return null;
   const floor = Math.floor(Number(e.floor));
   if (!isFinite(floor) || floor < 0) return null;
-  const state = {};
-  CHECKPOINT_CHAT_KEYS.forEach(function (k) {
-    if (Object.prototype.hasOwnProperty.call(e.state, k) && e.state[k] !== undefined) {
-      state[k] = deepClone(e.state[k]);
+  let state;
+  if (cloneState) {
+    state = {};
+    for (let i = 0; i < CHECKPOINT_CHAT_KEYS.length; i += 1) {
+      const k = CHECKPOINT_CHAT_KEYS[i];
+      if (Object.prototype.hasOwnProperty.call(e.state, k) && e.state[k] !== undefined) {
+        state[k] = deepClone(e.state[k]);
+      }
     }
-  });
+  } else {
+    state = e.state;
+  }
   return {
     id: String(e.id || ('cp-' + floor + '-' + (idx || 0))).slice(0, 48),
     floor: floor,
@@ -65,44 +71,49 @@ function cpNormEntry(e, idx) {
   };
 }
 
-function readCheckpoints() {
+function readCheckpoints(cloneState) {
   const raw = unwrapStore(VAR_CHECKPOINTS, getVar('chat', VAR_CHECKPOINTS)).data;
   const o = raw && typeof raw === 'object' ? raw : {};
   const list = [];
-  (Array.isArray(o.list) ? o.list : []).forEach(function (it, i) {
-    const n = cpNormEntry(it, i);
+  const src = Array.isArray(o.list) ? o.list : [];
+  const lim = Math.min(src.length, CHECKPOINTS_MAX);
+  for (let i = 0; i < lim; i += 1) {
+    const n = cpNormEntry(src[i], i, cloneState);
     if (n) list.push(n);
-  });
-  const rescue = o.rescue && typeof o.rescue === 'object' ? cpNormEntry(o.rescue, 999) : null;
+  }
+  const rescue = o.rescue && typeof o.rescue === 'object' ? cpNormEntry(o.rescue, 999, cloneState) : null;
   return {
     ver: 1,
-    list: list.slice(0, CHECKPOINTS_MAX),
+    list: list,
     rescue: rescue,
   };
 }
 
 function writeCheckpoints(cp) {
-  const list = (cp && Array.isArray(cp.list) ? cp.list : [])
-    .map(function (it, i) { return cpNormEntry(it, i); })
-    .filter(Boolean)
-    .slice(0, CHECKPOINTS_MAX);
-  const rescue = (cp && cp.rescue) ? cpNormEntry(cp.rescue, 999) : null;
+  const src = (cp && Array.isArray(cp.list)) ? cp.list : [];
+  const list = [];
+  for (let i = 0; i < src.length && list.length < CHECKPOINTS_MAX; i += 1) {
+    const n = cpNormEntry(src[i], i, false);
+    if (n) list.push(n);
+  }
+  const rescue = (cp && cp.rescue) ? cpNormEntry(cp.rescue, 999, false) : null;
   const out = { ver: 1, list: list, rescue: rescue };
   try { setVar('chat', VAR_CHECKPOINTS, out); } catch (e) { swallow('invariant', '写入存储', e); }
   return out;
 }
 
-/** 当前聊天的有效最大楼层号；空聊天（无消息或测试空桩）返回 -1。 */
+/** 当前聊天的有效最大楼层号；空聊天（无消息或测试空桩）返回 -1。只取尾楼 O(1)，避免旧聊天全量扫 0-last。 */
 function cpChatTip() {
   try {
     const last = typeof getLastMessageId === 'function' ? Number(getLastMessageId()) : -1;
     if (!isFinite(last) || last < 0) return -1;
     if (typeof getChatMessages === 'function') {
-      const msgs = getChatMessages('0-' + last, { include_swipes: false });
+      const range = String(last) + '-' + String(last);
+      const msgs = getChatMessages(range, { include_swipes: false });
       if (!Array.isArray(msgs) || !msgs.length) return -1;
       const m = msgs[msgs.length - 1];
       if (m && m.message_id != null && isFinite(Number(m.message_id))) return Number(m.message_id);
-      return msgs.length - 1;
+      return last;
     }
     return last;
   } catch (e) { return -1; }
@@ -120,16 +131,19 @@ function cpFloorPreview(floor) {
 
 function cpGrabState() {
   let bag = {};
-  try { bag = getVariables({ type: 'chat' }) || {}; } catch (e) { bag = {}; }
+  try {
+    bag = (typeof _readVarBag === 'function' ? _readVarBag('chat') : getVariables({ type: 'chat' })) || {};
+  } catch (e) { bag = {}; }
   const state = {};
-  CHECKPOINT_CHAT_KEYS.forEach(function (k) {
+  for (let i = 0; i < CHECKPOINT_CHAT_KEYS.length; i += 1) {
+    const k = CHECKPOINT_CHAT_KEYS[i];
     if (Object.prototype.hasOwnProperty.call(bag, k) && bag[k] !== undefined) {
       state[k] = deepClone(bag[k]);
     }
-  });
+  }
   let money = 0, unitCount = 0, gaiaEpoch = 0;
   try {
-    const L = Engine.ledger();
+    const L = (Engine.ledgerQuick ? Engine.ledgerQuick() : Engine.ledger());
     money = Number(L && L.money) || 0;
     unitCount = Number(L && L.count) || 0;
   } catch (e) { swallow('noisy', '统计快照编制摘要', e); }
@@ -142,21 +156,25 @@ function cpGrabState() {
 
 function cpApplyState(state) {
   let bag = {};
-  try { bag = getVariables({ type: 'chat' }) || {}; } catch (e) { bag = {}; }
+  try {
+    bag = (typeof _readVarBag === 'function' ? _readVarBag('chat') : getVariables({ type: 'chat' })) || {};
+  } catch (e) { bag = {}; }
   const next = Object.assign({}, bag);
-  CHECKPOINT_CHAT_KEYS.forEach(function (k) {
+  for (let i = 0; i < CHECKPOINT_CHAT_KEYS.length; i += 1) {
+    const k = CHECKPOINT_CHAT_KEYS[i];
     if (state && Object.prototype.hasOwnProperty.call(state, k) && state[k] !== undefined) {
       next[k] = deepClone(state[k]);
     } else {
       delete next[k];
     }
-  });
+  }
   // 清除楼层锁定/认领状态，确保回溯后重新生成能正常触发结算
   delete next.zb_floor_lock;
   delete next.zb_turn_claim;
   try {
     if (typeof replaceVariables === 'function') {
       replaceVariables(next, { type: 'chat' });
+      if (typeof invalidateVarCache === 'function') invalidateVarCache('chat');
     } else {
       CHECKPOINT_CHAT_KEYS.forEach(function (k) { setVar('chat', k, next[k] === undefined ? null : next[k]); });
     }
@@ -319,7 +337,7 @@ function cpImport(rawText, applyNow) {
     id: 'cp-imp-' + Date.now().toString(36),
     kind: 'manual',
     note: (src && src.note) ? ('导入: ' + src.note) : '外部导入快照',
-  }), 0);
+  }), 0, true);
   if (!entry) return { ok: false, msg: '快照格式不正确（缺少 state 或 floor）' };
   const cp = readCheckpoints();
   cp.list.unshift(entry);
@@ -333,12 +351,12 @@ function cpImport(rawText, applyNow) {
 }
 
 /** 检查是否发生退楼或进入了较早楼层的分支，并按模式执行自动回溯或标记待确认。 */
-function cpCheckRewind(reason) {
+function cpCheckRewind(reason, preTip, preCp) {
   const mode = cpSettingMode();
   if (mode === 'off') return { checked: true, rewound: false, reason: 'off' };
-  const tip = cpChatTip();
+  const tip = (preTip != null && isFinite(preTip)) ? preTip : cpChatTip();
   if (tip < 0) return { checked: true, rewound: false, reason: 'empty-chat' };
-  const cp = readCheckpoints();
+  const cp = preCp || readCheckpoints();
   if (!cp.list.length) return { checked: true, rewound: false, reason: 'no-checkpoints' };
 
   const maxFloor = cp.list.reduce(function (m, x) { return Math.max(m, x.floor); }, -1);
@@ -392,14 +410,28 @@ function cpScheduleDeleteCheck() {
 }
 
 /** 首次进入已有聊天（尚未有任何快照）时自动补一颗基线快照。 */
-function cpEnsureBaseline() {
+function cpEnsureBaseline(preTip, preCp) {
   if (cpSettingMode() === 'off') return false;
-  const tip = cpChatTip();
+  const tip = (preTip != null && isFinite(preTip)) ? preTip : cpChatTip();
   if (tip < 0) return false;
-  const cp = readCheckpoints();
+  const cp = preCp || readCheckpoints();
   if (cp.list.length) return false;
   cpCapture({ floor: tip, kind: 'init', note: '基线快照 #' + tip });
   return true;
+}
+
+/** 切聊天合并入口：单次读 tip + 单次读 checkpoints，同时完成回退检测与基线补录。 */
+function cpOnChatChanged(reason) {
+  const mode = cpSettingMode();
+  if (mode === 'off') return { checked: true, rewound: false, reason: 'off' };
+  const tip = cpChatTip();
+  if (tip < 0) return { checked: true, rewound: false, reason: 'empty-chat' };
+  const cp = readCheckpoints();
+  if (!cp.list.length) {
+    cpCapture({ floor: tip, kind: 'init', note: '基线快照 #' + tip });
+    return { checked: true, rewound: false, baseline: true, tip: tip };
+  }
+  return cpCheckRewind(reason || 'branch', tip, cp);
 }
 
 function cpState() {
@@ -438,5 +470,6 @@ const checkpointsApi = {
   importText: cpImport,
   checkRewind: cpCheckRewind,
   ensureBaseline: cpEnsureBaseline,
+  onChatChanged: cpOnChatChanged,
   keys: function () { return CHECKPOINT_CHAT_KEYS.slice(); },
 };
