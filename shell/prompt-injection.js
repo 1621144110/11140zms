@@ -157,11 +157,8 @@ function briefLegionPart() {
 
 /** 购物结算：只活一回合——结算那一刻挂到会话变量上，摘要注入成功就清掉。 */
 function readCartDone() {
-  try {
-    const bag = getVariables({ type: 'chat' });
-    const r = bag ? bag[VAR_CART_DONE] : null;
-    return (r && typeof r === 'object') ? r : null;
-  } catch (e) { return null; }
+  const r = getVar('chat', VAR_CART_DONE);
+  return (r && typeof r === 'object') ? r : null;
 }
 
 function clearCartDone() {

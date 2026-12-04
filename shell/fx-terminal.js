@@ -28,7 +28,7 @@ function fxPosNorm(x, fallbackId) {
   const margin = Math.round((Number(x.margin) || 0) * 100) / 100;
   const entry = Number(x.entry) || 0;
   if (!(margin > 0) || !(entry > 0)) return null;
-  const lev = Math.max(1, Math.min(100, Math.floor(Number(x.lev) || 1)));
+  const lev = clamp(Math.floor(Number(x.lev) || 1), 1, 100);
   return {
     id: Math.max(1, Math.floor(Number(x.id) || fallbackId || 1)),
     code: code, dir: dir, margin: margin, lev: lev,
@@ -45,11 +45,7 @@ function fxPosNorm(x, fallbackId) {
 
 function fxRead() {
   const f = fxDefault();
-  let raw = null;
-  try {
-    const bag = getVariables({ type: 'chat' });
-    raw = bag ? bag[VAR_FX] : null;
-  } catch(e){ swallow('invariant', '读写聊天变量', e); }
+  const raw = getVar('chat', VAR_FX);
   if (!raw || typeof raw !== 'object') {
     // 没存过就停在原来的股市界面：新界面要靠按钮点进去
     return f;
@@ -624,7 +620,7 @@ function fxState() {
 /* 下单前的对账：名义、折合份额、手续费、逆向能扛多少、两边强平价各在哪。
    除数、费率、强平比例都只有这一份，面板不再自己算一遍。 */
 function fxPreview(lev, margin, code) {
-  const lv = Math.max(1, Math.min(100, Math.floor(Number(lev) || 1)));
+  const lv = clamp(Math.floor(Number(lev) || 1), 1, 100);
   const mg = Math.max(0, Math.round((Number(margin) || 0) * 100) / 100);
   const notional = Math.round(mg * lv * 100) / 100;
   const fee = Math.round(notional * FX_FEE_RATE * 100) / 100;
