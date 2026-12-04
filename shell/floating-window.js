@@ -250,8 +250,8 @@ const GEOM_REV = 2;
 function defaultGeom(W) {
   const vw = W.innerWidth || 1200;
   const vh = W.innerHeight || 900;
-  const h = Math.max(240, Math.min(Math.round(vh * 0.9), vh - 12));
-  const w = Math.max(360, Math.min(Math.round(h * WIN_ASPECT), vw - 8));
+  const h = clamp(Math.round(vh * 0.9), 240, vh - 12);
+  const w = clamp(Math.round(h * WIN_ASPECT), 360, vw - 8);
   return { w: w, h: h };
 }
 
@@ -259,14 +259,14 @@ function clampGeom(W, g) {
   const vw = W.innerWidth || 1200;
   const vh = W.innerHeight || 900;
   const d = defaultGeom(W);
-  const w = Math.max(360, Math.min(g.w || d.w, vw - 8));
-  const h = Math.max(240, Math.min(g.h || d.h, vh - 12));
+  const w = clamp(g.w || d.w, 360, vw - 8);
+  const h = clamp(g.h || d.h, 240, vh - 12);
   // 允许窗口有一部分探出屏幕，但至少留 140px 在可视区里，
   // 否则在窄屏上 w 接近 vw 时左右可移动范围只剩几像素，拖起来像「拖不动」。
   const keepX = Math.min(140, w);
   const keepY = Math.min(160, h);
-  const x = Math.max(keepX - w, Math.min(g.x == null ? Math.round((vw - w) / 2) : g.x, vw - keepX));
-  const y = Math.max(0, Math.min(g.y == null ? 56 : g.y, vh - keepY));
+  const x = clamp(g.x == null ? Math.round((vw - w) / 2) : g.x, keepX - w, vw - keepX);
+  const y = clamp(g.y == null ? 56 : g.y, 0, vh - keepY);
   return { x: x, y: y, w: w, h: h };
 }
 
@@ -780,8 +780,8 @@ function clampFab(W, p) {
   const vw = W.innerWidth || 1200;
   const vh = W.innerHeight || 900;
   return {
-    x: Math.max(6, Math.min(Math.round(p.x), vw - FAB_SIZE - 6)),
-    y: Math.max(6, Math.min(Math.round(p.y), vh - FAB_SIZE - 6)),
+    x: clamp(Math.round(p.x), 6, vw - FAB_SIZE - 6),
+    y: clamp(Math.round(p.y), 6, vh - FAB_SIZE - 6),
   };
 }
 
@@ -813,7 +813,7 @@ function dockFab(W, el, side) {
   const vw = W.innerWidth || 1200;
   const vh = W.innerHeight || 900;
   const base = clampFab(W, FAB_BALL_POS || loadFabPos(W));
-  const top = Math.max(6, Math.min(Math.round(base.y - (FAB_DOCK_H - FAB_SIZE) / 2), vh - FAB_DOCK_H - 6));
+  const top = clamp(Math.round(base.y - (FAB_DOCK_H - FAB_SIZE) / 2), 6, vh - FAB_DOCK_H - 6);
   const left = side === 'left' ? 0 : Math.max(0, vw - FAB_DOCK_W);
   el.classList.remove('zb-peek');
   el.classList.add('zb-dock');
