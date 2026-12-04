@@ -222,36 +222,19 @@ function augDocItem(e, book, bi) {
 function augBuild(perBook) {
   const slots = {};
   AUG_SLOT_KEYS.forEach(function (k) { slots[k] = []; });
-  const items = [];
-  const books = [];
   const sets = [];
   const setMap = {};
-  const map = {};
-  const seen = {};
-  const many = (perBook || []).length > 1;
-  (perBook || []).forEach(function (row, bi) {
-    const book = clean(row && row.book);
-    if (book && books.indexOf(book) < 0) books.push(book);
-    ((row && row.list) || []).forEach(function (e) {
-      const it = augDocItem(e, book, bi);
-      if (!it) return;
-      let id = 'awb_' + (it.uid == null ? ('x' + bi + '_' + items.length) : it.uid) + (many ? ('b' + (bi + 1)) : '');
-      while (seen[id]) id += '_';
-      seen[id] = 1;
-      it.id = id;
-      items.push(it);
-      if (slots[it.slot]) slots[it.slot].push(it);
-      map[id] = it;
-      if (it.set) {
-        if (!setMap[it.set]) {
-          setMap[it.set] = { key: it.set, name: it.setName || it.set, ids: [] };
-          sets.push(setMap[it.set]);
-        }
-        setMap[it.set].ids.push(id);
+  const idx = wbBuildIndex(perBook, 'awb_', augDocItem, function (it) {
+    if (slots[it.slot]) slots[it.slot].push(it);
+    if (it.set) {
+      if (!setMap[it.set]) {
+        setMap[it.set] = { key: it.set, name: it.setName || it.set, ids: [] };
+        sets.push(setMap[it.set]);
       }
-    });
+      setMap[it.set].ids.push(it.id);
+    }
   });
-  return { v: 1, books: books, slots: slots, items: items, sets: sets, total: items.length, at: Date.now(), map: map };
+  return { v: 1, books: idx.books, slots: slots, items: idx.items, sets: sets, total: idx.items.length, at: Date.now(), map: idx.map };
 }
 
 function augDbInfo() {
@@ -410,7 +393,7 @@ async function augEnsure(opts) {
 function augCapMax() { return AUG_SLOT_KEYS.length * AUG_SLOT_CAP; }
 
 function augTierDef(tier) {
-  const i = Math.max(0, Math.min(AUG_TIERS.length - 1, (Math.round(Number(tier)) || 1) - 1));
+  const i = clamp((Math.round(Number(tier)) || 1) - 1, 0, AUG_TIERS.length - 1);
   return AUG_TIERS[i];
 }
 
@@ -477,8 +460,7 @@ function augItemNorm(src, slotKey) {
 
 function augRead() {
   const a = augDefault();
-  let raw = null;
-  try { raw = getVariables({ type: 'chat' })[VAR_AUG]; } catch (e) { raw = null; }
+  const raw = getVar('chat', VAR_AUG);
   if (!raw || typeof raw !== 'object') return a;
   const rawSlots = (raw.slots && typeof raw.slots === 'object') ? raw.slots : {};
   AUG_SLOT_KEYS.forEach(function (k) {
@@ -793,7 +775,7 @@ async function augScan(opt) {
   const maxTier = augUnlockTier();
   const sys = augScanPrompt(maxTier);
   const user = augScanText(a, cfg);
-  const maxTokens = Math.max(800, Math.min(4000, 400 * AUG_SCAN_MAX));
+  const maxTokens = clamp(400 * AUG_SCAN_MAX, 800, 4000);
   let raw = '';
   try {
     raw = cfg.transport === 'st'
