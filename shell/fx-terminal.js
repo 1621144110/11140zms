@@ -113,38 +113,58 @@ function fxSetView(v) {
 function fxTicks(c) {
   const arr = (c && Array.isArray(c.ticks)) ? c.ticks : [];
   const out = [];
+  const r3 = function (v) { return Math.round(v * 1000) / 1000; };
   arr.forEach(function (x) {
     if (!x) return;
     const p = Number(x.p);
     if (!(p > 0)) return;
-    out.push({ t: Number(x.t) || 0, p: Math.round(p * 1000) / 1000 });
+    const item = { t: Number(x.t) || 0, p: r3(p) };
+    const o = Number(x.o), h = Number(x.h), l = Number(x.l);
+    if (o > 0) item.o = r3(o);
+    if (h > 0) item.h = r3(h);
+    if (l > 0) item.l = r3(l);
+    if (x.gap) item.gap = true;
+    out.push(item);
   });
   return out;
 }
 
-/* 每跳一次价就照一张快照。只记股票自己的 ticks 字段，老存档没有这个字段也不影响别的。 */
-function fxRecTick(m) {
+/* 每跳一次价就照一张快照，同时带上 stockTick 算出的真实 OHLC 影线。
+   老存档没有 o/h/l 字段时仍可无缝兼容。 */
+function fxRecTick(m, isGap) {
   if (!m || !Array.isArray(m.list)) return 0;
   const now = Date.now();
+  const curTick = Number(m.tick) || 0;
+  const r3 = function (v) { return Math.round(v * 1000) / 1000; };
   let n = 0;
   m.list.forEach(function (c) {
     const p = Number(c.price) || 0;
     if (!(p > 0)) return;
     const arr = fxTicks(c);
     const last = arr.length ? arr[arr.length - 1] : null;
-    // 价格没动就不占一个点，免得蜡烛全是平头
-    if (last && Math.abs(last.p - p) < 1e-9) { c.ticks = arr; return; }
-    c.ticks = arr.concat([{ t: Number(m.tick) || 0, ts: now, p: Math.round(p * 1000) / 1000 }]).slice(-FX_TICK_MAX);
+    const cds = Array.isArray(c.candles) ? c.candles : [];
+    const cd = cds.length ? cds[cds.length - 1] : null;
+    const hasCd = !!(cd && Number(cd.t) === curTick && Number(cd.h) > 0 && Number(cd.l) > 0);
+    const hasWick = hasCd && Math.abs(Number(cd.h) - Number(cd.l)) > 1e-6;
+    // 既无价格变化也无影线（真平盘）才跳过；十字星/插针必须保留
+    if (last && Math.abs(last.p - p) < 1e-9 && !hasWick && !isGap) { c.ticks = arr; return; }
+    const rec = { t: curTick, ts: now, p: r3(p) };
+    if (hasCd) {
+      rec.o = r3(Number(cd.o) || p);
+      rec.h = r3(Math.max(rec.o, rec.p, Number(cd.h) || p));
+      rec.l = r3(Math.min(rec.o, rec.p, Number(cd.l) || p));
+    }
+    if (isGap) rec.gap = true;
+    c.ticks = arr.concat([rec]).slice(-FX_TICK_MAX);
     n += 1;
   });
   return n;
 }
 
 /* 聚成蜡烛：跳动点够就用跳动点，不够（刚开市、或实时跳动关着）就退回回合收盘价。
-   每根蜡烛：开 = 上一个点、收 = 区间末点、高/低 = 区间极值，所以每根都有实体，不再是排扁线。
-   换轮时股价会被整段跳价（模型给的涨跌幅，黄金时代能到 ±40%），照直画就是一道断崖。
-   这里把跳空抹平：从最新一点往前倒着接涨跌幅，跨过跳空的那一步按「没变」算，
-   于是整条线连续、末端仍是真实现价（前复权的口径），图上不会出现两段割裂的行情。 */
+   每根蜡烛保留 stockTick 生成的真实上下影线（pinbar 插针、十字星完整呈现）；
+   仅对显式标记 gap 的换轮跳价（或老存档 >25% 的断崖跳空）做前复权并线，
+   不再用 3% 阈值误抹平引擎内生的暴涨暴跌（如色孽崩盘、跳空与插针行情）。 */
 function fxCandles(c, count) {
   const want = Math.max(8, Math.floor(Number(count) || FX_CANDLES));
   const ticks = fxTicks(c);
@@ -162,48 +182,62 @@ function fxCandles(c, count) {
     if (now > 0) src.push({ t: src.length, p: now });
   }
   if (src.length < 2) return [];
-  // 跳空抹平：末点保持真实价格，往前每一步都接上「上一个点 / 这一个点」的涨跌幅；
-  // 差得离谱的那一步（换轮跳价）按原样带过、不计涨跌，断崖就没了。
-  // 同时把基准价（本轮开盘，也就是涨跌幅的 0%）按同一套口径折算：
-  // 它属于「最近一次跳空之前那一段」，段内系数恒定，所以拿那一段的系数乘一下即可。
-  // 不折算的话，跳空之后基准还停在旧价位，会被当成轴的下界，把蜡烛压成一条，线也钉死不动。
+  // 跳空抹平：末点保持真实价格，仅跨过外部换轮跳空（gap 标记或老存档 >25% 断崖）才折算系数。
   const adj = new Array(src.length);
+  const adjScale = new Array(src.length);
   adj[src.length - 1] = src[src.length - 1].p;
+  adjScale[src.length - 1] = 1;
   let jumps = 0;
   let scale = 1;         // 当前这一段的折算系数；段内不变，跨一次跳空再乘一次
   let baseScale = 1;     // 基准价所在那一段的系数（最近一次跳空之前的段）
+  const legacyGap = Math.max(FX_GAP, 0.25);
   for (let i = src.length - 2; i >= 0; i -= 1) {
     const p0 = src[i].p, p1 = src[i + 1].p;
-    const moved = useTick && Math.abs(p0 / p1 - 1) > FX_GAP;
+    const nextHasOhlc = !!(src[i + 1].h > 0 && src[i + 1].l > 0);
+    const moved = useTick && (
+      src[i + 1].gap === true ||
+      (!nextHasOhlc && Math.abs(p0 / p1 - 1) > legacyGap)
+    );
     if (moved) {
       jumps += 1;
       scale = scale * (p1 / p0);
       if (jumps === 1) baseScale = scale;   // 倒着走，碰到的第一次跳空就是最近那次
     }
+    adjScale[i] = scale;
     adj[i] = moved ? adj[i + 1] : adj[i + 1] * (p0 / p1);
   }
-  const prevReal = Number(c && c.prev) || 0;
+  // 基准价与顶部「相对基准」涨跌幅统一口径：优先使用开市基准 basePrice / ref，再退回 prev
+  const refReal = Number(c && c.basePrice) || Number(c && c.ref) || Number(c && c.prev) || 0;
   /* 每根蜡烛收几个跳动点：定死 2（v4.2.0）。
-     早先按 src.length / want 取整，价格点攒满 240 之后每根会悄悄变成 5 跳，
-     柱形跟「跳动」对不上；现在一根柱子恒等于两次跳动，点多就往前多画几根，
-     最后再按 want 截断——图上的 48 根正好覆盖最近 96 个跳动点。 */
+     图上的 48 根正好覆盖最近 96 个跳动点，聚合时保留区间真实最高/最低影线。 */
   const per = FX_POINTS_PER_CANDLE;
   const out = [];
   let cur = null;
   src.forEach(function (x, i) {
+    const sc = adjScale[i] || 1;
     const p = adj[i];
+    const tickO = x.o > 0 ? x.o * sc : (i > 0 ? adj[i - 1] : p);
+    const tickH = x.h > 0 ? Math.max(tickO, p, x.h * sc) : Math.max(tickO, p);
+    const tickL = x.l > 0 ? Math.min(tickO, p, x.l * sc) : Math.min(tickO, p);
     if (!cur || cur.n >= per) {
-      // 首尾相接：开取上一个点，蜡烛之间不留缝；开市第一根用落点自身
-      const open = i > 0 ? adj[i - 1] : p;
+      // 首尾相接：开取上一个收盘点（无跳空时连续），同时完整保留本跳上下影线
+      const open = i > 0 ? adj[i - 1] : tickO;
       if (cur) out.push(cur);
-      cur = { t: x.t, o: open, h: Math.max(open, p), l: Math.min(open, p), c: p, n: 1 };
+      cur = {
+        t: x.t,
+        o: open,
+        h: Math.max(open, tickH, p),
+        l: Math.min(open, tickL, p),
+        c: p,
+        n: 1,
+      };
       return;
     }
     cur.n += 1;
     cur.t = x.t;
     cur.c = p;
-    if (p > cur.h) cur.h = p;
-    if (p < cur.l) cur.l = p;
+    if (tickH > cur.h) cur.h = tickH;
+    if (tickL < cur.l) cur.l = tickL;
   });
   if (cur) out.push(cur);
   const r3 = function (v) { return Math.round(v * 1000) / 1000; };
@@ -211,10 +245,9 @@ function fxCandles(c, count) {
     return { t: k.t, o: r3(k.o), h: r3(k.h), l: r3(k.l), c: r3(k.c) };
   });
   list.jumps = jumps;   // 面板拿它在图例里说明「跳空已并线」
-  // 基准价折算到跟蜡烛同一套坐标：图上那条虚线跟右侧纵轴刻度是同一个尺度，
-  // 不折算就会出现「线钉在图底、蜡烛在上面飘」的两套坐标。
-  if (prevReal > 0) {
-    const base = prevReal * baseScale;
+  // 基准价折算到跟蜡烛同一套坐标：图上那条虚线跟右侧纵轴刻度与顶部「相对基准」保持同一口径。
+  if (refReal > 0) {
+    const base = refReal * baseScale;
     if (isFinite(base) && base > 0) list.base = r3(base);
   }
   return list;
