@@ -458,8 +458,7 @@ function unitNorm(raw) {
 
 function unitRoot() {
   const out = unitRootDefault();
-  let raw = null;
-  try { raw = getVariables({ type: 'chat' })[VAR_UNITS]; } catch (e) { raw = null; }
+  const raw = getVar('chat', VAR_UNITS);
   if (!raw || typeof raw !== 'object') {
     const u0 = unitBlank();
     u0.id = 'u1';
@@ -608,7 +607,7 @@ function unitCopy(id) {
   const tid = clean(id) || root.cur;
   const src = root.list.filter(function (x) { return x.id === tid; })[0];
   if (!src) return { ok: false, msg: '找不到要复制的单位。' };
-  const copy = unitNorm(JSON.parse(JSON.stringify(src)));
+  const copy = unitNorm(deepClone(src));
   copy.id = 'u' + (root.nextId++);
   copy.name = (src.name ? (src.name + ' Ⅱ') : '复制单位').slice(0, UNIT_NAME_MAX);
   copy.wbSync = false;
@@ -794,7 +793,7 @@ function unitTestRecruit(qty) {
     unitApplyPreset(demo.id);
   }
   const u2 = unitCur().unit;
-  const n = Math.max(1, Math.min(999, Math.floor(Number(qty) || 1)));
+  const n = clamp(Math.floor(Number(qty) || 1), 1, 999);
   if (typeof readLedger === 'function' && typeof writeLedger === 'function') {
     const L = readLedger();
     L.roster[u2.name] = (Number(L.roster[u2.name]) || 0) + n;
@@ -807,8 +806,7 @@ function unitTestRecruit(qty) {
 
 /* ---------- 全局图鉴保存与导入导出 ---------- */
 function unitSavedRead() {
-  let raw = null;
-  try { raw = getVariables({ type: 'script' })[VAR_UNITS_SAVED]; } catch (e) { raw = null; }
+  const raw = getVar('script', VAR_UNITS_SAVED);
   if (!raw || typeof raw !== 'object') return { v: UNIT_VER, at: 0, list: [] };
   const out = { v: UNIT_VER, at: Number(raw.at) || 0, list: [] };
   (Array.isArray(raw.list) ? raw.list : []).forEach(function (x) {
@@ -823,7 +821,7 @@ function unitSave() {
   const bag = unitSavedRead();
   bag.v = UNIT_VER;
   bag.at = Date.now();
-  bag.list = root.list.map(function (x) { return unitNorm(JSON.parse(JSON.stringify(x))); });
+  bag.list = root.list.map(function (x) { return unitNorm(deepClone(x)); });
   setVar('script', VAR_UNITS_SAVED, bag);
   return { ok: true, count: bag.list.length, at: bag.at, state: unitState() };
 }
@@ -832,7 +830,7 @@ function unitLoadSaved() {
   const bag = unitSavedRead();
   if (!bag.list.length) return { ok: false, msg: '还没有全局存档，先点一次「保存图鉴」。' };
   const root = unitRoot();
-  root.list = bag.list.map(function (x) { return unitNorm(JSON.parse(JSON.stringify(x))); });
+  root.list = bag.list.map(function (x) { return unitNorm(deepClone(x)); });
   root.nextId = 1;
   root.list.forEach(function (u) {
     if (!u.id) u.id = 'u' + (root.nextId++);
@@ -1092,69 +1090,34 @@ async function unitWbSync(opts) {
   const bySlot = {};
   specs.forEach(function (s) { bySlot[s.slot] = s; });
 
-  const results = [];
-  for (let i = 0; i < books.length; i += 1) {
-    const book = books[i];
-    try {
-      let maxUid = 0;
-      let onCount = 0;
-      await updateWorldbookWith(book, function (list) {
-        const arr = (list || []).slice();
-        const handled = {};
-        arr.forEach(function (e) {
-          const u = Number(e && e.uid);
-          if (isFinite(u) && u > maxUid) maxUid = u;
+  return wbSyncConstantBooks(books, function (arr, ctx) {
+    const handled = {};
+    for (let j = 0; j < arr.length; j += 1) {
+      const e = arr[j];
+      if (!unitWbManagedEntry(e)) continue;
+      const slot = e.extra && e.extra.zbUnitSlot ? String(e.extra.zbUnitSlot) : '';
+      const hit = slot ? bySlot[slot] : null;
+      if (hit) {
+        handled[slot] = 1;
+        ctx.bumpOn();
+        arr[j] = Object.assign({}, e, {
+          name: hit.name,
+          enabled: true,
+          content: hit.content,
+          strategy: Object.assign({}, e.strategy, { type: 'constant' }),
+          extra: Object.assign({}, e.extra, { zbUnitManaged: true, zbUnitSlot: slot }),
         });
-        for (let j = 0; j < arr.length; j += 1) {
-          const e = arr[j];
-          if (!unitWbManagedEntry(e)) continue;
-          const slot = e.extra && e.extra.zbUnitSlot ? String(e.extra.zbUnitSlot) : '';
-          const hit = slot ? bySlot[slot] : null;
-          if (hit) {
-            handled[slot] = 1;
-            onCount += 1;
-            arr[j] = Object.assign({}, e, {
-              name: hit.name,
-              enabled: true,
-              content: hit.content,
-              strategy: Object.assign({}, e.strategy, { type: 'constant' }),
-              extra: Object.assign({}, e.extra, { zbUnitManaged: true, zbUnitSlot: slot }),
-            });
-          } else {
-            arr[j] = Object.assign({}, e, { enabled: false });
-          }
-        }
-        specs.forEach(function (s) {
-          if (handled[s.slot]) return;
-          maxUid += 1;
-          onCount += 1;
-          arr.push({
-            uid: maxUid,
-            name: s.name,
-            enabled: true,
-            strategy: { type: 'constant', keys: [], keys_secondary: { logic: 'and_any', keys: [] }, scan_depth: 'same_as_global' },
-            position: { type: 'before_character_definition', role: 'system', depth: 4, order: 108 },
-            content: s.content,
-            probability: 100,
-            recursion: { prevent_incoming: false, prevent_outgoing: false, delay_until: null },
-            effect: { sticky: null, cooldown: null, delay: null },
-            extra: { zbUnitManaged: true, zbUnitSlot: s.slot },
-          });
-        });
-        return arr;
-      }, { render: 'debounced' });
-      results.push({ book: book, ok: true, on: onCount });
-    } catch (e) {
-      results.push({ book: book, ok: false, error: String((e && e.message) || e) });
+      } else {
+        arr[j] = Object.assign({}, e, { enabled: false });
+      }
     }
-  }
-  const bad = results.filter(function (r) { return !r.ok; });
-  return {
-    ok: !bad.length,
-    books: results,
-    on: results.reduce(function (a, r) { return a + (r.on || 0); }, 0),
-    msg: bad.map(function (r) { return '「' + r.book + '」：' + r.error; }).join('；'),
-  };
+    specs.forEach(function (s) {
+      if (handled[s.slot]) return;
+      ctx.bumpOn();
+      arr.push(wbConstantEntry(ctx.nextUid(), s.name, s.content, 108, { zbUnitManaged: true, zbUnitSlot: s.slot }));
+    });
+    return arr;
+  });
 }
 
 function unitWbHasActiveSync() {
