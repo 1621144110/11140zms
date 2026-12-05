@@ -115,8 +115,7 @@ async function cwbLoadPicked(btn){
   toast('已载入个人定制世界书：义体 ' + String((r.aug && r.aug.total) || 0)
     + ' 件 · 天柱 ' + String((r.pillar && r.pillar.total) || 0)
     + ' 条 · 淫纹 ' + String((r.crest && r.crest.total) || 0)
-    + ' 枚 · 名器 ' + String((r.mingqi && r.mingqi.total) || 0)
-    + ' 件 · 玩法 ' + String((r.play && r.play.total) || 0) + ' 项', 'ok');
+    + ' 枚 · 名器 ' + String((r.mingqi && r.mingqi.total) || 0) + ' 件', 'ok');
   if(r.tips && r.tips.length) toast(r.tips.join('；'), 'err');
 }
 async function cwbEnsure(manual){
@@ -136,8 +135,7 @@ async function cwbEnsure(manual){
   toast('重读完成：义体 ' + String((r.aug && r.aug.total) || 0)
     + ' 件 · 天柱 ' + String((r.pillar && r.pillar.total) || 0)
     + ' 条 · 淫纹 ' + String((r.crest && r.crest.total) || 0)
-    + ' 枚 · 名器 ' + String((r.mingqi && r.mingqi.total) || 0)
-    + ' 件 · 玩法 ' + String((r.play && r.play.total) || 0) + ' 项', 'ok');
+    + ' 枚 · 名器 ' + String((r.mingqi && r.mingqi.total) || 0) + ' 件', 'ok');
 }
 
 /* 二级切换：星球改造 / 个人定制 */
@@ -156,7 +154,7 @@ function gaiaSubSet(which){
   var top = $('ga-top');
   if(top) top.classList.toggle('aug-on', state.gaiaSub === 'aug');
   if(state.gaiaSub === 'aug'){
-    renderAug(); renderGun(); renderUnits(); renderPillar(); renderCrest(); renderMingqi(); renderPlay();
+    renderAug(); renderGun(); renderUnits(); renderPillar(); renderCrest(); renderMingqi();
     cwbDbRefresh(false);
     cwbEnsure(false);
   } else {
@@ -579,7 +577,7 @@ function augModApply(which){
   });
 }
 
-/* 个人定制内部子模块：共用上方世界书读取口（义体 / 天柱 / 性奴淫纹 / 名器 / 玩法自动拉库） */
+/* 个人定制内部的六个子模块：共用上方世界书读取口（义体 / 性奴淫纹 / 名器自动拉库） */
 function augModSet(which){
   var keys = ['cyber','m2','m3','pillar','m4','m5','play'];
   if(keys.indexOf(which) < 0) which = 'cyber';
@@ -597,9 +595,26 @@ function augModSet(which){
 }
 
 /* ---------- 玩法（个人定制共用世界书驱动，按主类自动分模块，多选蓝灯开关） ---------- */
+var playFindMap = {};
+
 function playSafe(){
   try{ var s = ZB.play && ZB.play.state ? ZB.play.state() : null; if(s) return s; }catch(e){ swallow('noisy', '读取玩法状态', e); }
   return { loaded:false, books:[], total:0, catCount:0, pickedCount:0, wbAuto:true, cats:[] };
+}
+
+function playFilterCard(card, q){
+  if(!card) return;
+  var kw = String(q || '').trim().toLowerCase();
+  var chips = card.querySelectorAll('.play-chip');
+  var shown = 0;
+  for(var i = 0; i < chips.length; i++){
+    var nm = String(chips[i].getAttribute('data-playname') || '').toLowerCase();
+    var ok = !kw || nm.indexOf(kw) >= 0;
+    chips[i].style.display = ok ? '' : 'none';
+    if(ok) shown += 1;
+  }
+  var nmEl = card.querySelector('.play-nomatch');
+  if(nmEl) nmEl.style.display = shown ? 'none' : '';
 }
 
 function renderPlay(){
@@ -616,21 +631,45 @@ function renderPlay(){
     box.innerHTML = '<div class="play-empty">未找到含「玩法名称」与「主类」的条目</div>';
     return;
   }
+  var scrolls = {};
+  var prevCards = box.querySelectorAll('.play-card[data-playcat]');
+  for(var pi = 0; pi < prevCards.length; pi++){
+    var pCat = prevCards[pi].getAttribute('data-playcat') || '';
+    var pList = prevCards[pi].querySelector('.play-items');
+    if(pCat && pList) scrolls[pCat] = pList.scrollTop;
+  }
   box.innerHTML = s.cats.map(function(c){
+    var q = String(playFindMap[c.key] || '');
+    var kw = q.trim().toLowerCase();
+    var shown = 0;
     var chips = (c.items || []).map(function(it){
+      var hit = !kw || String(it.name || '').toLowerCase().indexOf(kw) >= 0;
+      if(hit) shown += 1;
       return '<button type="button" class="play-chip' + (it.on ? ' on' : '') + '"'
-        + ' data-playid="' + esc(it.id) + '" aria-pressed="' + (it.on ? 'true' : 'false') + '">'
+        + ' data-playid="' + esc(it.id) + '" data-playname="' + esc(it.name) + '"'
+        + ' aria-pressed="' + (it.on ? 'true' : 'false') + '"'
+        + (hit ? '' : ' style="display:none"') + '>'
         + '<span>' + esc(it.name) + '</span></button>';
     }).join('');
-    return '<div class="play-card">'
+    return '<div class="play-card" data-playcat="' + esc(c.key) + '">'
       + '<div class="play-card-hd">'
       +   '<b>' + esc(c.key) + '</b>'
       +   '<span class="play-cnt' + (c.onCount ? ' has' : '') + '">' + String(c.onCount || 0) + '/' + String(c.count || 0) + '</span>'
       +   (c.onCount ? '<button type="button" class="play-clr" data-playclr="' + esc(c.key) + '">清空</button>' : '')
       + '</div>'
-      + '<div class="play-items">' + chips + '</div>'
+      + '<input type="search" class="inp play-find" data-playfind="' + esc(c.key) + '"'
+      +   ' value="' + esc(q) + '" placeholder="搜索…" autocomplete="off" aria-label="搜索' + esc(c.key) + '">'
+      + '<div class="play-items">' + chips
+      +   '<div class="play-nomatch"' + (shown ? ' style="display:none"' : '') + '>无匹配项</div>'
+      + '</div>'
       + '</div>';
   }).join('');
+  var nextCards = box.querySelectorAll('.play-card[data-playcat]');
+  for(var ni = 0; ni < nextCards.length; ni++){
+    var nCat = nextCards[ni].getAttribute('data-playcat') || '';
+    var nList = nextCards[ni].querySelector('.play-items');
+    if(nCat && nList && scrolls[nCat]) nList.scrollTop = scrolls[nCat];
+  }
 }
 
 async function playEnsure(manual){
@@ -649,6 +688,14 @@ async function playEnsure(manual){
 function bindPlay(){
   var box = $('play-groups');
   if(box){
+    box.addEventListener('input', function(ev){
+      var inp = ev.target && ev.target.closest ? ev.target.closest('[data-playfind]') : null;
+      if(!inp) return;
+      var cat = inp.getAttribute('data-playfind') || '';
+      var val = inp.value || '';
+      if(cat) playFindMap[cat] = val;
+      playFilterCard(inp.closest('.play-card'), val);
+    });
     box.addEventListener('click', function(ev){
       var clr = ev.target && ev.target.closest ? ev.target.closest('[data-playclr]') : null;
       if(clr){
@@ -868,7 +915,7 @@ if(typeof eventOn === 'function'){
       refreshCash();
       try{ syncCartBadge(); if(state.pane==='p-cart') renderCart(); renderBrief(); }catch(e){ swallow('noisy', '刷新界面', e); }
       try{ if(state.pane==='p-battle') renderBattle(); }catch(e){ swallow('noisy', '刷新界面', e); }
-      try{ syncGaiaBadge(); if(state.pane==='p-gaia'){ if(state.gaiaSub==='aug'){ renderAug(); renderGun(); renderUnits(); renderPillar(); renderCrest(); renderMingqi(); renderPlay(); } else renderGaia(); } }catch(e){ swallow('noisy', '刷新界面', e); }
+      try{ syncGaiaBadge(); if(state.pane==='p-gaia'){ if(state.gaiaSub==='aug'){ renderAug(); renderGun(); renderUnits(); renderPillar(); renderCrest(); renderMingqi(); } else renderGaia(); } }catch(e){ swallow('noisy', '刷新界面', e); }
     });
     eventOn('zb:refresh', function(){
       refreshCash();
@@ -878,7 +925,7 @@ if(typeof eventOn === 'function'){
       try{ if(state.pane==='p-battle') renderBattle(); }catch(e){ swallow('noisy', '刷新界面', e); }
       // 每回合结完账，集团那一页的建筑与仓库都变了；开着就顺手重画
       try{ if(state.pane==='p-group') renderGroup(); else syncGroupBadge(); }catch(e){ swallow('noisy', '刷新界面', e); }
-      try{ if(state.pane==='p-gaia'){ if(state.gaiaSub==='aug'){ renderAug(); renderGun(); renderUnits(); renderPillar(); renderCrest(); renderMingqi(); renderPlay(); } else renderGaia(); } else syncGaiaBadge(); }catch(e){ swallow('noisy', '刷新界面', e); }
+      try{ if(state.pane==='p-gaia'){ if(state.gaiaSub==='aug'){ renderAug(); renderGun(); renderUnits(); renderPillar(); renderCrest(); renderMingqi(); } else renderGaia(); } else syncGaiaBadge(); }catch(e){ swallow('noisy', '刷新界面', e); }
       try{ if(state.pane==='p-sync') renderCheckpoints(); }catch(e){ swallow('noisy', '刷新界面', e); }
     });
   }catch(e){ swallow('noisy', '刷新界面', e); }
