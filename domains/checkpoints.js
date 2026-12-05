@@ -192,6 +192,7 @@ function cpApplyState(state) {
   try { if (Engine.crest && Engine.crest.syncSoon) Engine.crest.syncSoon({}); } catch (e) { swallow('noisy', '回溯同步淫纹书', e); }
   try { if (Engine.units && Engine.units.syncSoon) Engine.units.syncSoon({}); } catch (e) { swallow('noisy', '回溯同步自建单位书', e); }
   try { if (Engine.gaia && Engine.gaia.wbSyncSoon) Engine.gaia.wbSyncSoon({}); } catch (e) { swallow('noisy', '回溯同步盖亚书', e); }
+  try { if (Engine.recruitWb && Engine.recruitWb.syncSoon) Engine.recruitWb.syncSoon({}); } catch (e) { swallow('noisy', '回溯同步招募世界书', e); }
   try { if (typeof syncFab === 'function') syncFab(); } catch (e) { swallow('noisy', '摆放浮窗', e); }
   try { emitPanelRefresh(); } catch (e) { swallow('noisy', '刷新界面', e); }
   return true;

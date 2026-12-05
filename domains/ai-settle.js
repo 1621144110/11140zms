@@ -188,6 +188,7 @@ function applyAiDiff(diff) {
   }
 
   writeLedger(L);
+  try { if (Engine.recruitWb && Engine.recruitWb.syncSoon) Engine.recruitWb.syncSoon({}); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
   return { ok: true, changed: true, before: before, blockedBuildings: blocked };
 }
 
@@ -213,6 +214,7 @@ function undoAiEntry(ts) {
   L.spent = Number(hit.before.spent) || 0;
   L.roster = Object.assign({}, hit.before.roster || {});
   writeLedger(L);
+  try { if (Engine.recruitWb && Engine.recruitWb.syncSoon) Engine.recruitWb.syncSoon({}); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
   hit.undone = true;
   try { setVar('chat', VAR_AI_LOG, list); } catch(e){ swallow('invariant', '写入存储', e); }
   return { ok: true, money: L.money };
