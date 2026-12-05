@@ -17,19 +17,36 @@
           </div>
         </div>
       </div>
-      <!-- v6.3.0：模式切换上收至页头，此栏仅在「个人定制」时展开 6 模块与身份立绘 -->
+      <!-- 个人定制顶栏：左列 2×6 模块网格 + 共用世界书栏，右列通高放大头像 -->
       <div class="ga-top" id="ga-top">
         <div class="ga-top-l">
-          <div id="aug-mod">
-            <div class="gsub sm">
-              <button class="on" data-augmod="cyber">义体</button>
-              <button data-augmod="m2">枪械</button>
-              <button data-augmod="m3">单位</button>
+          <div id="aug-mod" role="tablist" aria-label="个人定制模块">
+            <button type="button" class="on" data-augmod="cyber">义体</button>
+            <button type="button" data-augmod="m2">枪械</button>
+            <button type="button" data-augmod="m3">单位</button>
+            <button type="button" data-augmod="pillar">天柱</button>
+            <button type="button" data-augmod="m4">性奴淫纹</button>
+            <button type="button" data-augmod="m5">名器</button>
+            <button type="button" data-augmod="play">玩法</button>
+            <button type="button" class="aug-mod-ph" disabled aria-disabled="true">—</button>
+            <button type="button" class="aug-mod-ph" disabled aria-disabled="true">—</button>
+            <button type="button" class="aug-mod-ph" disabled aria-disabled="true">—</button>
+            <button type="button" class="aug-mod-ph" disabled aria-disabled="true">—</button>
+            <button type="button" class="aug-mod-ph" disabled aria-disabled="true">—</button>
+          </div>
+          <div class="toolbar-card" id="cwb-bar">
+            <div class="row">
+              <span class="dim" style="font-weight:600;color:var(--ink-hi)">个人定制共用世界书</span>
+              <span class="dim grow" id="cwb-state" style="font-size:10.5px">尚未载入</span>
+              <button class="btn" id="btn-cwb-toggle" type="button" aria-expanded="false">选择世界书</button>
+              <button class="btn" id="btn-cwb-reload" type="button">重读全部</button>
             </div>
-            <div class="gsub sm">
-              <button data-augmod="pillar">天柱</button>
-              <button data-augmod="m4">性奴淫纹</button>
-              <button data-augmod="m5">名器</button>
+            <div id="cwb-panel" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--line3)">
+              <div class="row" style="margin-bottom:6px;justify-content:flex-end">
+                <button class="btn" id="btn-cwb-pull" type="button">刷新列表</button>
+                <button class="btn pri" id="btn-cwb-load" type="button">载入选中</button>
+              </div>
+              <div id="cwb-pick" role="group" aria-label="个人定制共用世界书"></div>
             </div>
           </div>
         </div>
@@ -420,22 +437,6 @@
       </div>
 
       <div id="ga-sub-aug" style="display:none">
-      <div class="toolbar-card" id="cwb-bar" style="margin:6px 0 8px">
-        <div class="row">
-          <span class="dim" style="font-weight:600;color:var(--ink-hi)">个人定制共用世界书</span>
-          <span class="dim grow" id="cwb-state" style="font-size:10.5px">尚未载入全局世界书</span>
-          <button class="btn" id="btn-cwb-toggle" type="button" aria-expanded="false">选择世界书</button>
-          <button class="btn" id="btn-cwb-reload" type="button" title="从已勾选的全局世界书重新读取义体 / 天柱 / 性奴淫纹 / 名器条目">重读全部</button>
-        </div>
-        <div id="cwb-panel" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--line3)">
-          <div class="row" style="margin-bottom:6px">
-            <span class="dim grow" style="font-size:10px">仅列出已挂在全局的世界书（可多选，先勾的优先，名称含「个人定制」将自动挂载）；义体、天柱、性奴淫纹与名器共用此处载入的数据源。</span>
-            <button class="btn" id="btn-cwb-pull" type="button">刷新列表</button>
-            <button class="btn pri" id="btn-cwb-load" type="button">载入选中</button>
-          </div>
-          <div id="cwb-pick" role="group" aria-label="个人定制共用世界书（可多选，先勾的优先）"></div>
-        </div>
-      </div>
 
       <div id="aug-mod-cyber">
         <div class="statbar">
@@ -978,6 +979,16 @@
             </div>
           </div>
         </div>
+      </div>
+      <div id="aug-mod-play" style="display:none">
+        <div class="play-bar">
+          <span class="play-stat" id="play-stat">0 / 0</span>
+          <div class="play-act">
+            <button class="btn" id="btn-play-clear" type="button">全部关闭</button>
+            <button class="btn" id="btn-play-reload" type="button">重读</button>
+          </div>
+        </div>
+        <div class="play-groups" id="play-groups"></div>
       </div>
       </div>
     </div>
