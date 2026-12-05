@@ -53,11 +53,34 @@ function fillWbPick(notice){
   }).join('');
 
   if(cnt) cnt.textContent = '已选 ' + WBP_PICK.length + ' 本';
+  var rcb = $('wb-recruit-auto');
+  if(rcb && ZB.recruitWb && ZB.recruitWb.auto){
+    try{ rcb.checked = !!ZB.recruitWb.auto(); }catch(e){ swallow('noisy', '读取招募世界书开关', e); }
+  }
   if(notice) toast('拉到 ' + glob.length + ' 本全局世界书');
 }
 
 function bindWbPick(){
   var box = $('wb-pick'), btnL = $('btn-wb-load'), btnP = $('btn-wb-pull');
+  var rcb = $('wb-recruit-auto'), btnRS = $('btn-wb-recruit-sync');
+  if(rcb) rcb.addEventListener('change', function(){
+    if(!ZB.recruitWb || !ZB.recruitWb.auto) return;
+    var on = !!ZB.recruitWb.auto(rcb.checked);
+    toast(on ? '已开启：未招募单位默认全关，招募/抽奖即开对应条目' : '已关闭：招募不再自动改写世界书单位条目开关', 'ok');
+  });
+  if(btnRS) btnRS.addEventListener('click', async function(){
+    if(!ZB.recruitWb || !ZB.recruitWb.sync) return;
+    btnRS.disabled = true;
+    var oldT = btnRS.textContent;
+    btnRS.textContent = '同步中…';
+    var r;
+    try{ r = await ZB.recruitWb.sync({ force: true }); }
+    catch(e){ r = { ok: false, msg: String(e && e.message ? e.message : e) }; }
+    btnRS.disabled = false;
+    btnRS.textContent = oldT;
+    if(!r || !r.ok){ toast((r && r.msg) || '同步失败', 'err'); return; }
+    toast('已同步世界书单位条目：开启 ' + fmt(r.on || 0) + ' / 共 ' + fmt(r.total || 0) + ' 条', 'ok');
+  });
   if(btnP) btnP.addEventListener('click', function(){ fillWbPick(true); });
   /* 点一下勾上、再点一下取消；真正的载入交给「载入」按钮——
      多选时没法「选中即生效」，一次点击只是改勾选。 */
