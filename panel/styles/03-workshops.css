@@ -441,15 +441,16 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
    跟第一行错开一块（用户截图就是这个错位）。这一版把两行导航和头像一起提进
    .ga-top 两列网格：左列竖排「星球改造/个人定制」与六格，右列头像跨满两行高度，
    三者上下齐边。星球改造那页没有第二行，头像随之隐掉（缺 .aug-on 时）。 */
-#p-gaia{--face-w:122px}
+#p-gaia{--face-w:128px}
 .ga-top{display:grid; grid-template-columns:minmax(0,1fr) var(--face-w);
   column-gap:10px; align-items:stretch; margin:0 0 10px}
 .ga-top-l{display:flex; flex-direction:column; gap:6px; min-width:0}
 .ga-top:not(.aug-on){display:none}
-#ga-top #cwb-bar{margin:0}
+#ga-top #cwb-bar{margin:0; flex:1 0 auto; min-height:54px;
+  display:flex; flex-direction:column; justify-content:center}
 /* 2 行 × 6 列（共 12 格）模块导航 */
-#aug-mod{display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:4px; margin:0}
-#aug-mod button{min-height:30px; padding:5px 4px; font:inherit; font-size:11px; line-height:1.2;
+#aug-mod{display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:6px; margin:0}
+#aug-mod button{min-height:44px; padding:6px 4px; font:inherit; font-size:11.5px; line-height:1.2;
   color:var(--txt2); background:rgba(var(--tab-bg-rgb, var(--sunk-rgb)),.56);
   border:1px solid var(--tab-bd, var(--line)); border-radius:var(--radius-sm);
   cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
@@ -468,12 +469,12 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
   align-self:stretch; position:static; z-index:3; box-sizing:border-box;
   border:1px solid rgba(var(--acc2-rgb),.26); border-radius:var(--radius-md);
   background:rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.36)}
-.augface .fbox{position:relative; width:100%; flex:1 1 auto; min-height:92px;
+.augface .fbox{position:relative; width:100%; flex:1 1 auto; min-height:0;
   border:1px solid rgba(var(--acc2-rgb),.42); border-radius:var(--radius-sm); overflow:hidden;
   background:rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.55); box-shadow:inset 0 0 14px rgba(var(--acc2-rgb),.12)}
 .augface .fbox .emp{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
   color:var(--dim); font-size:20px; letter-spacing:.05em}
-.augface .fbox img{width:100%; height:100%; object-fit:cover; object-position:50% 15%; display:block}
+.augface .fbox img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 15%; display:block}
 .augface .fbox.miss img{display:none}
 .augface .fbox.has .emp{display:none}
 .augface .fname{display:block; margin-top:0; font-size:11.5px; font-weight:600; color:var(--ink-hi);
@@ -481,16 +482,16 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 .augface .fwhy{display:-webkit-box; font-size:9.5px; color:var(--warn); line-height:1.3;
   -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; text-overflow:ellipsis}
 .augface .fwhy:empty{display:none}
-/* 玩法模块：按世界书主类数量自动分栏，条目即多选开关 */
+/* 玩法模块：按世界书主类数量自动分栏，每张主类卡等高带搜索栏与内置滚动条 */
 .play-bar{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px}
 .play-stat{font-family:var(--font-num); font-size:11px; color:var(--txt2); font-variant-numeric:tabular-nums}
 .play-act{display:flex; align-items:center; gap:6px}
-.play-groups{display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px; align-items:start}
-.play-card{min-width:0; padding:10px 11px; border:1px solid var(--card-bd, var(--line));
-  border-radius:var(--radius-md);
+.play-groups{display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:8px; align-items:stretch}
+.play-card{min-width:0; height:290px; display:flex; flex-direction:column; padding:9px 10px;
+  border:1px solid var(--card-bd, var(--line)); border-radius:var(--radius-md); box-sizing:border-box;
   background:linear-gradient(160deg, rgba(var(--card-bg-rgb, var(--panel-rgb)),.45), rgba(var(--bg-rgb),.42));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
-.play-card-hd{display:flex; align-items:center; gap:6px; margin-bottom:8px; min-height:22px}
+.play-card-hd{flex:0 0 auto; display:flex; align-items:center; gap:6px; margin-bottom:6px; min-height:22px}
 .play-card-hd b{font-size:12px; color:var(--ink-hi); letter-spacing:.02em;
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .play-card-hd .play-cnt{margin-left:auto; font-family:var(--font-num); font-size:10px;
@@ -499,7 +500,16 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 .play-card-hd .play-clr{padding:1px 6px; font:inherit; font-size:10px; color:var(--dim);
   background:transparent; border:1px solid var(--line); border-radius:var(--radius-sm); cursor:pointer}
 .play-card-hd .play-clr:hover{color:var(--ink-hi); border-color:rgba(var(--acc-rgb),.45)}
-.play-items{display:flex; flex-wrap:wrap; gap:6px}
+.play-find{flex:0 0 auto; width:100%; height:26px; margin-bottom:7px; padding:2px 8px;
+  font-size:11px; box-sizing:border-box}
+.play-items{flex:1 1 auto; min-height:0; overflow-y:auto; display:flex; flex-wrap:wrap;
+  align-content:flex-start; gap:5px; padding-right:3px;
+  scrollbar-width:thin; scrollbar-color:rgba(var(--acc-rgb),.32) transparent}
+.play-items::-webkit-scrollbar{width:5px}
+.play-items::-webkit-scrollbar-track{background:transparent}
+.play-items::-webkit-scrollbar-thumb{background:rgba(var(--acc-rgb),.28); border-radius:3px}
+.play-items::-webkit-scrollbar-thumb:hover{background:rgba(var(--acc-rgb),.48)}
+.play-nomatch{width:100%; padding:18px 6px; text-align:center; font-size:10.5px; color:var(--dim)}
 .play-chip{display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:5px 10px;
   font:inherit; font-size:11px; line-height:1.25; color:var(--txt2); cursor:pointer;
   background:rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.52); border:1px solid var(--line);
@@ -574,11 +584,14 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 .pilstat b.ph{color:var(--dim); text-shadow:none}
 @media (max-width:1180px){ #pil-func-list{grid-template-columns:repeat(2, minmax(0, 1fr))} }
 @media (max-width:760px){
-  #p-gaia{--face-w:84px}
-  #aug-mod{grid-template-columns:repeat(3, minmax(0,1fr))}
-  .augface .fbox{min-height:76px}
+  #p-gaia{--face-w:88px}
+  #aug-mod{grid-template-columns:repeat(3, minmax(0,1fr)); gap:4px}
+  #aug-mod button{min-height:34px; font-size:10.5px}
+  #ga-top #cwb-bar{min-height:44px}
+  .augface .fbox{min-height:0}
   .augface .fname{font-size:10px}
   .play-groups{grid-template-columns:minmax(0, 1fr)}
+  .play-card{height:240px}
   .pil-cards{grid-template-columns:minmax(0, 1fr)}
   #pil-func-list{grid-template-columns:minmax(0, 1fr)}
 }
