@@ -206,6 +206,16 @@
     briefWithdraw: function () { return withdrawBrief(); },
     briefOnce: function () { return { text: rosterBrief(), keyScan: rosterKeyScan(), tag: BRIEF_TAG_OPEN.slice(1, -1) }; },
     book: function () { return wbName || ''; },
+    recruitWb: {
+      auto: function (on) {
+        const v = recruitWbAuto(on);
+        if (on !== undefined && v) recruitWbSyncSoon({});
+        return v;
+      },
+      sync: recruitWbSync,
+      syncSoon: recruitWbSyncSoon,
+      allOff: function () { return recruitWbSync({ allOff: true, force: true }); },
+    },
     classify: {
       state: classState, mode: setClassMode, run: aiClassify, clear: clearClass,
       log: classLog, prompt: classPrompt, setPrompt: classPromptSet, defaultPrompt: function () { return CLASS_SYS; },

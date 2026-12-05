@@ -53,6 +53,7 @@
     idx = buildIndex(entries, classMapForList(books));
     if (!idx.units.length) throw new Error('世界书「' + wbName + '」里没有解析出可招募单位');
     try { writeSettings(Object.assign({}, readSettings(), { worldbooks: books.slice(), worldbook: books[0] || '' })); } catch(e){ swallow('invariant', '读写设置', e); }
+    try { recruitWbSyncSoon({}); } catch(e){ swallow('noisy', '同步招募世界书开关', e); }
     return idx;
   }
 
@@ -112,6 +113,7 @@
     lastError = null;
     retryAt = 0;
     try { writeSettings(Object.assign({}, readSettings(), { worldbooks: books.slice(), worldbook: books[0] || '' })); } catch(e){ swallow('invariant', '读写设置', e); }
+    try { recruitWbSyncSoon({}); } catch(e){ swallow('noisy', '同步招募世界书开关', e); }
     return { ok: true, meta: meta() };
   }
 
@@ -395,4 +397,166 @@
         return { name: u.form, type: u.type, price: u.price, power: u.power, entryIndex: i, unitName: u.name };
       }),
     };
+  }
+
+  /* ---------- 招募档案 · 世界书单位条目开关同步 ---------- */
+  let RECRUIT_WB_SYNC_T = 0;
+
+  function recruitWbAuto(v) {
+    if (v === undefined) {
+      try { return readSettings().recruitWbAuto !== false; } catch (e) { return true; }
+    }
+    try {
+      const S = readSettings();
+      S.recruitWbAuto = !!v;
+      writeSettings(S);
+    } catch (e) { swallow('invariant', '读写设置', e); }
+    return !!v;
+  }
+
+  /** 收集当前已载入单位库中按世界书分组的受管条目 uid 集合（仅含单位条目，不碰规则/章节条目） */
+  function recruitWbByBook() {
+    const out = {};
+    if (!idx || !Array.isArray(idx.units)) return out;
+    for (let i = 0; i < idx.units.length; i += 1) {
+      const u = idx.units[i];
+      if (!u || u.uid == null) continue;
+      const b = clean(u.book || (wbList.length === 1 ? wbList[0] : ''));
+      if (!b) continue;
+      if (!out[b]) out[b] = {};
+      out[b][u.uid] = 1;
+    }
+    return out;
+  }
+
+  /** 收集当前聊天已招募（编制数量 > 0，含抽奖单位）需要打开的世界书条目 uid 集合 */
+  function recruitWbWanted(ledgerOverride) {
+    const out = {};
+    if (!idx || !Array.isArray(idx.units)) return out;
+    const L = ledgerOverride || readLedger();
+    const roster = (L && L.roster && typeof L.roster === 'object') ? L.roster : {};
+    const names = Object.keys(roster);
+    for (let i = 0; i < names.length; i += 1) {
+      const nm = names[i];
+      if (!(Number(roster[nm]) > 0)) continue;
+      const u = unitInIndex(idx, nm);
+      if (!u || u.uid == null) continue;
+      const b = clean(u.book || (wbList.length === 1 ? wbList[0] : ''));
+      if (!b) continue;
+      if (!out[b]) out[b] = {};
+      out[b][u.uid] = 1;
+    }
+    return out;
+  }
+
+  /** 写回世界书开关垫片：仅改 enabled，保留原条目触发方式（绿灯/蓝灯/关键词等）与非单位条目 */
+  function recruitWbWriter() {
+    if (typeof updateWorldbookWith === 'function') {
+      return async function (book, mine, want, setOn) {
+        if (typeof getWorldbook === 'function') {
+          try {
+            const cur = await getWorldbook(book);
+            if (Array.isArray(cur)) {
+              let changed = false;
+              let on = 0;
+              for (let i = 0; i < cur.length; i += 1) {
+                const e = cur[i];
+                if (!e || e.uid == null || !mine[e.uid]) continue;
+                const live = !!want[e.uid];
+                if (live) on += 1;
+                if (!!e.enabled !== live) {
+                  changed = true;
+                  break;
+                }
+              }
+              if (!changed) {
+                setOn(on);
+                return;
+              }
+            }
+          } catch (e) { /* 读取失败时退回常规 updateWorldbookWith */ }
+        }
+        let on = 0;
+        await updateWorldbookWith(book, function (list) {
+          on = 0;
+          return (list || []).map(function (e) {
+            if (!e || e.uid == null || !mine[e.uid]) return e;
+            const live = !!want[e.uid];
+            if (live) on += 1;
+            if (!!e.enabled === live) return e;
+            return Object.assign({}, e, { enabled: live });
+          });
+        }, { render: 'debounced' });
+        setOn(on);
+      };
+    }
+    if (typeof setLorebookEntries === 'function') {
+      return async function (book, mine, want, setOn) {
+        const uids = Object.keys(mine);
+        const patch = uids.map(function (u) {
+          return { uid: Number(u), enabled: !!want[u] };
+        });
+        await setLorebookEntries(book, patch);
+        let on = 0;
+        for (let i = 0; i < uids.length; i += 1) {
+          if (want[uids[i]]) on += 1;
+        }
+        setOn(on);
+      };
+    }
+    return null;
+  }
+
+  async function recruitWbSync(opts) {
+    const o = opts || {};
+    const auto = recruitWbAuto();
+    if (!auto && !o.force) return { ok: false, skip: true, msg: '「招募即开世界书单位条目」未启用' };
+    const by = recruitWbByBook();
+    const books = Object.keys(by);
+    if (!books.length) return { ok: false, skip: true, msg: '尚未载入单位世界书，无从同步' };
+    const writer = recruitWbWriter();
+    if (!writer) return { ok: false, msg: '当前酒馆助手版本不支持写世界书（updateWorldbookWith / setLorebookEntries 均不可用）' };
+    const want = o.allOff ? {} : recruitWbWanted(o.ledger);
+    const out = [];
+    for (let i = 0; i < books.length; i += 1) {
+      const book = books[i];
+      const mine = by[book];
+      const w = want[book] || {};
+      let on = 0;
+      try {
+        await writer(book, mine, w, function (n) { on = n; });
+        out.push({ book: book, total: Object.keys(mine).length, on: on });
+      } catch (e) {
+        out.push({ book: book, total: Object.keys(mine).length, on: 0, error: String((e && e.message) || e) });
+      }
+    }
+    const bad = out.filter(function (x) { return x.error; });
+    return {
+      ok: !bad.length,
+      books: out,
+      on: out.reduce(function (a, x) { return a + (x.on || 0); }, 0),
+      total: out.reduce(function (a, x) { return a + (x.total || 0); }, 0),
+      msg: bad.map(function (x) { return '「' + x.book + '」：' + x.error; }).join('；'),
+    };
+  }
+
+  function recruitWbSyncSoon(opts) {
+    const o = opts || {};
+    try { if (RECRUIT_WB_SYNC_T) clearTimeout(RECRUIT_WB_SYNC_T); } catch (e) { RECRUIT_WB_SYNC_T = 0; }
+    RECRUIT_WB_SYNC_T = 0;
+    const run = function () {
+      try {
+        const p = recruitWbSync(o);
+        if (p && typeof p.catch === 'function') p.catch(function (e) { swallow('noisy', '同步招募世界书开关', e); });
+      } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
+    };
+    if (o.immediate) {
+      run();
+      return { ok: true, queued: false };
+    }
+    RECRUIT_WB_SYNC_T = setTimeout(function () {
+      RECRUIT_WB_SYNC_T = 0;
+      run();
+    }, 180);
+    return { ok: true, queued: true };
   }

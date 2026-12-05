@@ -99,6 +99,7 @@
     };
     if (typeof batchVars === 'function') batchVars('chat', commitRecruit);
     else commitRecruit();
+    try { recruitWbSyncSoon({}); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
     return { ok: true, cost: cost, rawCost: rawCost, saved: disc.saved, couponRate: disc.rate, money: L.money, qty: qty };
   }
 
@@ -138,6 +139,7 @@
     try { if (typeof presencePrune === 'function') presencePrune(); } catch (e) { swallow('noisy', '清理在场态残留', e); }
     try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) { swallow('noisy', '同步自建单位世界书', e); }
     try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) { swallow('noisy', '同步盖亚世界书', e); }
+    try { recruitWbSyncSoon({}); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
     return { ok: true, refund: back, money: L.money, qty: take, drawQty: drawTake };
   }
 
@@ -178,6 +180,7 @@
     try { if (typeof presencePrune === 'function') presencePrune(); } catch (e) { swallow('noisy', '清理在场态残留', e); }
     try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) { swallow('noisy', '同步自建单位世界书', e); }
     try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) { swallow('noisy', '同步盖亚世界书', e); }
+    try { recruitWbSyncSoon({}); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
     return { refund: back, money: L.money };
   }
 
@@ -205,6 +208,7 @@
     L.roster[u.name] = (Number(L.roster[u.name]) || 0) + 1;
     bumpDrawn(L, u.name, 1);
     writeLedger(L);
+    try { recruitWbSyncSoon({}); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
     try { syncFab(); } catch(e){ swallow('noisy', '摆放浮窗', e); }
 
     return {
