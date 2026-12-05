@@ -10,13 +10,14 @@ function normName(s) {
     .toLowerCase();
 }
 
-function normEntry(e) {
+function normEntry(e, bookName) {
   if (!e || typeof e !== 'object') return null;
   const rawName = e.name != null ? e.name : (e.comment != null ? e.comment : '');
   const keys = (e.strategy && Array.isArray(e.strategy.keys)) ? e.strategy.keys
     : (Array.isArray(e.keys) ? e.keys : []);
   return {
     uid: e.uid,
+    book: clean(bookName),
     name: clean(rawName),
     content: e.content == null ? '' : String(e.content),
     enabled: e.enabled !== false && e.disable !== true,
@@ -58,7 +59,7 @@ async function readBook(name, regHint) {
   try {
     const a = await getWorldbook(want);
     if (Array.isArray(a) && a.length) {
-      const list = a.map(normEntry).filter(Boolean);
+      const list = a.map(e => normEntry(e, want)).filter(Boolean);
       if (list.length) return { ok: true, list: list, used: want };
     }
   } catch (e) { errors.push('getWorldbook("' + want + '") → ' + ((e && e.message) || e)); }
@@ -78,7 +79,7 @@ async function readBook(name, regHint) {
       try {
         const a = await getWorldbook(c);
         if (Array.isArray(a) && a.length) {
-          const list = a.map(normEntry).filter(Boolean);
+          const list = a.map(e => normEntry(e, c)).filter(Boolean);
           if (list.length) return { ok: true, list: list, used: c };
         }
       } catch (e) { errors.push('getWorldbook("' + c + '") → ' + ((e && e.message) || e)); }
@@ -87,7 +88,7 @@ async function readBook(name, regHint) {
       if (typeof getLorebookEntries === 'function') {
         const b = await getLorebookEntries(c);
         if (Array.isArray(b) && b.length) {
-          const list = b.map(normEntry).filter(Boolean);
+          const list = b.map(e => normEntry(e, c)).filter(Boolean);
           if (list.length) return { ok: true, list: list, used: c };
         }
       }

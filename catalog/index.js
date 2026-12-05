@@ -3,7 +3,7 @@ const ZH_COLLATOR = typeof Intl !== 'undefined' && Intl.Collator
   : { compare: (a, b) => String(a).localeCompare(String(b), 'zh') };
 
 function isUnitEntry(e) {
-  if (!e || e.enabled === false) return false;
+  if (!e) return false;
   const nm = clean(e.name);
   const ct = String(e.content || '');
   if (DLC_RE.test(nm)) return true;
@@ -208,6 +208,8 @@ function buildIndex(entries, classMap) {
     if (u.price == null) continue;
 
     u.uid = e.uid;
+    u.book = clean(e.book || '');
+    u.enabled = e.enabled !== false;
     u.keys = (e.strategy && e.strategy.keys ? e.strategy.keys : []).map(clean).filter(Boolean);
     // AI 分类覆盖：只改「作品」，其余解析照旧。分类表按条目名索引，
     // 换书/改书后旧条目对不上就自然退回内建结果。

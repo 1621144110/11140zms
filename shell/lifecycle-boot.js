@@ -53,6 +53,8 @@ try {
     catch(e){ swallow('noisy', '同步自定义单位开关', e); }
     try { if (Engine.gaia && Engine.gaia.wbSyncSoon) Engine.gaia.wbSyncSoon({}); }
     catch(e){ swallow('noisy', '同步星球世界书', e); }
+    try { if (Engine.recruitWb && Engine.recruitWb.syncSoon) Engine.recruitWb.syncSoon({}); }
+    catch(e){ swallow('noisy', '同步招募世界书开关', e); }
     try {
       if (typeof cpOnChatChanged === 'function') cpOnChatChanged('branch');
       else {
