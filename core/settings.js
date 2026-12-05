@@ -102,6 +102,7 @@ function readSettings() {
         mingqiAuto: raw.mingqiAuto !== false,
         crestAuto: raw.crestAuto !== false,
         unitsAuto: raw.unitsAuto !== false,
+        playAuto: raw.playAuto !== false,
         gaiaBooks: Array.isArray(raw.gaiaBooks) ? raw.gaiaBooks.filter(n => typeof n === 'string' && n) : [],
         gaiaAuto: raw.gaiaAuto !== false,
         recruitWbAuto: raw.recruitWbAuto !== false,
@@ -113,7 +114,7 @@ function readSettings() {
       };
     }
   } catch(e){ swallow('invariant', '读写聊天变量', e); }
-  return { inject: true, worldbook: '', worldbooks: [], win: null, theme: 'obsidian', themeCss: '', themeScheme: 'dark', style: '', ai: null, classify: null, prompts: {}, loanText: '', cartText: '', stockText: '', stockAuto: true, brief: readBrief(null), battleText: '', customBooks: [], mingqiBooks: [], augAuto: true, gaiaTest: false, augTest: false, pillarAuto: true, mingqiAuto: true, crestAuto: true, unitsAuto: true, gaiaBooks: [], gaiaAuto: true, recruitWbAuto: true, density: 'comfortable', perf: 'auto', checkpointMode: 'auto' };
+  return { inject: true, worldbook: '', worldbooks: [], win: null, theme: 'obsidian', themeCss: '', themeScheme: 'dark', style: '', ai: null, classify: null, prompts: {}, loanText: '', cartText: '', stockText: '', stockAuto: true, brief: readBrief(null), battleText: '', customBooks: [], mingqiBooks: [], augAuto: true, gaiaTest: false, augTest: false, pillarAuto: true, mingqiAuto: true, crestAuto: true, unitsAuto: true, playAuto: true, gaiaBooks: [], gaiaAuto: true, recruitWbAuto: true, density: 'comfortable', perf: 'auto', checkpointMode: 'auto' };
 }
 
 /* v3.7.0：只写界面偏好，别的字段原样带回去。

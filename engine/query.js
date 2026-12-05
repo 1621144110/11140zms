@@ -449,7 +449,7 @@
     return out;
   }
 
-  /** 写回世界书开关垫片：仅改 enabled，保留原条目触发方式（绿灯/蓝灯/关键词等）与非单位条目 */
+  /** 写回世界书开关垫片：控制单位条目 enabled 并统一设为蓝灯常量（constant），非单位条目不动 */
   function recruitWbWriter() {
     if (typeof updateWorldbookWith === 'function') {
       return async function (book, mine, want, setOn) {
@@ -464,7 +464,7 @@
                 if (!e || e.uid == null || !mine[e.uid]) continue;
                 const live = !!want[e.uid];
                 if (live) on += 1;
-                if (!!e.enabled !== live) {
+                if (!!e.enabled !== live || !(e.strategy && e.strategy.type === 'constant')) {
                   changed = true;
                   break;
                 }
@@ -483,8 +483,11 @@
             if (!e || e.uid == null || !mine[e.uid]) return e;
             const live = !!want[e.uid];
             if (live) on += 1;
-            if (!!e.enabled === live) return e;
-            return Object.assign({}, e, { enabled: live });
+            if (!!e.enabled === live && e.strategy && e.strategy.type === 'constant') return e;
+            return Object.assign({}, e, {
+              enabled: live,
+              strategy: Object.assign({}, e.strategy, { type: 'constant' }),
+            });
           });
         }, { render: 'debounced' });
         setOn(on);
@@ -494,7 +497,7 @@
       return async function (book, mine, want, setOn) {
         const uids = Object.keys(mine);
         const patch = uids.map(function (u) {
-          return { uid: Number(u), enabled: !!want[u] };
+          return { uid: Number(u), enabled: !!want[u], type: 'constant' };
         });
         await setLorebookEntries(book, patch);
         let on = 0;
