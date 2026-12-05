@@ -524,6 +524,22 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 .play-chip span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .play-empty{padding:24px 12px; text-align:center; font-size:11px; color:var(--dim);
   border:1px dashed var(--line); border-radius:var(--radius-md)}
+#play-pop{position:fixed; z-index:9999; display:none; pointer-events:none;
+  width:max-content; max-width:min(320px, calc(100vw - 24px)); padding:6px;
+  border-radius:var(--radius-md); border:1px solid rgba(var(--acc-rgb),.42);
+  background:rgba(var(--pop-bg-rgb, var(--panel-rgb)),.96);
+  box-shadow:0 12px 32px rgba(0,0,0,.55)}
+#play-pop.on{display:block}
+#play-pop .play-pop-hd{font-size:11px; font-weight:600; color:var(--ink-hi);
+  margin:0 2px 5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+#play-pop .play-pop-box{position:relative; min-width:140px; min-height:90px;
+  border-radius:var(--radius-sm); overflow:hidden; background:rgba(var(--sunk-rgb),.7);
+  display:flex; align-items:center; justify-content:center}
+#play-pop .play-pop-box img{display:block; max-width:min(308px, calc(100vw - 36px));
+  max-height:min(360px, calc(100vh - 64px)); width:auto; height:auto; object-fit:contain}
+#play-pop .play-pop-box.loading img, #play-pop .play-pop-box.err img{display:none}
+#play-pop .play-pop-msg{font-size:10.5px; color:var(--dim); padding:16px 18px}
+#play-pop .play-pop-box.ok .play-pop-msg{display:none}
 /* 基础参数改成等宽卡片网格，卡片内「标题 + 满宽下拉 + 说明」竖排 */
 .pil-cards{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin-top:10px}
 .pcard{min-width:0; padding:10px 11px 9px; border:1px solid var(--card-bd, var(--line)); border-radius:var(--radius-md);
