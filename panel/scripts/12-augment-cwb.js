@@ -26,7 +26,7 @@ var CWB_PICK = [];
 var CWB_BUSY = false;
 function cwbSafe(){
   try{ var s = ZB.customWb.state(); if(s) return s; }catch(e){ swallow('user', '用户操作', e); }
-  return { loaded:false, books:[], saved:[], aug:{ loaded:false, total:0 }, pillar:{ loaded:false, total:0, cats:{} }, crest:{ loaded:false, total:0, sets:0 }, mingqi:{ loaded:false, total:0, cats:[] }, total:0 };
+  return { loaded:false, books:[], saved:[], aug:{ loaded:false, total:0 }, pillar:{ loaded:false, total:0, cats:{} }, crest:{ loaded:false, total:0, sets:0 }, mingqi:{ loaded:false, total:0, cats:[] }, play:{ loaded:false, total:0, catCount:0, cats:[] }, total:0 };
 }
 function cwbRenderPickers(cands){
   var markup = cands.length ? cands.map(function(c){
@@ -52,7 +52,8 @@ function cwbDbRefresh(notice){
       + ' · 义体 ' + String((info.aug && info.aug.total) || 0)
       + ' / 天柱 ' + String((info.pillar && info.pillar.total) || 0)
       + ' / 淫纹 ' + String((info.crest && info.crest.total) || 0)
-      + ' / 名器 ' + String((info.mingqi && info.mingqi.total) || 0))
+      + ' / 名器 ' + String((info.mingqi && info.mingqi.total) || 0)
+      + ' / 玩法 ' + String((info.play && info.play.total) || 0))
     : (info.saved && info.saved.length
       ? ('已挂载 ' + String(info.saved.length) + ' 本（' + savedLabel + '）· 尚未读取条目')
       : '尚未载入全局世界书（含「个人定制」的全局世界书将自动挂载，也可手动选择）');
@@ -90,6 +91,7 @@ function cwbRefreshViews(){
   try{ renderPillar(); }catch(e){ swallow('noisy', '刷新界面', e); }
   try{ renderCrest(); }catch(e){ swallow('noisy', '刷新界面', e); }
   try{ renderMingqi(); }catch(e){ swallow('noisy', '刷新界面', e); }
+  try{ renderPlay(); }catch(e){ swallow('noisy', '刷新界面', e); }
   try{ renderBrief(); }catch(e){ swallow('noisy', '刷新界面', e); }
   if($('sheet') && $('sheet').classList && $('sheet').classList.contains('on') && $('augpre-mat')){
     try{ if($('sh-body')) $('sh-body').innerHTML = augPickerBody(augPickSlot); }catch(e){ swallow('noisy', '刷新改造选件弹窗', e); }
@@ -113,7 +115,8 @@ async function cwbLoadPicked(btn){
   toast('已载入个人定制世界书：义体 ' + String((r.aug && r.aug.total) || 0)
     + ' 件 · 天柱 ' + String((r.pillar && r.pillar.total) || 0)
     + ' 条 · 淫纹 ' + String((r.crest && r.crest.total) || 0)
-    + ' 枚 · 名器 ' + String((r.mingqi && r.mingqi.total) || 0) + ' 件', 'ok');
+    + ' 枚 · 名器 ' + String((r.mingqi && r.mingqi.total) || 0)
+    + ' 件 · 玩法 ' + String((r.play && r.play.total) || 0) + ' 项', 'ok');
   if(r.tips && r.tips.length) toast(r.tips.join('；'), 'err');
 }
 async function cwbEnsure(manual){
@@ -133,7 +136,8 @@ async function cwbEnsure(manual){
   toast('重读完成：义体 ' + String((r.aug && r.aug.total) || 0)
     + ' 件 · 天柱 ' + String((r.pillar && r.pillar.total) || 0)
     + ' 条 · 淫纹 ' + String((r.crest && r.crest.total) || 0)
-    + ' 枚 · 名器 ' + String((r.mingqi && r.mingqi.total) || 0) + ' 件', 'ok');
+    + ' 枚 · 名器 ' + String((r.mingqi && r.mingqi.total) || 0)
+    + ' 件 · 玩法 ' + String((r.play && r.play.total) || 0) + ' 项', 'ok');
 }
 
 /* 二级切换：星球改造 / 个人定制 */
@@ -152,7 +156,7 @@ function gaiaSubSet(which){
   var top = $('ga-top');
   if(top) top.classList.toggle('aug-on', state.gaiaSub === 'aug');
   if(state.gaiaSub === 'aug'){
-    renderAug(); renderGun(); renderUnits(); renderPillar(); renderCrest(); renderMingqi();
+    renderAug(); renderGun(); renderUnits(); renderPillar(); renderCrest(); renderMingqi(); renderPlay();
     cwbDbRefresh(false);
     cwbEnsure(false);
   } else {
@@ -562,7 +566,7 @@ function augScanRun(){
 }
 
 function augModApply(which){
-  var keys = ['cyber','m2','m3','pillar','m4','m5'];
+  var keys = ['cyber','m2','m3','pillar','m4','m5','play'];
   if(keys.indexOf(which) < 0) which = 'cyber';
   var bars = document.querySelectorAll('#aug-mod button');
   for(var i=0;i<bars.length;i++){
@@ -575,9 +579,9 @@ function augModApply(which){
   });
 }
 
-/* 个人定制内部的六个子模块：共用上方世界书读取口（义体 / 性奴淫纹 / 名器自动拉库） */
+/* 个人定制内部子模块：共用上方世界书读取口（义体 / 天柱 / 性奴淫纹 / 名器 / 玩法自动拉库） */
 function augModSet(which){
-  var keys = ['cyber','m2','m3','pillar','m4','m5'];
+  var keys = ['cyber','m2','m3','pillar','m4','m5','play'];
   if(keys.indexOf(which) < 0) which = 'cyber';
   state.augMod = which;
   uiSave();
@@ -589,6 +593,91 @@ function augModSet(which){
   if(which === 'pillar'){ try{ renderPillar(); }catch(e){ swallow('noisy', '刷新界面', e); } pilEnsure(false); }
   if(which === 'm4'){ try{ renderCrest(); }catch(e){ swallow('noisy', '刷新界面', e); } crEnsure(false); }
   if(which === 'm5'){ try{ renderMingqi(); }catch(e){ swallow('noisy', '刷新界面', e); } mqEnsure(false); }
+  if(which === 'play'){ try{ renderPlay(); }catch(e){ swallow('noisy', '刷新界面', e); } playEnsure(false); }
+}
+
+/* ---------- 玩法（个人定制共用世界书驱动，按主类自动分模块，多选蓝灯开关） ---------- */
+function playSafe(){
+  try{ var s = ZB.play && ZB.play.state ? ZB.play.state() : null; if(s) return s; }catch(e){ swallow('noisy', '读取玩法状态', e); }
+  return { loaded:false, books:[], total:0, catCount:0, pickedCount:0, wbAuto:true, cats:[] };
+}
+
+function renderPlay(){
+  var box = $('play-groups'), stat = $('play-stat'), clr = $('btn-play-clear');
+  if(!box) return;
+  var s = playSafe();
+  if(stat) stat.textContent = String(s.pickedCount || 0) + ' / ' + String(s.total || 0);
+  if(clr) clr.disabled = !(s.pickedCount > 0);
+  if(!s.loaded){
+    box.innerHTML = '<div class="play-empty">未载入世界书</div>';
+    return;
+  }
+  if(!s.cats || !s.cats.length){
+    box.innerHTML = '<div class="play-empty">未找到含「玩法名称」与「主类」的条目</div>';
+    return;
+  }
+  box.innerHTML = s.cats.map(function(c){
+    var chips = (c.items || []).map(function(it){
+      return '<button type="button" class="play-chip' + (it.on ? ' on' : '') + '"'
+        + ' data-playid="' + esc(it.id) + '" aria-pressed="' + (it.on ? 'true' : 'false') + '">'
+        + '<span>' + esc(it.name) + '</span></button>';
+    }).join('');
+    return '<div class="play-card">'
+      + '<div class="play-card-hd">'
+      +   '<b>' + esc(c.key) + '</b>'
+      +   '<span class="play-cnt' + (c.onCount ? ' has' : '') + '">' + String(c.onCount || 0) + '/' + String(c.count || 0) + '</span>'
+      +   (c.onCount ? '<button type="button" class="play-clr" data-playclr="' + esc(c.key) + '">清空</button>' : '')
+      + '</div>'
+      + '<div class="play-items">' + chips + '</div>'
+      + '</div>';
+  }).join('');
+}
+
+async function playEnsure(manual){
+  if(!ZB || !ZB.play || !ZB.play.ensure) return;
+  var r = null;
+  try{ r = await ZB.play.ensure({ force: !!manual }); }
+  catch(e){ r = { ok:false, msg:String(e && e.message ? e.message : e) }; }
+  cwbRefreshViews();
+  if(!r || !r.ok){
+    if(manual) toast((r && r.msg) || '读取失败', 'err');
+    return;
+  }
+  if(manual) toast('已载入 ' + String((r.db && r.db.catCount) || 0) + ' 类 · ' + String((r.db && r.db.total) || 0) + ' 项', 'ok');
+}
+
+function bindPlay(){
+  var box = $('play-groups');
+  if(box){
+    box.addEventListener('click', function(ev){
+      var clr = ev.target && ev.target.closest ? ev.target.closest('[data-playclr]') : null;
+      if(clr){
+        var cat = clr.getAttribute('data-playclr') || '';
+        if(cat && ZB.play && ZB.play.clear){
+          ZB.play.clear(cat);
+          renderPlay();
+        }
+        return;
+      }
+      var btn = ev.target && ev.target.closest ? ev.target.closest('[data-playid]') : null;
+      if(!btn) return;
+      var id = btn.getAttribute('data-playid') || '';
+      if(!id || !ZB.play || !ZB.play.toggle) return;
+      var r = ZB.play.toggle(id);
+      if(r && r.ok === false){ toast(r.msg || '操作失败', 'err'); return; }
+      renderPlay();
+    });
+  }
+  if($('btn-play-clear')){
+    $('btn-play-clear').addEventListener('click', function(){
+      if(!ZB.play || !ZB.play.clear) return;
+      ZB.play.clear('');
+      renderPlay();
+    });
+  }
+  if($('btn-play-reload')){
+    $('btn-play-reload').addEventListener('click', function(){ playEnsure(true); });
+  }
 }
 
 /* 右上角固定的人设图：名字与头像都从酒馆的 persona 读 */
@@ -652,6 +741,7 @@ function bindAug(){
     });
   }
   if($('btn-cwb-reload')) $('btn-cwb-reload').addEventListener('click', function(){ cwbEnsure(true); });
+  bindPlay();
   if($('btn-cwb-pull')) $('btn-cwb-pull').addEventListener('click', function(){ cwbDbRefresh(true); });
   if($('btn-cwb-load')) $('btn-cwb-load').addEventListener('click', function(){ cwbLoadPicked(this); });
   if($('cwb-pick')){
@@ -778,7 +868,7 @@ if(typeof eventOn === 'function'){
       refreshCash();
       try{ syncCartBadge(); if(state.pane==='p-cart') renderCart(); renderBrief(); }catch(e){ swallow('noisy', '刷新界面', e); }
       try{ if(state.pane==='p-battle') renderBattle(); }catch(e){ swallow('noisy', '刷新界面', e); }
-      try{ syncGaiaBadge(); if(state.pane==='p-gaia'){ if(state.gaiaSub==='aug'){ renderAug(); renderGun(); renderUnits(); renderPillar(); renderCrest(); renderMingqi(); } else renderGaia(); } }catch(e){ swallow('noisy', '刷新界面', e); }
+      try{ syncGaiaBadge(); if(state.pane==='p-gaia'){ if(state.gaiaSub==='aug'){ renderAug(); renderGun(); renderUnits(); renderPillar(); renderCrest(); renderMingqi(); renderPlay(); } else renderGaia(); } }catch(e){ swallow('noisy', '刷新界面', e); }
     });
     eventOn('zb:refresh', function(){
       refreshCash();
@@ -788,7 +878,7 @@ if(typeof eventOn === 'function'){
       try{ if(state.pane==='p-battle') renderBattle(); }catch(e){ swallow('noisy', '刷新界面', e); }
       // 每回合结完账，集团那一页的建筑与仓库都变了；开着就顺手重画
       try{ if(state.pane==='p-group') renderGroup(); else syncGroupBadge(); }catch(e){ swallow('noisy', '刷新界面', e); }
-      try{ if(state.pane==='p-gaia'){ if(state.gaiaSub==='aug'){ renderAug(); renderGun(); renderUnits(); renderPillar(); renderCrest(); renderMingqi(); } else renderGaia(); } else syncGaiaBadge(); }catch(e){ swallow('noisy', '刷新界面', e); }
+      try{ if(state.pane==='p-gaia'){ if(state.gaiaSub==='aug'){ renderAug(); renderGun(); renderUnits(); renderPillar(); renderCrest(); renderMingqi(); renderPlay(); } else renderGaia(); } else syncGaiaBadge(); }catch(e){ swallow('noisy', '刷新界面', e); }
       try{ if(state.pane==='p-sync') renderCheckpoints(); }catch(e){ swallow('noisy', '刷新界面', e); }
     });
   }catch(e){ swallow('noisy', '刷新界面', e); }
