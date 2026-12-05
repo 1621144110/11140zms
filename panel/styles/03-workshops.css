@@ -441,38 +441,79 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
    跟第一行错开一块（用户截图就是这个错位）。这一版把两行导航和头像一起提进
    .ga-top 两列网格：左列竖排「星球改造/个人定制」与六格，右列头像跨满两行高度，
    三者上下齐边。星球改造那页没有第二行，头像随之隐掉（缺 .aug-on 时）。 */
-#p-gaia{--face-w:148px}
+#p-gaia{--face-w:122px}
 .ga-top{display:grid; grid-template-columns:minmax(0,1fr) var(--face-w);
-  column-gap:10px; align-items:center; margin:0 0 8px}
-.ga-top-l{display:flex; flex-direction:column; gap:4px; min-width:0}
+  column-gap:10px; align-items:stretch; margin:0 0 10px}
+.ga-top-l{display:flex; flex-direction:column; gap:6px; min-width:0}
 .ga-top:not(.aug-on){display:none}
-/* 六格导航：两块 .gsub 并排，各自保留分段外观，中间只留一道缝 */
-#aug-mod{display:flex; flex-direction:row; align-items:stretch; gap:4px; margin:0}
-#aug-mod .gsub{flex:1 1 0; min-width:0; margin:0}
-#aug-mod .gsub button{font-size:11px; padding:6px 4px; white-space:nowrap;
-  overflow:hidden; text-overflow:ellipsis}
-/* 身份胶囊：立绘保持竖矩形，名字与理由分居右侧上下半区 */
-.augface{flex:0 0 auto; width:auto; max-width:none; margin:0; padding:0 2px 0 0; text-align:left;
-  display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:1fr 1fr;
-  column-gap:8px; align-items:center; align-self:stretch;
-  position:static; z-index:3; box-sizing:border-box}
-.augface .fbox{position:relative; grid-column:1; grid-row:1 / 3; width:34px; min-height:42px; height:100%;
-  border:1px solid rgba(var(--acc2-rgb),.40); border-radius:var(--radius-sm); overflow:hidden;
+#ga-top #cwb-bar{margin:0}
+/* 2 行 × 6 列（共 12 格）模块导航 */
+#aug-mod{display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:4px; margin:0}
+#aug-mod button{min-height:30px; padding:5px 4px; font:inherit; font-size:11px; line-height:1.2;
+  color:var(--txt2); background:rgba(var(--tab-bg-rgb, var(--sunk-rgb)),.56);
+  border:1px solid var(--tab-bd, var(--line)); border-radius:var(--radius-sm);
+  cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  transition:border-color .14s, background .14s, color .14s}
+#aug-mod button:hover:not(:disabled){color:var(--ink-hi); border-color:rgba(var(--acc-rgb),.4);
+  background:rgba(var(--acc-rgb),.08)}
+#aug-mod button.on{color:var(--tab-act-txt, var(--tab-acc, var(--acc))); font-weight:600;
+  border-color:rgba(var(--tab-acc-rgb, var(--acc-rgb)),.55);
+  background:rgba(var(--tab-acc-rgb, var(--acc-rgb)),.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+#aug-mod button.aug-mod-ph{cursor:default; color:var(--dim); opacity:.38;
+  border-style:dashed; background:rgba(var(--tab-bg-rgb, var(--sunk-rgb)),.26)}
+/* 右侧通高放大头像卡片 */
+.augface{flex:0 0 auto; width:100%; max-width:none; margin:0; padding:4px; text-align:center;
+  display:flex; flex-direction:column; align-items:stretch; justify-content:stretch; gap:4px;
+  align-self:stretch; position:static; z-index:3; box-sizing:border-box;
+  border:1px solid rgba(var(--acc2-rgb),.26); border-radius:var(--radius-md);
+  background:rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.36)}
+.augface .fbox{position:relative; width:100%; flex:1 1 auto; min-height:92px;
+  border:1px solid rgba(var(--acc2-rgb),.42); border-radius:var(--radius-sm); overflow:hidden;
   background:rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.55); box-shadow:inset 0 0 14px rgba(var(--acc2-rgb),.12)}
-@media (max-width:640px){
-  #aug-mod{flex-direction:column}
-  .augface .fbox{width:42px}
-}
 .augface .fbox .emp{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-  color:var(--dim); font-size:15px; letter-spacing:.05em}
-.augface .fbox img{width:100%; height:100%; object-fit:cover; object-position:50% 0; display:block}
+  color:var(--dim); font-size:20px; letter-spacing:.05em}
+.augface .fbox img{width:100%; height:100%; object-fit:cover; object-position:50% 15%; display:block}
 .augface .fbox.miss img{display:none}
 .augface .fbox.has .emp{display:none}
-.augface .fname{display:block; grid-column:2; grid-row:1; margin-top:0; font-size:11px; color:var(--txt);
-  align-self:end; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.augface .fwhy{display:-webkit-box; grid-column:2; grid-row:2; margin-top:1px; font-size:9.5px; color:var(--warn); line-height:1.35;
-  align-self:start; -webkit-line-clamp:2; -webkit-box-orient:vertical;
-  overflow:hidden; text-overflow:ellipsis; text-align:left}
+.augface .fname{display:block; margin-top:0; font-size:11.5px; font-weight:600; color:var(--ink-hi);
+  line-height:1.25; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.augface .fwhy{display:-webkit-box; font-size:9.5px; color:var(--warn); line-height:1.3;
+  -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; text-overflow:ellipsis}
+.augface .fwhy:empty{display:none}
+/* 玩法模块：按世界书主类数量自动分栏，条目即多选开关 */
+.play-bar{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px}
+.play-stat{font-family:var(--font-num); font-size:11px; color:var(--txt2); font-variant-numeric:tabular-nums}
+.play-act{display:flex; align-items:center; gap:6px}
+.play-groups{display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px; align-items:start}
+.play-card{min-width:0; padding:10px 11px; border:1px solid var(--card-bd, var(--line));
+  border-radius:var(--radius-md);
+  background:linear-gradient(160deg, rgba(var(--card-bg-rgb, var(--panel-rgb)),.45), rgba(var(--bg-rgb),.42));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.play-card-hd{display:flex; align-items:center; gap:6px; margin-bottom:8px; min-height:22px}
+.play-card-hd b{font-size:12px; color:var(--ink-hi); letter-spacing:.02em;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.play-card-hd .play-cnt{margin-left:auto; font-family:var(--font-num); font-size:10px;
+  color:var(--dim); font-variant-numeric:tabular-nums}
+.play-card-hd .play-cnt.has{color:var(--acc)}
+.play-card-hd .play-clr{padding:1px 6px; font:inherit; font-size:10px; color:var(--dim);
+  background:transparent; border:1px solid var(--line); border-radius:var(--radius-sm); cursor:pointer}
+.play-card-hd .play-clr:hover{color:var(--ink-hi); border-color:rgba(var(--acc-rgb),.45)}
+.play-items{display:flex; flex-wrap:wrap; gap:6px}
+.play-chip{display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:5px 10px;
+  font:inherit; font-size:11px; line-height:1.25; color:var(--txt2); cursor:pointer;
+  background:rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.52); border:1px solid var(--line);
+  border-radius:var(--radius-sm); transition:border-color .14s, background .14s, color .14s}
+.play-chip::before{content:''; flex:0 0 auto; width:6px; height:6px; border-radius:50%;
+  background:rgba(var(--acc-rgb),.22); border:1px solid rgba(var(--acc-rgb),.38)}
+.play-chip:hover{color:var(--ink-hi); border-color:rgba(var(--acc-rgb),.45); background:rgba(var(--acc-rgb),.08)}
+.play-chip.on{color:var(--ink-hi); border-color:rgba(var(--acc-rgb),.62);
+  background:rgba(var(--acc-rgb),.16); box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.play-chip.on::before{background:var(--acc); border-color:var(--acc);
+  box-shadow:0 0 8px rgba(var(--acc-rgb),.85)}
+.play-chip span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.play-empty{padding:24px 12px; text-align:center; font-size:11px; color:var(--dim);
+  border:1px dashed var(--line); border-radius:var(--radius-md)}
 /* 基础参数改成等宽卡片网格，卡片内「标题 + 满宽下拉 + 说明」竖排 */
 .pil-cards{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin-top:10px}
 .pcard{min-width:0; padding:10px 11px 9px; border:1px solid var(--card-bd, var(--line)); border-radius:var(--radius-md);
@@ -533,11 +574,11 @@ html[data-perf="saver"] .augfig .aug-core-ring{animation:none}
 .pilstat b.ph{color:var(--dim); text-shadow:none}
 @media (max-width:1180px){ #pil-func-list{grid-template-columns:repeat(2, minmax(0, 1fr))} }
 @media (max-width:760px){
-  #p-gaia{--face-w:96px}
-  .augface{grid-template-columns:auto minmax(0,1fr); column-gap:6px}
-  .augface .fbox{width:38px; height:100%}
+  #p-gaia{--face-w:84px}
+  #aug-mod{grid-template-columns:repeat(3, minmax(0,1fr))}
+  .augface .fbox{min-height:76px}
   .augface .fname{font-size:10px}
-  .augface .fwhy{-webkit-line-clamp:1}
+  .play-groups{grid-template-columns:minmax(0, 1fr)}
   .pil-cards{grid-template-columns:minmax(0, 1fr)}
   #pil-func-list{grid-template-columns:minmax(0, 1fr)}
 }
