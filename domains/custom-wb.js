@@ -468,6 +468,27 @@ function playCleanVal(s) {
     .trim());
 }
 
+const PLAY_IMG_BASE = 'https://tu.you2c.cyou/file/pose/';
+
+function playResolveImg(raw) {
+  let v = String(raw || '').trim();
+  if (!v) return '';
+  const md = v.match(/!\[[^\]]*\]\(([^)]+)\)/) || v.match(/\[[^\]]*\]\(([^)]+)\)/);
+  if (md) v = md[1].trim();
+  const tag = v.match(/src\s*=\s*["']([^"']+)["']/i);
+  if (tag) v = tag[1].trim();
+  v = v.replace(/^[*_`「『【\[("']+/, '').replace(/[*_`」』】\])"']+$/, '').trim();
+  if (!v || /^(无|暂无|none|null|-|—)$/i.test(v)) return '';
+  if (/^https?:\/\//i.test(v)) return v;
+  v = v.replace(/^\/+/, '').replace(/^(?:file\/)?pose\//i, '');
+  if (!v) return '';
+  const encoded = v.split('/').map(function (seg) {
+    try { return encodeURIComponent(decodeURIComponent(seg)); }
+    catch (e) { return encodeURIComponent(seg); }
+  }).join('/');
+  return PLAY_IMG_BASE + encoded;
+}
+
 function playParseEntry(e) {
   if (!e || e.uid == null) return null;
   const body = String(e.content != null ? e.content : (e.text != null ? e.text : '')).replace(/\r\n/g, '\n');
@@ -478,7 +499,9 @@ function playParseEntry(e) {
   const name = playCleanVal(mn[1]);
   const cat = playCleanVal(mc[1]);
   if (!name || !cat) return null;
-  return { name: name, cat: cat };
+  const mi = body.match(/^[\s#*>【\[·\-*]*图例\s*[:：]\s*(.+)$/m);
+  const img = mi ? playResolveImg(mi[1]) : '';
+  return { name: name, cat: cat, img: img };
 }
 
 function playItemId(e, bi) {
@@ -514,6 +537,7 @@ function playBuild(perBook) {
         book: book,
         name: parsed.name,
         cat: parsed.cat,
+        img: parsed.img || '',
         off: e.enabled === false,
       };
       if (!catMap[parsed.cat]) {
@@ -632,7 +656,7 @@ function playState() {
     const items = c.items.map(function (it) {
       const on = !!pickedSet[it.id];
       if (on) { onCount += 1; pickedCount += 1; }
-      return { id: it.id, name: it.name, cat: it.cat, on: on };
+      return { id: it.id, name: it.name, cat: it.cat, img: it.img || '', on: on };
     });
     return { key: c.key, count: items.length, onCount: onCount, items: items };
   }) : [];
