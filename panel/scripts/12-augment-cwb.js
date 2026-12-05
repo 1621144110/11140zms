@@ -647,6 +647,7 @@ function renderPlay(){
       if(hit) shown += 1;
       return '<button type="button" class="play-chip' + (it.on ? ' on' : '') + '"'
         + ' data-playid="' + esc(it.id) + '" data-playname="' + esc(it.name) + '"'
+        + (it.img ? ' data-playimg="' + esc(it.img) + '"' : '')
         + ' aria-pressed="' + (it.on ? 'true' : 'false') + '"'
         + (hit ? '' : ' style="display:none"') + '>'
         + '<span>' + esc(it.name) + '</span></button>';
@@ -685,9 +686,93 @@ async function playEnsure(manual){
   if(manual) toast('已载入 ' + String((r.db && r.db.catCount) || 0) + ' 类 · ' + String((r.db && r.db.total) || 0) + ' 项', 'ok');
 }
 
+var playPopCur = '';
+var playPopPt = { x: 0, y: 0 };
+
+function playPopEnsure(){
+  var el = $('play-pop');
+  if(el) return el;
+  el = document.createElement('div');
+  el.id = 'play-pop';
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = '<div class="play-pop-hd"></div>'
+    + '<div class="play-pop-box loading"><img alt="" referrerpolicy="no-referrer"><span class="play-pop-msg">加载中…</span></div>';
+  var img = el.querySelector('img');
+  var boxEl = el.querySelector('.play-pop-box');
+  var msgEl = el.querySelector('.play-pop-msg');
+  img.addEventListener('load', function(){
+    if(boxEl) boxEl.className = 'play-pop-box ok';
+    playPopPlace(playPopPt.x, playPopPt.y);
+  });
+  img.addEventListener('error', function(){
+    if(boxEl) boxEl.className = 'play-pop-box err';
+    if(msgEl) msgEl.textContent = '图例加载失败';
+    playPopPlace(playPopPt.x, playPopPt.y);
+  });
+  document.body.appendChild(el);
+  return el;
+}
+
+function playPopPlace(cx, cy){
+  var el = $('play-pop');
+  if(!el || !el.classList.contains('on')) return;
+  playPopPt.x = cx; playPopPt.y = cy;
+  var pad = 12, gap = 14;
+  var vw = window.innerWidth || 1024, vh = window.innerHeight || 768;
+  var w = el.offsetWidth || 220, h = el.offsetHeight || 160;
+  var left = cx + gap;
+  if(left + w + pad > vw) left = Math.max(pad, cx - w - gap);
+  var top = cy + gap;
+  if(top + h + pad > vh) top = Math.max(pad, cy - h - gap);
+  if(top + h + pad > vh) top = Math.max(pad, vh - h - pad);
+  el.style.left = Math.round(left) + 'px';
+  el.style.top = Math.round(top) + 'px';
+}
+
+function playPopShow(btn, ev){
+  var url = btn ? (btn.getAttribute('data-playimg') || '') : '';
+  if(!url){ playPopHide(); return; }
+  var el = playPopEnsure();
+  var hd = el.querySelector('.play-pop-hd');
+  var boxEl = el.querySelector('.play-pop-box');
+  var img = el.querySelector('img');
+  var msgEl = el.querySelector('.play-pop-msg');
+  if(hd) hd.textContent = btn.getAttribute('data-playname') || '';
+  if(playPopCur !== url){
+    playPopCur = url;
+    if(boxEl) boxEl.className = 'play-pop-box loading';
+    if(msgEl) msgEl.textContent = '加载中…';
+    if(img){
+      img.src = url;
+      if(img.complete && img.naturalWidth > 0 && boxEl) boxEl.className = 'play-pop-box ok';
+    }
+  }
+  el.classList.add('on');
+  var r = btn.getBoundingClientRect ? btn.getBoundingClientRect() : null;
+  var cx = (ev && typeof ev.clientX === 'number') ? ev.clientX : (r ? r.right : 0);
+  var cy = (ev && typeof ev.clientY === 'number') ? ev.clientY : (r ? r.top : 0);
+  playPopPlace(cx, cy);
+}
+
+function playPopHide(){
+  var el = $('play-pop');
+  if(el) el.classList.remove('on');
+}
+
 function bindPlay(){
   var box = $('play-groups');
   if(box){
+    box.addEventListener('mouseover', function(ev){
+      var btn = ev.target && ev.target.closest ? ev.target.closest('.play-chip[data-playimg]') : null;
+      if(btn) playPopShow(btn, ev);
+      else playPopHide();
+    });
+    box.addEventListener('mousemove', function(ev){
+      var el = $('play-pop');
+      if(el && el.classList.contains('on')) playPopPlace(ev.clientX, ev.clientY);
+    });
+    box.addEventListener('mouseleave', playPopHide);
+    box.addEventListener('scroll', playPopHide, true);
     box.addEventListener('input', function(ev){
       var inp = ev.target && ev.target.closest ? ev.target.closest('[data-playfind]') : null;
       if(!inp) return;
