@@ -382,7 +382,11 @@
   function autoSettleCart() {
     if (!Object.keys(readCart()).length && !Object.keys(readCartFree()).length
       && !Object.keys(readCartUnit()).length) return null;
-    return cartCheckout();
+    const r = cartCheckout();
+    if (r && r.ok) {
+      try { recruitWbSyncSoon({ immediate: true }); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
+    }
+    return r;
   }
 
   /**
@@ -450,6 +454,7 @@
     else commitCheckout();
     try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) { swallow('noisy', '同步自建单位世界书', e); }
     try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) { swallow('noisy', '同步盖亚世界书', e); }
+    try { recruitWbSyncSoon({}); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
     // 把这一单记进「本回合购物结算」，下一张摘要会带上它；注入完成后自动清掉
     try {
       setVar('chat', VAR_CART_DONE, {
@@ -516,6 +521,7 @@
     const L = readLedger();
     L.roster[nm] = (Number(L.roster[nm]) || 0) + q;
     writeLedger(L);
+    try { recruitWbSyncSoon({}); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
     try { syncFab(); } catch(e){ swallow('noisy', '摆放浮窗', e); }
     return { ok: true, name: nm, qty: q, unit: unit, left: left };
   }
