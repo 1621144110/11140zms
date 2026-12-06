@@ -34,6 +34,7 @@ function renderRoster(){
     if(ps && ps.units) prsMap = ps.units;
   }catch(e){ prsMap = {}; }
   renderSceneBar();
+  renderSkinCycleSwitch();
 
   var list = $('rosterlist');
   list.innerHTML = rows.length ? rows.map(function(r, idx){
@@ -427,6 +428,41 @@ function renderSceneBar(){
     $('btn-scene-rec').style.display = (ps.mode === 'full' || ps.mode === 'custom') ? 'none' : '';
   }
 }
+
+function renderSkinCycleSwitch(){
+  var cb = $('skin-cycle-mode');
+  var wrap = $('skin-cycle-wrap');
+  var info = $('skin-cycle-info');
+  if(!cb && !wrap && !info) return;
+  var st = { enabled: false, presentCount: 0, items: [] };
+  try{
+    if(ZB.skinCycle && ZB.skinCycle.state) st = ZB.skinCycle.state();
+  }catch(e){ swallow('noisy', '读取皮肤循环状态', e); }
+  if(cb) cb.checked = !!st.enabled;
+  if(wrap) wrap.classList.toggle('on', !!st.enabled);
+  if(info){
+    info.textContent = st.presentCount > 0
+      ? ('随行可换装 ' + st.presentCount + ' 人')
+      : '';
+  }
+}
+
+(function bindSkinCycleSwitch(){
+  var cb = $('skin-cycle-mode');
+  if(!cb) return;
+  cb.addEventListener('change', function(){
+    try{
+      if(!ZB.skinCycle || !ZB.skinCycle.set) return;
+      var st = ZB.skinCycle.set(!!cb.checked);
+      renderSkinCycleSwitch();
+      if(st.enabled){
+        toast('皮肤循环已开启' + (st.presentCount ? ('（随行可换装 ' + st.presentCount + ' 人）') : '（当前无含换装索引的随行角色）'), 'ok');
+      }else{
+        toast('皮肤循环已关闭，已重置皮肤蓝灯', 'ok');
+      }
+    }catch(e){ toast('切换失败：'+e.message, 'err'); }
+  });
+})();
 
 (function bindSceneAndQuickCp(){
   if($('btn-scene-rec')) $('btn-scene-rec').addEventListener('click', function(){

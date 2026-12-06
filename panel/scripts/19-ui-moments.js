@@ -593,11 +593,11 @@
 
 
   /* ==========================================================================
-     13. 翘板开关（Rocker Switch · 改造终端测试模式）
+     13. 翘板开关（Rocker Switch · 改造终端测试模式 / 编制皮肤循环）
      ========================================================================== */
-  function initTestModeRocker() {
-    var wrap = document.getElementById('gaia-test-wrap');
-    var cb = document.getElementById('gaia-test-mode');
+  function mountRockerSwitch(wrapId, cbId) {
+    var wrap = document.getElementById(wrapId);
+    var cb = document.getElementById(cbId);
     if (!wrap || !cb || wrap.querySelector('.um-rocker')) return;
 
     wrap.classList.add('um-has-rocker');
@@ -617,6 +617,11 @@
     }
     cb.addEventListener('change', sync);
     sync();
+  }
+
+  function initTestModeRocker() {
+    mountRockerSwitch('gaia-test-wrap', 'gaia-test-mode');
+    mountRockerSwitch('skin-cycle-wrap', 'skin-cycle-mode');
   }
 
   function bootMoments() {
