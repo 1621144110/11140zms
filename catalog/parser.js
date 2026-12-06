@@ -13,6 +13,53 @@ const _RE_ROLE = /【兵种定位】\s*([^\n]+)/;
 const _RE_PRICE = /价格[：:]?\s*([0-9][0-9,]*)/;
 const _RE_BODY = /体型数据[：:]\s*([^\n]+)/;
 const _RE_BG = /背景(?:渊源)?[：:]\s*([^\n]+)/;
+const _RE_LEGEND_RAW = /(?:^|\n)\s*图例\s*[：:]\s*([^\n]+)/;
+const _RE_SKIN_OWNER = /(?:^|\n)\s*所属角色\s*[：:]\s*([^\n]+)/;
+const _RE_OUTFIT_HEAD = /(?:^|\n)\s*代表换装索引\s*[：:]\s*(?:\r?\n|$)/;
+const _RE_OUTFIT_ITEM = /^(?:[-•·*●▪]|\d+[.、）)])\s*(.+)$/;
+const _RE_OUTFIT_NAME = /^([^：:；;]+?)(?:\s*[：:]|$)/;
+
+/** 提取条目原文里「图例：」后的原始路径（不拼前缀，供 [图例：路径] 原样输出） */
+function extractRawLegend(content) {
+  const m = _RE_LEGEND_RAW.exec(String(content || ''));
+  if (!m) return '';
+  let s = String(m[1] || '').trim();
+  s = s.replace(/^\[图例\s*[：:]\s*/i, '').replace(/\]$/, '').trim();
+  if (!s || /^(?:无|暂无|none|null|—|-)$/i.test(s)) return '';
+  return s;
+}
+
+/** 提取独立皮肤条目中的「所属角色：XXX」 */
+function extractSkinOwner(content) {
+  const m = _RE_SKIN_OWNER.exec(String(content || ''));
+  return m ? clean(m[1]) : '';
+}
+
+/** 按原文顺序提取「代表换装索引：」下的皮肤名列表 */
+function parseOutfitIndex(content) {
+  const text = String(content || '');
+  const m = _RE_OUTFIT_HEAD.exec(text);
+  if (!m) return [];
+  const lines = text.slice(m.index + m[0].length).split(/\r?\n/);
+  const out = [];
+  const seen = Object.create(null);
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i].trim();
+    if (!line) {
+      if (out.length) break;
+      continue;
+    }
+    const lm = _RE_OUTFIT_ITEM.exec(line);
+    if (!lm) break;
+    const body = lm[1].trim();
+    const cm = _RE_OUTFIT_NAME.exec(body);
+    const nm = clean(cm ? cm[1] : body);
+    if (!nm || seen[nm]) continue;
+    seen[nm] = 1;
+    out.push(nm);
+  }
+  return out;
+}
 
 let _RE_STAT_CACHE = null;
 let _RE_EXTRA_CACHE = null;
@@ -196,5 +243,7 @@ function parseUnit(content, entryName, section) {
     bg: mBg ? clean(mBg[1]) : '',
     content: body,
     imgs: extractImages(body),
+    baseLegend: extractRawLegend(body),
+    outfitIndex: parseOutfitIndex(body),
   };
 }
