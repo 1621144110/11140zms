@@ -189,9 +189,104 @@ function hasUnitInIndex(d, name) {
   return d.units.some(function (u) { return u.name === name; });
 }
 
+const _SKIN_DOT_RE = /[·・•∙⋅﹒．.‧]/g;
+const _SKIN_BOUND_RE = /[·\-—–_/:：\s（(【\[]/g;
+const _SKIN_WRAP_RE = /^[（(【\[\s·・•∙⋅﹒．.‧＿_\-\u2014\u2013/:：]+|[）)】\]\s]+$/g;
+const _SKIN_TAIL_PRICE_RE = /[-—–_]{2,}\s*价格\s*[：:]?\s*[0-9][0-9,]*\s*$/;
+
+function _normSkinKey(s) {
+  return clean(s).replace(_SKIN_DOT_RE, '·').toLowerCase();
+}
+
+/** 将「单位条目名·皮肤名」等皮肤条目里的图例链接归并到对应单位 */
+function attachSkinImages(units, skinCands) {
+  const byRaw = new Map();
+  const byName = new Map();
+  for (let i = 0; i < units.length; i += 1) {
+    const u = units[i];
+    u.skins = [];
+    const rawBase = clean((u.rawName || '').replace(_SKIN_TAIL_PRICE_RE, ''));
+    if (rawBase) {
+      const rk = _normSkinKey(rawBase);
+      if (rk && !byRaw.has(rk)) byRaw.set(rk, u);
+    }
+    const nk = _normSkinKey(u.name || '');
+    if (nk) {
+      if (!byName.has(nk)) byName.set(nk, u);
+      else byName.set(nk, null);
+    }
+  }
+
+  for (let i = 0; i < skinCands.length; i += 1) {
+    const cand = skinCands[i];
+    const norm = _normSkinKey(cand.name);
+    if (!norm) continue;
+    const bounds = [];
+    _SKIN_BOUND_RE.lastIndex = 0;
+    let bm;
+    while ((bm = _SKIN_BOUND_RE.exec(norm))) {
+      if (bm.index > 0) bounds.push(bm.index);
+    }
+    if (!bounds.length) continue;
+
+    let target = null;
+    let cutAt = -1;
+    for (let bi = bounds.length - 1; bi >= 0; bi -= 1) {
+      const pos = bounds[bi];
+      const prefix = clean(norm.slice(0, pos));
+      if (!prefix) continue;
+      const u = byRaw.get(prefix);
+      if (u) { target = u; cutAt = pos; break; }
+    }
+    if (!target) {
+      for (let bi = bounds.length - 1; bi >= 0; bi -= 1) {
+        const pos = bounds[bi];
+        const prefix = clean(norm.slice(0, pos));
+        if (!prefix) continue;
+        const u = byName.get(prefix);
+        if (u) { target = u; cutAt = pos; break; }
+      }
+    }
+    if (!target || cutAt < 0) continue;
+
+    const skinName = clean(cand.name.slice(cutAt)).replace(_SKIN_WRAP_RE, '').trim();
+    if (!skinName) continue;
+    target.skins.push({
+      name: skinName,
+      imgs: cand.imgs.slice(),
+      uid: cand.uid,
+      entryName: cand.name,
+    });
+  }
+
+  for (let i = 0; i < units.length; i += 1) {
+    const u = units[i];
+    const merged = [];
+    const items = [];
+    const seen = Object.create(null);
+    const pushOne = function (url, label) {
+      if (!url) return;
+      const key = url.replace(/#.*$/, '');
+      if (seen[key]) return;
+      seen[key] = 1;
+      merged.push(url);
+      items.push({ url: url, label: label || '' });
+    };
+    const baseImgs = Array.isArray(u.imgs) ? u.imgs : [];
+    for (let j = 0; j < baseImgs.length; j += 1) pushOne(baseImgs[j], '');
+    for (let s = 0; s < u.skins.length; s += 1) {
+      const sk = u.skins[s];
+      for (let j = 0; j < sk.imgs.length; j += 1) pushOne(sk.imgs[j], sk.name);
+    }
+    u.imgs = merged;
+    u.imgItems = items;
+  }
+}
+
 function buildIndex(entries, classMap) {
   const units = [];
   const rules = [];
+  const skinCands = [];
   let curWork = '';
 
   for (const e of entries) {
@@ -201,12 +296,22 @@ function buildIndex(entries, classMap) {
       const w = String(e.content || '').trim() ? '' : sectionWork(name);
       if (w) curWork = w;
       rules.push({ name: name, uid: e.uid });
+      if (name) {
+        const imgs = extractImages(e.content);
+        if (imgs.length) skinCands.push({ name: name, uid: e.uid, imgs: imgs });
+      }
       continue;
     }
 
     const u = parseUnit(e.content, name, curWork);
-    if (u.price == null) continue;
+    if (u.price == null) {
+      if (name && u.imgs && u.imgs.length) {
+        skinCands.push({ name: name, uid: e.uid, imgs: u.imgs });
+      }
+      continue;
+    }
 
+    u.rawName = name;
     u.uid = e.uid;
     u.book = clean(e.book || '');
     u.enabled = e.enabled !== false;
@@ -220,5 +325,6 @@ function buildIndex(entries, classMap) {
     units.push(u);
   }
 
+  attachSkinImages(units, skinCands);
   return assemble(units, rules);
 }

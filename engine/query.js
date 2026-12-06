@@ -258,6 +258,8 @@
       keysNeeded: activationKeys(u),
       content: u.content,
       imgs: u.imgs || [],
+      imgItems: Array.isArray(u.imgItems) ? u.imgItems : (u.imgs || []).map(url => ({ url: url, label: '' })),
+      skins: Array.isArray(u.skins) ? u.skins : [],
       forms: forms,
     };
   }
@@ -311,7 +313,7 @@
         bg: [cu.cry, cu.bio].filter(Boolean).join('\n\n') || '（暂无自定义背景介绍，可在「自定义单位」页补充）',
         keys: [], keysNeeded: [],
         content: fullParts.join('\n\n'),
-        imgs: [], forms: [],
+        imgs: [], imgItems: [], skins: [], forms: [],
       };
     }
     const L = readLedger();
@@ -335,7 +337,7 @@
       price: 0, basePower: 0, power: 0, powerBreakdown: null,
       baseStats: {}, stats: {}, warBonus: {}, body: '',
       bg: briefLines.join('\n'),
-      keys: [], keysNeeded: [], content: '', imgs: [], forms: [],
+      keys: [], keysNeeded: [], content: '', imgs: [], imgItems: [], skins: [], forms: [],
     };
   }
 

@@ -39,7 +39,9 @@ function isCurrencyMat(name) {
    方便人看这个单位长什么样。这里把正文里的图片直链挑出来，
    面板只负责显示，判定和清洗都在引擎里做完。 */
 const IMG_URL_RE = /https?:\/\/[^\s"'<>，。；、！？）】」』》]+/gi;
-const IMG_MD_RE = /!\[[^\]]*\]\(\s*<?([^\s)>]+)>?\s*\)/g;
+const IMG_URL_SPACE_RE = /https?:\/\/(?:(?!https?:\/\/)[^\r\n\u3000"'<>，。；、！？）】」』》])+?\.(?:png|jpe?g|gif|webp|bmp|avif|svg)(?:\?[^\s"'<>，。；、！？）】」』》]*)?(?:#[^\s"'<>，。；、！？）】」』》]*)?/gi;
+const IMG_MD_RE = /!\[[^\]]*\]\(\s*(?:<([^>\r\n]+)>|([^\r\n()]+(?:\([^)\r\n]*\)[^\r\n()]*)*))\s*\)/g;
+const IMG_HTML_RE = /<img\b[^>]*?\bsrc\s*=\s*(?:"([^"\r\n]+)"|'([^'\r\n]+)')/gi;
 const IMG_EXT_RE = /\.(?:png|jpe?g|gif|webp|bmp|avif|svg)(?:[?#]|$)/i;
 const IMG_HOST_RE = /^https?:\/\/(?:files\.catbox\.moe|catbox\.moe|i\.imgur\.com|imgur\.com|cdn\.discordapp\.com|media\.discordapp\.net|pbs\.twimg\.com|images\.unsplash\.com|i\.ibb\.co|ibb\.co|postimg\.cc|i\.postimg\.cc|g\.imgur\.com|pic\.uiuc\.xyz|img\.pixiv\.net|i\.pixiv\.net|raw\.githubusercontent\.com|cdn\.jsdelivr\.net|files\.slack-edge\.com|pbs\.twimg\.com)\//i;
 /* 从句尾剥掉这些：中文标点、英式右括号、超链接常带的多余尾巴。
@@ -59,6 +61,19 @@ function trimUrl(u) {
   return s;
 }
 
+/** 规范化图片链接：剥离多余尾部标点与 Markdown 标题，并将路径中的空格编码为 %20 */
+function normalizeImgUrl(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  s = s.replace(/\s+(?:"[^"]*"|'[^']*')\s*$/, '');
+  s = trimUrl(s.trim());
+  if (!/^https?:\/\//i.test(s)) return '';
+  if (/[ \t]/.test(s)) {
+    s = s.replace(/ /g, '%20').replace(/\t/g, '%09');
+  }
+  return s;
+}
+
 /** 这条链接是不是「一张图」。扩展名、图床域名、查询串里带 image 参数都算 */
 function looksImageUrl(u) {
   if (!/^https?:\/\//i.test(u)) return false;
@@ -68,10 +83,9 @@ function looksImageUrl(u) {
 }
 
 function pushImg(out, seen, raw, force) {
-  const u = trimUrl(raw);
+  const u = normalizeImgUrl(raw);
   if (!u || u.length > 800) return;
-  if (!/^https?:\/\//i.test(u)) return;
-  // Markdown 的 ![](url) 已经明说是图了，域名再冷门也认
+  // Markdown 的 ![](url) 或 <img src> 已经明说是图了，域名再冷门也认
   if (!force && !looksImageUrl(u)) return;
   // 去掉 #片段：同一张图带不同锚点不该算两张
   const key = u.replace(/#.*$/, '');
@@ -80,23 +94,54 @@ function pushImg(out, seen, raw, force) {
   out.push(u);
 }
 
-/** 正文里所有看起来是图的 http(s) 链接，去重、保序（快路径跳过无链接条目） */
+function maskRange(str, start, len) {
+  return str.slice(0, start) + ' '.repeat(len) + str.slice(start + len);
+}
+
+/** 正文里所有看起来是图的 http(s) 链接（支持含空格的文件名/路径），去重、保序 */
 function extractImages(text) {
   const s = String(text || '');
   const hasHttp = s.indexOf('http') >= 0 || s.indexOf('HTTP') >= 0;
   const hasMd = s.indexOf('![') >= 0;
-  if (!hasHttp && !hasMd) return [];
-  const out = [];
-  const seen = Object.create(null);
+  const hasHtml = s.indexOf('<img') >= 0 || s.indexOf('<IMG') >= 0;
+  if (!hasHttp && !hasMd && !hasHtml) return [];
+  const hits = [];
+  let rest = s;
   let m;
-  if (hasHttp) {
-    IMG_URL_RE.lastIndex = 0;
-    while ((m = IMG_URL_RE.exec(s))) pushImg(out, seen, m[0]);
-  }
-  // Markdown 图片语法 ![](url)：有些图床地址没有扩展名，靠这里才认得出来
+  // 1) Markdown 图片语法 ![](url)：支持含空格和括号的路径
   if (hasMd) {
     IMG_MD_RE.lastIndex = 0;
-    while ((m = IMG_MD_RE.exec(s))) pushImg(out, seen, m[1], true);
+    while ((m = IMG_MD_RE.exec(s))) {
+      hits.push({ idx: m.index, url: m[1] || m[2], force: true });
+      rest = maskRange(rest, m.index, m[0].length);
+    }
+  }
+  // 2) HTML <img src="...">：引号内天然支持空格
+  if (hasHtml) {
+    IMG_HTML_RE.lastIndex = 0;
+    while ((m = IMG_HTML_RE.exec(rest))) {
+      hits.push({ idx: m.index, url: m[1] || m[2], force: true });
+      rest = maskRange(rest, m.index, m[0].length);
+    }
+  }
+  // 3) 带图片扩展名的裸链接：允许路径/文件名中含空格（如 Marie Rose 01.png）
+  if (hasHttp) {
+    IMG_URL_SPACE_RE.lastIndex = 0;
+    while ((m = IMG_URL_SPACE_RE.exec(rest))) {
+      hits.push({ idx: m.index, url: m[0], force: false });
+      rest = maskRange(rest, m.index, m[0].length);
+    }
+    // 4) 无扩展名的常见图床链接
+    IMG_URL_RE.lastIndex = 0;
+    while ((m = IMG_URL_RE.exec(rest))) {
+      hits.push({ idx: m.index, url: m[0], force: false });
+    }
+  }
+  hits.sort(function (a, b) { return a.idx - b.idx; });
+  const out = [];
+  const seen = Object.create(null);
+  for (let i = 0; i < hits.length; i += 1) {
+    pushImg(out, seen, hits[i].url, hits[i].force);
   }
   return out;
 }
