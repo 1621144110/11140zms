@@ -875,10 +875,27 @@ barPush();
    位置一律用 clientX/clientY，楼层形态和悬浮窗形态都成立。
    ======================================================== */
 var uTipPt = { x: 0, y: 0 };
+var imgBustMap = Object.create(null);
+
+function rememberImgBust(url, tok){
+  if(url && tok) imgBustMap[url] = tok;
+}
+
+function imgUrlWithBust(url, explicitToken){
+  if(!url) return url;
+  var tok = explicitToken || imgBustMap[url] || 0;
+  if(!tok) return url;
+  var hashAt = url.indexOf('#');
+  var base = hashAt >= 0 ? url.slice(0, hashAt) : url;
+  var hash = hashAt >= 0 ? url.slice(hashAt) : '';
+  return base + (base.indexOf('?') >= 0 ? '&' : '?') + '_r=' + tok + hash;
+}
 
 function hideUnitTip(){
   var tip = $('u-tip');
-  if(tip) tip.style.display = 'none';
+  if(!tip) return;
+  tip.style.display = 'none';
+  if(tip.classList.contains('bad')) tip.removeAttribute('data-u');
 }
 
 function placeUnitTip(){
@@ -897,8 +914,9 @@ function placeUnitTip(){
 function showUnitTip(e, card){
   var tip = $('u-tip');
   if(!tip) return;
-  var url = card.getAttribute('data-img');
-  if(!url){ hideUnitTip(); return; }
+  var rawUrl = card.getAttribute('data-img');
+  if(!rawUrl){ hideUnitTip(); return; }
+  var url = imgUrlWithBust(rawUrl);
   uTipPt = { x: e.clientX, y: e.clientY };
   if(tip.getAttribute('data-u') !== url){
     tip.setAttribute('data-u', url);

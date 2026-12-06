@@ -159,7 +159,10 @@ function statBars(stats){
 }
 
 function bustImgUrl(url, token){
-  if(!url || !token) return url;
+  if(!url) return url;
+  if(token && typeof rememberImgBust === 'function') rememberImgBust(url, token);
+  if(typeof imgUrlWithBust === 'function') return imgUrlWithBust(url, token);
+  if(!token) return url;
   var hashAt = url.indexOf('#');
   var base = hashAt >= 0 ? url.slice(0, hashAt) : url;
   var hash = hashAt >= 0 ? url.slice(hashAt) : '';
