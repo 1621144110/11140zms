@@ -1,15 +1,42 @@
 /* ====================== 随行角色皮肤循环（代表换装索引） ======================
-   开启后，每回合自动为编制中标识为「随行在场」且世界书本体含「代表换装索引」的招募书角色：
-   - 初见回合：标记已初见，不触发换装（保持默认立绘 / 默认服饰，所有皮肤条目蓝灯关闭）；
-   - 第 2 ~ N+1 回合：按「代表换装索引」顺序循环切换第 1 ~ N 套皮肤，开启对应皮肤世界书蓝灯条目；
-   - 第 N+2 回合：换回默认立绘（所有皮肤条目蓝灯关闭），之后再从第 1 套重新循环；
+   开启后，按设定间隔（1 / 3 / 5 / 10 回合，0 为关闭）自动为编制中标识为「随行在场」且世界书本体含「代表换装索引」的招募书角色轮换服装：
+   - 初见回合（第 1 回合）：登记初见，保持默认立绘 / 默认服饰，不注入换装指令，所有皮肤条目蓝灯关闭；
+   - 每套服装（含初见起穿的默认立绘）连续穿着 N 回合后按「代表换装索引」顺序切换下一套，轮完后再换回默认立绘；
+     例：N=3 时，第 1~3 回合默认立绘（第 2~3 回合保持期照常要求输出默认图例），第 4~6 回合第 1 套，第 7~9 回合第 2 套……
+   - 穿着独立皮肤期间（含切换回合与保持期），仅开启对应皮肤世界书蓝灯条目，其余皮肤条目保持蓝灯关闭；
    - 同楼层重生成 / Swipe 幂等保序不跳号；删楼 / 分支随时光快照（zb_skin_cycle）自动回溯；
    - 提示词指令要求主模型按世界书内「图例：」原始写法输出 [图例：路径]（无图例链接时免输出）。 */
 const VAR_SKIN_CYCLE = 'zb_skin_cycle';
 const SKIN_CYCLE_PROMPT_ID = 'zb-skin-cycle';
+const SKIN_CYCLE_STOPS = [0, 1, 3, 5, 10];
+
+function normSkinCycleStop(val, allowZero) {
+  const n = Number(val);
+  const stops = allowZero ? SKIN_CYCLE_STOPS : [1, 3, 5, 10];
+  if (!isFinite(n)) return allowZero ? 0 : 1;
+  if (stops.indexOf(n) >= 0) return n;
+  let best = stops[0];
+  let bestDist = Math.abs(n - best);
+  for (let i = 1; i < stops.length; i += 1) {
+    const d = Math.abs(n - stops[i]);
+    if (d < bestDist) {
+      best = stops[i];
+      bestDist = d;
+    }
+  }
+  return best;
+}
 
 function skinCycleEnabled() {
   try { return readSettings().skinCycle === true; } catch (e) { return false; }
+}
+
+function skinCycleLastInterval() {
+  try { return normSkinCycleStop(readSettings().skinCycleInterval, false); } catch (e) { return 1; }
+}
+
+function skinCycleInterval() {
+  return skinCycleEnabled() ? skinCycleLastInterval() : 0;
 }
 
 function readSkinCycle() {
@@ -23,9 +50,10 @@ function readSkinCycle() {
         const r = src[k];
         if (!nm || !r || typeof r !== 'object') return;
         const idx = Math.max(0, Math.floor(Number(r.idx) || 0));
+        const stay = Math.max(1, Math.floor(Number(r.stay) || 1));
         const firstFloor = isFinite(Number(r.firstFloor)) ? Math.floor(Number(r.firstFloor)) : -1;
         const lastFloor = isFinite(Number(r.lastFloor)) ? Math.floor(Number(r.lastFloor)) : -1;
-        units[nm] = { met: !!r.met, idx: idx, firstFloor: firstFloor, lastFloor: lastFloor };
+        units[nm] = { met: !!r.met, idx: idx, stay: stay, firstFloor: firstFloor, lastFloor: lastFloor };
       });
       return { ver: 1, units: units };
     }
@@ -43,6 +71,7 @@ function writeSkinCycle(S) {
     units[nm] = {
       met: !!r.met,
       idx: Math.max(0, Math.floor(Number(r.idx) || 0)),
+      stay: Math.max(1, Math.floor(Number(r.stay) || 1)),
       firstFloor: isFinite(Number(r.firstFloor)) ? Math.floor(Number(r.firstFloor)) : -1,
       lastFloor: isFinite(Number(r.lastFloor)) ? Math.floor(Number(r.lastFloor)) : -1,
     };
@@ -187,7 +216,8 @@ function skinCycleSyncWbSoon(opts) {
 
 /** 回合推进与注入拼装（同一目标楼层重生成/Swipe 幂等不跳号） */
 function skinCycleAdvanceForTurn() {
-  if (!skinCycleEnabled()) return { text: '', items: [] };
+  const interval = skinCycleInterval();
+  if (!(interval > 0)) return { text: '', items: [] };
   const tip = typeof cpChatTip === 'function' ? cpChatTip() : -1;
   const targetFloor = tip >= 0 ? (tip + 1) : 1;
   const S = readSkinCycle();
@@ -203,8 +233,8 @@ function skinCycleAdvanceForTurn() {
     let rec = S.units[u.name];
 
     if (!rec || !rec.met) {
-      // 初见回合：只登记初见，不换装
-      rec = { met: true, idx: 0, firstFloor: targetFloor, lastFloor: targetFloor };
+      // 初见回合：登记初见并计作默认立绘第 1 回合，本回合不注入换装指令
+      rec = { met: true, idx: 0, stay: 1, firstFloor: targetFloor, lastFloor: targetFloor };
       S.units[u.name] = rec;
       dirty = true;
       continue;
@@ -220,30 +250,49 @@ function skinCycleAdvanceForTurn() {
       continue;
     }
 
+    let switched = false;
+    const curStay = Math.max(1, Math.floor(Number(rec.stay) || 1));
     if (targetFloor > rec.lastFloor) {
-      rec.idx = (rec.idx + 1) % cycleLen;
+      const nextStay = curStay + 1;
+      if (nextStay > interval) {
+        rec.idx = (rec.idx + 1) % cycleLen;
+        rec.stay = 1;
+        switched = true;
+      } else {
+        rec.stay = nextStay;
+      }
       rec.lastFloor = targetFloor;
       dirty = true;
-    } else if (targetFloor < rec.lastFloor) {
-      rec.lastFloor = targetFloor;
-      dirty = true;
+    } else {
+      if (targetFloor < rec.lastFloor) {
+        rec.lastFloor = targetFloor;
+        dirty = true;
+      }
+      switched = (curStay === 1);
     }
 
+    const stayNow = Math.max(1, Math.floor(Number(rec.stay) || 1));
     if (rec.idx === 0) {
       const lg = clean(u.baseLegend || '');
+      const act = switched
+        ? '换回「默认立绘（默认服饰）」'
+        : ('当前仍身着「默认立绘（默认服饰）」（第 ' + stayNow + '/' + interval + ' 回合）');
       lines.push(
-        '- ' + u.name + '：换回「默认立绘（默认服饰）」｜'
+        '- ' + u.name + '：' + act + '｜'
         + (lg ? ('必出图例：[图例：' + lg + ']') : '设定中无图例链接，本回合无需输出图例')
       );
-      items.push({ name: u.name, skin: '默认立绘', idx: 0, total: skins.length, legend: lg });
+      items.push({ name: u.name, skin: '默认立绘', idx: 0, stay: stayNow, interval: interval, switched: switched, total: skins.length, legend: lg });
     } else {
       const sk = skins[rec.idx - 1];
       const lg = clean(sk && sk.legend || '');
+      const act = switched
+        ? ('切换为「' + sk.name + '」（第 ' + rec.idx + '/' + skins.length + ' 套）')
+        : ('当前仍身着「' + sk.name + '」（第 ' + rec.idx + '/' + skins.length + ' 套，保持第 ' + stayNow + '/' + interval + ' 回合）');
       lines.push(
-        '- ' + u.name + '：切换为「' + sk.name + '」（第 ' + rec.idx + '/' + skins.length + ' 套）｜'
+        '- ' + u.name + '：' + act + '｜'
         + (lg ? ('必出图例：[图例：' + lg + ']') : '设定中无图例链接，本回合无需输出图例')
       );
-      items.push({ name: u.name, skin: sk.name, idx: rec.idx, total: skins.length, legend: lg });
+      items.push({ name: u.name, skin: sk.name, idx: rec.idx, stay: stayNow, interval: interval, switched: switched, total: skins.length, legend: lg });
     }
   }
 
@@ -252,7 +301,7 @@ function skinCycleAdvanceForTurn() {
 
   const text = [
     '<本回合强制换装指令>',
-    '以下随行在场的招募书角色本回合务必按指定服装出场并自然描写其着装；凡给出必出图例者，必须在正文中原样输出该图例标记（勿自行改写路径或补全域名）；标注无图例链接者无需输出图例：',
+    '以下随行在场的招募书角色本回合务必按指定服装出场并自然描写其着装（换装或保持均以本表为准）；凡给出必出图例者，必须在正文中原样输出该图例标记（勿自行改写路径或补全域名）；标注无图例链接者无需输出图例：',
   ].concat(lines).concat(['</本回合强制换装指令>']).join('\n');
 
   return { text: text, items: items };
@@ -275,11 +324,28 @@ function setSkinCycleEnabled(on) {
   try {
     const S = readSettings();
     S.skinCycle = next;
+    S.skinCycleInterval = normSkinCycleStop(S.skinCycleInterval, false);
     writeSettings(S);
   } catch (e) { swallow('invariant', '保存皮肤循环开关', e); }
   if (!next) {
     withdrawSkinCyclePrompt();
   }
+  skinCycleSyncWbSoon({ immediate: true });
+  try { emitPanelRefresh(); } catch (e) { swallow('noisy', '刷新界面', e); }
+  return skinCycleState();
+}
+
+function setSkinCycleInterval(val) {
+  const stop = normSkinCycleStop(val, true);
+  if (stop === 0) {
+    return setSkinCycleEnabled(false);
+  }
+  try {
+    const S = readSettings();
+    S.skinCycle = true;
+    S.skinCycleInterval = stop;
+    writeSettings(S);
+  } catch (e) { swallow('invariant', '保存皮肤循环回合数', e); }
   skinCycleSyncWbSoon({ immediate: true });
   try { emitPanelRefresh(); } catch (e) { swallow('noisy', '刷新界面', e); }
   return skinCycleState();
@@ -295,22 +361,29 @@ function resetSkinCycle() {
 
 function skinCycleState() {
   const enabled = skinCycleEnabled();
+  const lastInterval = skinCycleLastInterval();
+  const interval = enabled ? lastInterval : 0;
   const list = skinCyclePresentUnits();
   const S = readSkinCycle();
   const items = list.map(function (it) {
     const rec = S.units[it.unit.name];
     const idx = rec && rec.met ? Math.min(rec.idx, it.skins.length) : 0;
+    const stay = rec && rec.met ? Math.max(1, Math.floor(Number(rec.stay) || 1)) : 0;
     const curName = (!rec || !rec.met) ? '待初见' : (idx === 0 ? '默认立绘' : it.skins[idx - 1].name);
     return {
       name: it.unit.name,
       met: !!(rec && rec.met),
       idx: idx,
+      stay: stay,
       total: it.skins.length,
       current: curName,
     };
   });
   return {
     enabled: enabled,
+    interval: interval,
+    lastInterval: lastInterval,
+    stops: SKIN_CYCLE_STOPS.slice(),
     presentCount: list.length,
     items: items,
   };

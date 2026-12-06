@@ -107,6 +107,7 @@ function readSettings() {
         gaiaAuto: raw.gaiaAuto !== false,
         recruitWbAuto: raw.recruitWbAuto !== false,
         skinCycle: raw.skinCycle === true,
+        skinCycleInterval: ([1, 3, 5, 10].indexOf(Number(raw.skinCycleInterval)) >= 0 ? Number(raw.skinCycleInterval) : 1),
         /* v3.7.0 界面偏好：密度与性能档。
            存在设置里而不是聊天变量里——换聊天以后界面手感不该跟着变。 */
         density: raw.density === 'compact' ? 'compact' : 'comfortable',
@@ -115,7 +116,7 @@ function readSettings() {
       };
     }
   } catch(e){ swallow('invariant', '读写聊天变量', e); }
-  return { inject: true, worldbook: '', worldbooks: [], win: null, theme: 'obsidian', themeCss: '', themeScheme: 'dark', style: '', ai: null, classify: null, prompts: {}, loanText: '', cartText: '', stockText: '', stockAuto: true, brief: readBrief(null), battleText: '', customBooks: [], mingqiBooks: [], augAuto: true, gaiaTest: false, augTest: false, pillarAuto: true, mingqiAuto: true, crestAuto: true, unitsAuto: true, playAuto: true, gaiaBooks: [], gaiaAuto: true, recruitWbAuto: true, skinCycle: false, density: 'comfortable', perf: 'auto', checkpointMode: 'auto' };
+  return { inject: true, worldbook: '', worldbooks: [], win: null, theme: 'obsidian', themeCss: '', themeScheme: 'dark', style: '', ai: null, classify: null, prompts: {}, loanText: '', cartText: '', stockText: '', stockAuto: true, brief: readBrief(null), battleText: '', customBooks: [], mingqiBooks: [], augAuto: true, gaiaTest: false, augTest: false, pillarAuto: true, mingqiAuto: true, crestAuto: true, unitsAuto: true, playAuto: true, gaiaBooks: [], gaiaAuto: true, recruitWbAuto: true, skinCycle: false, skinCycleInterval: 1, density: 'comfortable', perf: 'auto', checkpointMode: 'auto' };
 }
 
 /* v3.7.0：只写界面偏好，别的字段原样带回去。

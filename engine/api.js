@@ -219,7 +219,9 @@
     skinCycle: {
       state: skinCycleState,
       enabled: skinCycleEnabled,
+      interval: skinCycleInterval,
       set: setSkinCycleEnabled,
+      setInterval: setSkinCycleInterval,
       reset: resetSkinCycle,
       onGeneration: skinCycleOnGeneration,
     },
