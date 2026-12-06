@@ -247,14 +247,24 @@ function attachSkinImages(units, skinCands) {
         if (u) { target = u; cutAt = pos; break; }
       }
     }
+    if (!target && cand.ownerHint) {
+      const ok = _normSkinKey(cand.ownerHint);
+      const u = byName.get(ok) || byRaw.get(ok) || null;
+      if (u) {
+        target = u;
+        cutAt = bounds.length ? bounds[bounds.length - 1] : 0;
+      }
+    }
     if (!target || cutAt < 0) continue;
 
-    const skinName = clean(cand.name.slice(cutAt)).replace(_SKIN_WRAP_RE, '').trim();
+    const skinName = clean(cutAt > 0 ? cand.name.slice(cutAt) : cand.name).replace(_SKIN_WRAP_RE, '').trim();
     if (!skinName) continue;
     target.skins.push({
       name: skinName,
       imgs: cand.imgs.slice(),
+      legend: cand.legend || '',
       uid: cand.uid,
+      book: cand.book || '',
       entryName: cand.name,
     });
   }
@@ -296,17 +306,33 @@ function buildIndex(entries, classMap) {
       const w = String(e.content || '').trim() ? '' : sectionWork(name);
       if (w) curWork = w;
       rules.push({ name: name, uid: e.uid });
-      if (name) {
+      if (name && String(e.content || '').trim()) {
         const imgs = extractImages(e.content);
-        if (imgs.length) skinCands.push({ name: name, uid: e.uid, imgs: imgs });
+        const legend = extractRawLegend(e.content);
+        const ownerHint = extractSkinOwner(e.content);
+        skinCands.push({
+          name: name,
+          uid: e.uid,
+          book: clean(e.book || ''),
+          imgs: imgs,
+          legend: legend,
+          ownerHint: ownerHint,
+        });
       }
       continue;
     }
 
     const u = parseUnit(e.content, name, curWork);
     if (u.price == null) {
-      if (name && u.imgs && u.imgs.length) {
-        skinCands.push({ name: name, uid: e.uid, imgs: u.imgs });
+      if (name && String(e.content || '').trim()) {
+        skinCands.push({
+          name: name,
+          uid: e.uid,
+          book: clean(e.book || ''),
+          imgs: Array.isArray(u.imgs) ? u.imgs : [],
+          legend: u.baseLegend || '',
+          ownerHint: extractSkinOwner(e.content),
+        });
       }
       continue;
     }

@@ -11,7 +11,7 @@ const CHECKPOINT_MODES = ['auto', 'ask', 'off'];
 const CHECKPOINT_CHAT_KEYS = [
   'zb_ledger', 'zb_legions', 'zb_group', 'zb_stock', 'zb_fx',
   'zb_gaia', 'zb_aug', 'zb_gun', 'zb_pillar', 'zb_crest', 'zb_mingqi', 'zb_units',
-  'zb_presence', 'zb_cart', 'zb_cart_free', 'zb_cart_unit', 'zb_cart_done', 'zb_cart_paid',
+  'zb_presence', 'zb_skin_cycle', 'zb_cart', 'zb_cart_free', 'zb_cart_unit', 'zb_cart_done', 'zb_cart_paid',
   'zb_battle', 'zb_ai_log', 'zb_coupons',
 ];
 

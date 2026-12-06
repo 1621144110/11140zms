@@ -216,6 +216,13 @@
       syncSoon: recruitWbSyncSoon,
       allOff: function () { return recruitWbSync({ allOff: true, force: true }); },
     },
+    skinCycle: {
+      state: skinCycleState,
+      enabled: skinCycleEnabled,
+      set: setSkinCycleEnabled,
+      reset: resetSkinCycle,
+      onGeneration: skinCycleOnGeneration,
+    },
     classify: {
       state: classState, mode: setClassMode, run: aiClassify, clear: clearClass,
       log: classLog, prompt: classPrompt, setPrompt: classPromptSet, defaultPrompt: function () { return CLASS_SYS; },
