@@ -507,17 +507,37 @@ tr:hover td{background:rgba(var(--acc-rgb),.045)}
 }
 
 /* 详情图 */
+.sect > h4.img-hd::after{order:1}
+.img-ref{
+  order:2; flex:0 0 auto; display:inline-grid; place-items:center;
+  width:22px; height:22px; padding:0; margin-left:2px;
+  border:1px solid var(--ctl-bd, var(--line2)); border-radius:999px;
+  background:rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.55);
+  color:var(--ink2); font-size:12px; line-height:1; cursor:pointer;
+  transition:.15s;
+}
+.img-ref:hover{color:var(--acc); border-color:rgba(var(--acc-rgb),.55); background:rgba(var(--acc-rgb),.10)}
+.img-ref.busy{pointer-events:none; opacity:.65; animation:imgRefSpin .7s linear infinite}
+@keyframes imgRefSpin{to{transform:rotate(360deg)}}
 .img-cv{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-items:flex-start}
 .img-box{
   position:relative; max-width:100%; overflow:hidden; line-height:0;
+  display:inline-flex; flex-direction:column;
   border:1px solid var(--line2); border-radius:var(--radius-sm); background:var(--sunk);
 }
 .img-box img{display:block; width:auto; height:auto; max-width:100%; max-height:min(58vh,520px); object-fit:contain; cursor:zoom-in}
 .img-cv.solo .img-box{height:min(58vh,520px)}
-.img-cv.solo .img-box img{height:100%; width:auto; max-height:none}
-.img-box.bad{border-style:dashed}
+.img-cv.solo .img-box img{flex:1; min-height:0; height:100%; width:auto; max-height:none}
+.img-cap{
+  flex:0 0 auto; display:block; padding:5px 8px;
+  font-size:10.5px; line-height:1.35; letter-spacing:.02em;
+  color:var(--ink2); text-align:center; border-top:1px solid var(--line);
+  background:rgba(var(--panel-rgb),.86);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.img-box.bad{border-style:dashed; cursor:pointer}
 .img-box.bad::after{
-  content:"图片加载失败（链接可能已失效）"; display:block; padding:16px 18px;
+  content:"图片加载失败 · 点击重试"; display:block; padding:16px 18px;
   font-size:10.5px; line-height:1.6; color:var(--ink2);
 }
 

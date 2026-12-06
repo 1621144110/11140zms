@@ -158,6 +158,60 @@ function statBars(stats){
   }).join('');
 }
 
+function bustImgUrl(url, token){
+  if(!url || !token) return url;
+  var hashAt = url.indexOf('#');
+  var base = hashAt >= 0 ? url.slice(0, hashAt) : url;
+  var hash = hashAt >= 0 ? url.slice(hashAt) : '';
+  return base + (base.indexOf('?') >= 0 ? '&' : '?') + '_r=' + token + hash;
+}
+
+function detailImgItems(d){
+  if(d && Array.isArray(d.imgItems) && d.imgItems.length) return d.imgItems;
+  if(d && Array.isArray(d.imgs) && d.imgs.length){
+    return d.imgs.map(function(u){ return { url: u, label: '' }; });
+  }
+  return [];
+}
+
+function renderDetailImgs(d, bustToken){
+  var items = detailImgItems(d);
+  if(!items.length) return '';
+  return '<div class="img-cv'+(items.length === 1 ? ' solo' : '')+'">'+items.map(function(it, k){
+    var u = typeof it === 'string' ? it : (it && it.url) || '';
+    var lb = (it && typeof it === 'object' && it.label) ? String(it.label) : '';
+    var src = bustImgUrl(u, bustToken);
+    return '<span class="img-box'+(lb ? ' has-cap' : '')+'" data-k="'+k+'" data-src="'+esc(u)+'">'+
+      '<img src="'+esc(src)+'" alt="'+esc(lb || (d && d.name) || '')+'" loading="lazy" referrerpolicy="no-referrer">'+
+      (lb ? '<span class="img-cap" title="'+esc(lb)+'">'+esc(lb)+'</span>' : '')+
+    '</span>';
+  }).join('')+'</div>';
+}
+
+function bindDetailImgBoxes(root){
+  if(!root) return;
+  root.querySelectorAll('.img-box').forEach(function(box){
+    var im = box.querySelector('img');
+    if(!im) return;
+    im.addEventListener('error', function(){
+      box.classList.add('bad');
+      im.style.display = 'none';
+    });
+    im.addEventListener('load', function(){
+      box.classList.remove('bad');
+      im.style.display = '';
+    });
+    box.addEventListener('click', function(){
+      if(!box.classList.contains('bad')) return;
+      var raw = box.getAttribute('data-src');
+      if(!raw) return;
+      box.classList.remove('bad');
+      im.style.display = '';
+      im.src = bustImgUrl(raw, Date.now());
+    });
+  });
+}
+
 function openUnitDetail(name, anchor){
   var d = null;
   try{
@@ -206,11 +260,11 @@ function openDetail(target, anchor){
   '</div></div>';
 
   if(d.bg) h += '<div class="sect"><h4>BRIEFING</h4><div class="prose">'+esc(d.bg)+'</div></div>';
-  if(d.imgs && d.imgs.length){
-    h += '<div class="sect"><h4>APPEARANCE <span class="dim">外观参考</span></h4>'+
-      '<div class="img-cv'+(d.imgs.length === 1 ? ' solo' : '')+'">'+d.imgs.map(function(u,k){
-        return '<span class="img-box" data-k="'+k+'"><img src="'+esc(u)+'" alt="外观 '+esc(d.name)+' '+k+'" loading="lazy" referrerpolicy="no-referrer"></span>';
-      }).join('')+'</div>'+
+  var imgList = detailImgItems(d);
+  if(imgList.length){
+    h += '<div class="sect" id="sh-img-sect"><h4 class="img-hd">APPEARANCE'+
+      '<button type="button" class="img-ref" id="btn-img-refresh" title="刷新图例" aria-label="刷新图例">↻</button></h4>'+
+      '<div id="sh-img-wrap">'+renderDetailImgs(d, 0)+'</div>'+
     '</div>';
   }
   if(d.stats && Object.keys(d.stats).length){
@@ -256,13 +310,37 @@ function openDetail(target, anchor){
   }
 
   $('sh-body').innerHTML = h;
-  $('sh-body').querySelectorAll('.img-box img').forEach(function(im){
-    im.addEventListener('error', function(){
-      var box = im.parentNode;
-      if(box) box.classList.add('bad');
-      im.style.display = 'none';
+  bindDetailImgBoxes($('sh-img-wrap'));
+  var imgRefBtn = $('btn-img-refresh');
+  if(imgRefBtn){
+    imgRefBtn.addEventListener('click', async function(){
+      if(imgRefBtn.classList.contains('busy')) return;
+      imgRefBtn.classList.add('busy');
+      var tok = Date.now();
+      try{
+        var cur = state.detail || d;
+        if(ZB && typeof ZB.reload === 'function' && cur && cur.name && i != null){
+          try{
+            await ZB.reload();
+            var fresh = (typeof ZB.detailByName === 'function') ? ZB.detailByName(cur.name) : null;
+            if(fresh && !fresh.missing){
+              d = fresh;
+              state.detail = fresh;
+              i = fresh.i != null ? fresh.i : i;
+              try{ search(); }catch(e){ swallow('noisy', '刷新列表图例', e); }
+            }
+          }catch(e){ swallow('noisy', '重载世界书图例', e); }
+        }
+        var wrap = $('sh-img-wrap');
+        if(wrap){
+          wrap.innerHTML = renderDetailImgs(state.detail || d, tok);
+          bindDetailImgBoxes(wrap);
+        }
+      }finally{
+        imgRefBtn.classList.remove('busy');
+      }
     });
-  });
+  }
   $('sh-body').querySelectorAll('.form-tbl tbody tr[data-i]').forEach(function(tr){
     tr.addEventListener('click', function(){
       var idx = Number(tr.dataset.i);
