@@ -468,25 +468,31 @@ function playCleanVal(s) {
     .trim());
 }
 
-const PLAY_IMG_BASE = 'https://tu.you2c.cyou/file/pose/';
-
 function playResolveImg(raw) {
   let v = String(raw || '').trim();
   if (!v) return '';
+  if (typeof extractImages === 'function') {
+    const picked = extractImages(v);
+    if (picked.length) return picked[0];
+  }
   const md = v.match(/!\[[^\]]*\]\(([^)]+)\)/) || v.match(/\[[^\]]*\]\(([^)]+)\)/);
   if (md) v = md[1].trim();
   const tag = v.match(/src\s*=\s*["']([^"']+)["']/i);
   if (tag) v = tag[1].trim();
   v = v.replace(/^[*_`「『【\[("']+/, '').replace(/[*_`」』】\])"']+$/, '').trim();
   if (!v || /^(无|暂无|none|null|-|—)$/i.test(v)) return '';
-  if (/^https?:\/\//i.test(v)) return v;
-  v = v.replace(/^\/+/, '').replace(/^(?:file\/)?pose\//i, '');
+  if (typeof normalizeImgUrl === 'function') {
+    const norm = normalizeImgUrl(v);
+    if (norm) return norm;
+  }
+  if (/^https?:\/\//i.test(v)) {
+    return v.replace(/ /g, '%20').replace(/\t/g, '%09');
+  }
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(v)) return '';
+  v = v.replace(/^\.\/+/, '').replace(/^\/+/, '').replace(/^file\//i, '');
   if (!v) return '';
-  const encoded = v.split('/').map(function (seg) {
-    try { return encodeURIComponent(decodeURIComponent(seg)); }
-    catch (e) { return encodeURIComponent(seg); }
-  }).join('/');
-  return PLAY_IMG_BASE + encoded;
+  const base = (typeof IMG_REL_BASE === 'string' && IMG_REL_BASE) ? IMG_REL_BASE : 'https://tu.you2c.cyou/file/';
+  return (base + v).replace(/ /g, '%20').replace(/\t/g, '%09');
 }
 
 function playParseEntry(e) {
@@ -500,7 +506,11 @@ function playParseEntry(e) {
   const cat = playCleanVal(mc[1]);
   if (!name || !cat) return null;
   const mi = body.match(/^[\s#*>【\[·\-*]*图例\s*[:：]\s*(.+)$/m);
-  const img = mi ? playResolveImg(mi[1]) : '';
+  let img = mi ? playResolveImg(mi[1]) : '';
+  if (!mi && !img && typeof extractImages === 'function') {
+    const imgs = extractImages(body);
+    if (imgs.length) img = imgs[0];
+  }
   return { name: name, cat: cat, img: img };
 }
 
