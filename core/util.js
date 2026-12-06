@@ -38,11 +38,14 @@ function isCurrencyMat(name) {
    世界书条目正文常常顺手贴一张图（`https://files.catbox.moe/xxxx.webp`），
    方便人看这个单位长什么样。这里把正文里的图片直链挑出来，
    面板只负责显示，判定和清洗都在引擎里做完。 */
+const IMG_REL_BASE = 'https://tu.you2c.cyou/file/';
 const IMG_URL_RE = /https?:\/\/[^\s"'<>，。；、！？）】」』》]+/gi;
 const IMG_URL_SPACE_RE = /https?:\/\/(?:(?!https?:\/\/)[^\r\n\u3000"'<>，。；、！？）】」』》])+?\.(?:png|jpe?g|gif|webp|bmp|avif|svg)(?:\?[^\s"'<>，。；、！？）】」』》]*)?(?:#[^\s"'<>，。；、！？）】」』》]*)?/gi;
+const IMG_REL_RE = /(?:^|[\s"'<>:：，。；、！？【】（）「」『』《》(\[])((?:\/?[^\s"'<>:：，。；、！？【】（）「」『』《》\/]+\/)+(?:(?!https?:\/\/)[^\r\n\u3000"'<>:：，。；、！？）】」』》])+?\.(?:png|jpe?g|gif|webp|bmp|avif|svg)(?:\?[^\s"'<>，。；、！？）】」』》]*)?(?:#[^\s"'<>，。；、！？）】」』》]*)?)/gi;
 const IMG_MD_RE = /!\[[^\]]*\]\(\s*(?:<([^>\r\n]+)>|([^\r\n()]+(?:\([^)\r\n]*\)[^\r\n()]*)*))\s*\)/g;
 const IMG_HTML_RE = /<img\b[^>]*?\bsrc\s*=\s*(?:"([^"\r\n]+)"|'([^'\r\n]+)')/gi;
 const IMG_EXT_RE = /\.(?:png|jpe?g|gif|webp|bmp|avif|svg)(?:[?#]|$)/i;
+const IMG_HAS_EXT_RE = /\.(?:png|jpe?g|gif|webp|bmp|avif|svg)(?![a-z0-9])/i;
 const IMG_HOST_RE = /^https?:\/\/(?:files\.catbox\.moe|catbox\.moe|i\.imgur\.com|imgur\.com|cdn\.discordapp\.com|media\.discordapp\.net|pbs\.twimg\.com|images\.unsplash\.com|i\.ibb\.co|ibb\.co|postimg\.cc|i\.postimg\.cc|g\.imgur\.com|pic\.uiuc\.xyz|img\.pixiv\.net|i\.pixiv\.net|raw\.githubusercontent\.com|cdn\.jsdelivr\.net|files\.slack-edge\.com|pbs\.twimg\.com)\//i;
 /* 从句尾剥掉这些：中文标点、英式右括号、超链接常带的多余尾巴。
    写成字符串而不是正则：正则字符类里的 ] 要转义，这种转义在构建链路里容易被吃掉，
@@ -61,13 +64,20 @@ function trimUrl(u) {
   return s;
 }
 
-/** 规范化图片链接：剥离多余尾部标点与 Markdown 标题，并将路径中的空格编码为 %20 */
+/** 规范化图片链接：支持完整 URL 与相对路径（<IP名>/<图片名>.webp 自动补全图床前缀），并将空格编码为 %20 */
 function normalizeImgUrl(raw) {
   let s = String(raw || '').trim();
   if (!s) return '';
   s = s.replace(/\s+(?:"[^"]*"|'[^']*')\s*$/, '');
   s = trimUrl(s.trim());
-  if (!/^https?:\/\//i.test(s)) return '';
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) {
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(s)) return '';
+    s = s.replace(/^["'「『【\[(]+/, '').replace(/["'」』】\])]+$/, '').trim();
+    s = s.replace(/^\.\/+/, '').replace(/^\/+/, '').replace(/^file\//i, '');
+    if (!s || s.indexOf('/') < 0 || !IMG_EXT_RE.test(s)) return '';
+    s = IMG_REL_BASE + s;
+  }
   if (/[ \t]/.test(s)) {
     s = s.replace(/ /g, '%20').replace(/\t/g, '%09');
   }
@@ -98,17 +108,18 @@ function maskRange(str, start, len) {
   return str.slice(0, start) + ' '.repeat(len) + str.slice(start + len);
 }
 
-/** 正文里所有看起来是图的 http(s) 链接（支持含空格的文件名/路径），去重、保序 */
+/** 正文里所有看起来是图的链接（支持完整 URL、相对路径 <IP>/<文件>.ext 及含空格路径），去重、保序 */
 function extractImages(text) {
   const s = String(text || '');
   const hasHttp = s.indexOf('http') >= 0 || s.indexOf('HTTP') >= 0;
   const hasMd = s.indexOf('![') >= 0;
   const hasHtml = s.indexOf('<img') >= 0 || s.indexOf('<IMG') >= 0;
-  if (!hasHttp && !hasMd && !hasHtml) return [];
+  const hasRel = s.indexOf('/') >= 0 && IMG_HAS_EXT_RE.test(s);
+  if (!hasHttp && !hasMd && !hasHtml && !hasRel) return [];
   const hits = [];
   let rest = s;
   let m;
-  // 1) Markdown 图片语法 ![](url)：支持含空格和括号的路径
+  // 1) Markdown 图片语法 ![](url)：支持含空格、括号及相对路径
   if (hasMd) {
     IMG_MD_RE.lastIndex = 0;
     while ((m = IMG_MD_RE.exec(s))) {
@@ -116,7 +127,7 @@ function extractImages(text) {
       rest = maskRange(rest, m.index, m[0].length);
     }
   }
-  // 2) HTML <img src="...">：引号内天然支持空格
+  // 2) HTML <img src="...">：引号内天然支持空格与相对路径
   if (hasHtml) {
     IMG_HTML_RE.lastIndex = 0;
     while ((m = IMG_HTML_RE.exec(rest))) {
@@ -124,7 +135,7 @@ function extractImages(text) {
       rest = maskRange(rest, m.index, m[0].length);
     }
   }
-  // 3) 带图片扩展名的裸链接：允许路径/文件名中含空格（如 Marie Rose 01.png）
+  // 3) 带图片扩展名的完整裸链接：允许路径/文件名中含空格（如 Marie Rose 01.png）
   if (hasHttp) {
     IMG_URL_SPACE_RE.lastIndex = 0;
     while ((m = IMG_URL_SPACE_RE.exec(rest))) {
@@ -135,6 +146,17 @@ function extractImages(text) {
     IMG_URL_RE.lastIndex = 0;
     while ((m = IMG_URL_RE.exec(rest))) {
       hits.push({ idx: m.index, url: m[0], force: false });
+      rest = maskRange(rest, m.index, m[0].length);
+    }
+  }
+  // 5) 省略图床前缀的相对图例路径（如 死或生/穗香-默认.webp）
+  if (hasRel) {
+    IMG_REL_RE.lastIndex = 0;
+    while ((m = IMG_REL_RE.exec(rest))) {
+      const rel = m[1];
+      const off = m.index + m[0].indexOf(rel);
+      hits.push({ idx: off, url: rel, force: false });
+      rest = maskRange(rest, off, rel.length);
     }
   }
   hits.sort(function (a, b) { return a.idx - b.idx; });
