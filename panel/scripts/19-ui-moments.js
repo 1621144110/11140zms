@@ -257,7 +257,7 @@
   function initDetentSliders() {
     var tip = null;
     function showTip(rng) {
-      if (!rng) return;
+      if (!rng || rng.getAttribute('data-um-notch') === '1') return;
       if (!tip) {
         tip = document.createElement('div');
         tip.className = 'um-range-tip';
@@ -589,6 +589,7 @@
     plane: spawnPlane,
     loaders: Object.keys(LOADER_SPECS).map(function (k) { return { id: k, name: LOADER_SPECS[k].name }; }),
     loaderHtml: loaderHtml,
+    syncNotch: syncNotchEl,
   };
 
 
@@ -624,6 +625,62 @@
     mountRockerSwitch('skin-cycle-wrap', 'skin-cycle-mode');
   }
 
+
+  /* ==========================================================================
+     14. 档位滑块（Notch Slider · 皮肤循环回合间隔）
+     ========================================================================== */
+  function syncNotchEl(notch) {
+    if (!notch) return;
+    var rng = notch.querySelector('input[type="range"]');
+    if (!rng) return;
+    var idx = Math.max(0, Math.floor(Number(rng.value) || 0));
+    notch.style.setProperty('--v', String(idx));
+    var rawStops = String(notch.getAttribute('data-stops') || '').split(',');
+    var stopVal = rawStops[idx] != null ? rawStops[idx].trim() : String(idx);
+    notch.setAttribute('data-off', stopVal === '0' ? '1' : '0');
+    rng.setAttribute('aria-valuetext', stopVal === '0' ? '0 回合（关闭）' : ('每 ' + stopVal + ' 回合换装'));
+    var labels = notch.querySelectorAll('.um-notch-labels span');
+    for (var i = 0; i < labels.length; i++) {
+      if (i === idx) labels[i].setAttribute('data-on', '');
+      else labels[i].removeAttribute('data-on');
+    }
+  }
+
+  function initNotchSliders() {
+    var list = document.querySelectorAll('.um-notch');
+    for (var i = 0; i < list.length; i++) {
+      (function (notch) {
+        if (notch.getAttribute('data-um-bound') === '1') return;
+        notch.setAttribute('data-um-bound', '1');
+        var rng = notch.querySelector('input[type="range"]');
+        if (!rng) return;
+
+        rng.addEventListener('input', function () { syncNotchEl(notch); });
+        rng.addEventListener('change', function () { syncNotchEl(notch); });
+        rng.addEventListener('pointerdown', function () { notch.setAttribute('data-drag', '1'); });
+        var endDrag = function () { notch.removeAttribute('data-drag'); };
+        rng.addEventListener('pointerup', endDrag);
+        rng.addEventListener('pointercancel', endDrag);
+        rng.addEventListener('blur', endDrag);
+
+        var labels = notch.querySelectorAll('.um-notch-labels span[data-stop]');
+        for (var j = 0; j < labels.length; j++) {
+          (function (sp) {
+            sp.addEventListener('click', function () {
+              var next = String(sp.getAttribute('data-stop') || '0');
+              if (rng.value === next) return;
+              rng.value = next;
+              syncNotchEl(notch);
+              rng.dispatchEvent(new Event('input', { bubbles: true }));
+              rng.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+          })(labels[j]);
+        }
+        syncNotchEl(notch);
+      })(list[i]);
+    }
+  }
+
   function bootMoments() {
     initInkSwitch();
     initLeafTabs();
@@ -635,6 +692,7 @@
     initBadgeAndCashMotion();
     initCardSheen();
     initTestModeRocker();
+    initNotchSliders();
   }
 
   if (document.readyState === 'loading') {

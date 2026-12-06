@@ -429,39 +429,73 @@ function renderSceneBar(){
   }
 }
 
+var SKIN_CYCLE_STOPS = [0, 1, 3, 5, 10];
+
 function renderSkinCycleSwitch(){
   var cb = $('skin-cycle-mode');
   var wrap = $('skin-cycle-wrap');
+  var notch = $('skin-cycle-notch');
+  var rng = $('skin-cycle-interval');
   var info = $('skin-cycle-info');
-  if(!cb && !wrap && !info) return;
-  var st = { enabled: false, presentCount: 0, items: [] };
+  if(!cb && !wrap && !rng && !info) return;
+  var st = { enabled: false, interval: 0, lastInterval: 1, presentCount: 0, items: [] };
   try{
     if(ZB.skinCycle && ZB.skinCycle.state) st = ZB.skinCycle.state();
   }catch(e){ swallow('noisy', '读取皮肤循环状态', e); }
   if(cb) cb.checked = !!st.enabled;
   if(wrap) wrap.classList.toggle('on', !!st.enabled);
+  if(rng){
+    var iv = st.enabled ? (Number(st.interval) || 1) : 0;
+    var stopIdx = SKIN_CYCLE_STOPS.indexOf(iv);
+    if(stopIdx < 0) stopIdx = st.enabled ? 1 : 0;
+    rng.value = String(stopIdx);
+    if(window.ZBMoments && window.ZBMoments.syncNotch) window.ZBMoments.syncNotch(notch);
+    else if(notch){
+      notch.style.setProperty('--v', String(stopIdx));
+      notch.setAttribute('data-off', stopIdx === 0 ? '1' : '0');
+    }
+  }
   if(info){
-    info.textContent = st.presentCount > 0
-      ? ('随行可换装 ' + st.presentCount + ' 人')
-      : '';
+    var bits = [];
+    if(st.enabled && st.interval > 0) bits.push('每 ' + st.interval + ' 回合');
+    if(st.presentCount > 0) bits.push('随行可换装 ' + st.presentCount + ' 人');
+    info.textContent = bits.join(' · ');
   }
 }
 
 (function bindSkinCycleSwitch(){
   var cb = $('skin-cycle-mode');
-  if(!cb) return;
-  cb.addEventListener('change', function(){
-    try{
-      if(!ZB.skinCycle || !ZB.skinCycle.set) return;
-      var st = ZB.skinCycle.set(!!cb.checked);
-      renderSkinCycleSwitch();
-      if(st.enabled){
-        toast('皮肤循环已开启' + (st.presentCount ? ('（随行可换装 ' + st.presentCount + ' 人）') : '（当前无含换装索引的随行角色）'), 'ok');
-      }else{
-        toast('皮肤循环已关闭，已重置皮肤蓝灯', 'ok');
-      }
-    }catch(e){ toast('切换失败：'+e.message, 'err'); }
-  });
+  var rng = $('skin-cycle-interval');
+  if(cb){
+    cb.addEventListener('change', function(){
+      try{
+        if(!ZB.skinCycle || !ZB.skinCycle.set) return;
+        var st = ZB.skinCycle.set(!!cb.checked);
+        renderSkinCycleSwitch();
+        if(st.enabled){
+          toast('皮肤循环已开启（每 ' + (st.interval || 1) + ' 回合' + (st.presentCount ? ('，随行可换装 ' + st.presentCount + ' 人') : '，当前无含换装索引的随行角色') + '）', 'ok');
+        }else{
+          toast('皮肤循环已关闭，已重置皮肤蓝灯', 'ok');
+        }
+      }catch(e){ toast('切换失败：'+e.message, 'err'); }
+    });
+  }
+  if(rng){
+    rng.addEventListener('change', function(){
+      try{
+        if(!ZB.skinCycle || !ZB.skinCycle.setInterval) return;
+        var stopIdx = Math.max(0, Math.min(SKIN_CYCLE_STOPS.length - 1, Math.floor(Number(rng.value) || 0)));
+        var val = SKIN_CYCLE_STOPS[stopIdx];
+        var st = ZB.skinCycle.setInterval(val);
+        renderSkinCycleSwitch();
+        if(!st.enabled || val === 0){
+          toast('档位已归 0，皮肤循环已关闭并重置皮肤蓝灯', 'ok');
+        }else{
+          toast('已设为每 ' + st.interval + ' 回合换装' + (st.presentCount ? ('（随行可换装 ' + st.presentCount + ' 人）') : ''), 'ok');
+        }
+      }catch(e){ toast('调整失败：'+e.message, 'err'); }
+    });
+  }
 })();
 
 (function bindSceneAndQuickCp(){
