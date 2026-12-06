@@ -416,9 +416,29 @@
     return !!v;
   }
 
-  /** 收集当前已载入单位库中按世界书分组的受管条目 uid 集合（仅含单位条目，不碰规则/章节条目） */
-  function recruitWbByBook() {
+  /** 收集当前已载入单位库中按世界书分组的独立皮肤条目 uid 集合 */
+  function recruitWbSkinsByBook() {
     const out = {};
+    if (!idx || !Array.isArray(idx.units)) return out;
+    for (let i = 0; i < idx.units.length; i += 1) {
+      const u = idx.units[i];
+      if (!u || !Array.isArray(u.skins) || !u.skins.length) continue;
+      const fallbackBook = clean(u.book || (wbList.length === 1 ? wbList[0] : ''));
+      for (let j = 0; j < u.skins.length; j += 1) {
+        const sk = u.skins[j];
+        if (!sk || sk.uid == null) continue;
+        const b = clean(sk.book || fallbackBook);
+        if (!b) continue;
+        if (!out[b]) out[b] = {};
+        out[b][sk.uid] = 1;
+      }
+    }
+    return out;
+  }
+
+  /** 收集当前已载入单位库中按世界书分组的受管条目 uid 集合（含单位本体 + 独立皮肤条目，不碰规则/章节条目） */
+  function recruitWbByBook() {
+    const out = recruitWbSkinsByBook();
     if (!idx || !Array.isArray(idx.units)) return out;
     for (let i = 0; i < idx.units.length; i += 1) {
       const u = idx.units[i];
@@ -431,7 +451,7 @@
     return out;
   }
 
-  /** 收集当前聊天已招募（编制数量 > 0，含抽奖单位）需要打开的世界书条目 uid 集合 */
+  /** 收集当前聊天已招募（编制数量 > 0，含抽奖单位）以及皮肤循环当前命中的世界书条目 uid 集合 */
   function recruitWbWanted(ledgerOverride) {
     const out = {};
     if (!idx || !Array.isArray(idx.units)) return out;
@@ -447,6 +467,17 @@
       if (!b) continue;
       if (!out[b]) out[b] = {};
       out[b][u.uid] = 1;
+    }
+    if (typeof skinCycleActiveUids === 'function') {
+      const activeSkins = skinCycleActiveUids();
+      const sBooks = Object.keys(activeSkins);
+      for (let i = 0; i < sBooks.length; i += 1) {
+        const b = sBooks[i];
+        const uids = Object.keys(activeSkins[b] || {});
+        if (!uids.length) continue;
+        if (!out[b]) out[b] = {};
+        for (let j = 0; j < uids.length; j += 1) out[b][uids[j]] = 1;
+      }
     }
     return out;
   }
@@ -515,13 +546,18 @@
   async function recruitWbSync(opts) {
     const o = opts || {};
     const auto = recruitWbAuto();
-    if (!auto && !o.force) return { ok: false, skip: true, msg: '「招募即开世界书单位条目」未启用' };
-    const by = recruitWbByBook();
+    const skinsOnly = !!o.skinsOnly && !auto && !o.force;
+    if (!auto && !o.force && !o.skinsOnly) return { ok: false, skip: true, msg: '「招募即开世界书单位条目」未启用' };
+    const by = skinsOnly ? recruitWbSkinsByBook() : recruitWbByBook();
     const books = Object.keys(by);
     if (!books.length) return { ok: false, skip: true, msg: '尚未载入单位世界书，无从同步' };
     const writer = recruitWbWriter();
     if (!writer) return { ok: false, msg: '当前酒馆助手版本不支持写世界书（updateWorldbookWith / setLorebookEntries 均不可用）' };
-    const want = o.allOff ? {} : recruitWbWanted(o.ledger);
+    const want = o.allOff
+      ? {}
+      : (skinsOnly
+        ? (typeof skinCycleActiveUids === 'function' ? skinCycleActiveUids() : {})
+        : recruitWbWanted(o.ledger));
     const out = [];
     for (let i = 0; i < books.length; i += 1) {
       const book = books[i];
