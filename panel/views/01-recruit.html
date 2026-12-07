@@ -7,20 +7,20 @@
       </div>
       <div class="toolbar-card">
         <div class="row">
-          <input class="inp grow" id="q" placeholder="检索：名称 / 关键词 / 背景 / 拼音">
+          <input class="inp grow" id="q" aria-label="检索单位：名称、关键词、背景或拼音" placeholder="检索：名称 / 关键词 / 背景 / 拼音">
           <select class="sel" id="f-work" aria-label="作品筛选"><option value="">全部作品</option></select>
           <select class="sel" id="f-type" aria-label="类型筛选"><option value="">全部类型</option></select>
         </div>
         <div class="row">
-          <input class="inp" id="f-min" type="number" placeholder="价格下限" style="width:104px">
-          <input class="inp" id="f-max" type="number" placeholder="价格上限" style="width:104px">
+          <input class="inp" id="f-min" type="number" aria-label="价格下限" placeholder="价格下限" style="width:104px">
+          <input class="inp" id="f-max" type="number" aria-label="价格上限" placeholder="价格上限" style="width:104px">
           <select class="sel" id="f-sort" aria-label="排序方式">
             <option value="price-asc">价格 ↑</option>
             <option value="price-desc">价格 ↓</option>
             <option value="name">名称</option>
             <option value="power-desc">战力 ↓</option>
           </select>
-          <label class="chip" style="cursor:pointer"><input type="checkbox" id="f-afford" style="margin:0 3px 0 0">仅显示买得起</label>
+          <label class="chip" style="cursor:pointer"><input type="checkbox" id="f-afford" aria-label="仅显示当前余额可负担单位" style="margin:0 3px 0 0">仅显示买得起</label>
           <button class="btn" id="btn-reset">重置</button>
         </div>
       </div>

@@ -31,7 +31,7 @@
         </div>
         <div class="row" style="margin-bottom:9px">
           <label class="chip" style="cursor:pointer">
-            <input type="checkbox" id="ai-on" style="margin:0 3px 0 0">
+            <input type="checkbox" id="ai-on" aria-label="启用独立 AI 同步接口" style="margin:0 3px 0 0">
             每轮回复后结算账本
           </label>
           <select class="inp" id="ai-mode" style="max-width:140px" aria-label="自动结算模式">
@@ -50,19 +50,19 @@
           </div>
           <div class="field span2">
             <span class="field-lbl">API 地址</span>
-            <input class="inp" id="ai-url" placeholder="如 https://api.openai.com/v1">
+            <input class="inp" id="ai-url" aria-label="API 接口地址" placeholder="如 https://api.openai.com/v1">
           </div>
           <div class="field">
             <span class="field-lbl">API Key</span>
-            <input class="inp" id="ai-key" type="password" placeholder="API Key">
+            <input class="inp" id="ai-key" type="password" aria-label="API Key 密钥" placeholder="API Key">
           </div>
           <div class="field span2">
             <span class="field-lbl">模型名</span>
             <div class="row" style="gap:6px">
               <span class="mwrap grow" style="display:flex">
-                <input class="inp grow" id="ai-model" placeholder="模型名（可点右侧拉取）">
+                <input class="inp grow" id="ai-model" aria-label="模型名称" placeholder="模型名（可点右侧拉取）">
                 <div class="mpick" id="ai-mpick" style="display:none">
-                  <input class="inp mp-filter" id="ai-mfilter" placeholder="筛选模型…">
+                  <input class="inp mp-filter" id="ai-mfilter" aria-label="筛选模型列表" placeholder="筛选模型…">
                   <div class="mp-list" id="ai-mlist"></div>
                 </div>
               </span>
@@ -72,11 +72,11 @@
           </div>
           <div class="field">
             <span class="field-lbl">后端源（仅酒馆后端）</span>
-            <input class="inp" id="ai-source" placeholder="默认 openai">
+            <input class="inp" id="ai-source" aria-label="酒馆主通道来源" placeholder="默认 openai">
           </div>
           <div class="field">
             <span class="field-lbl">代理预设（可空）</span>
-            <input class="inp" id="ai-preset" placeholder="代理预设">
+            <input class="inp" id="ai-preset" aria-label="反代预设名称" placeholder="代理预设">
           </div>
           <div class="field">
             <span class="field-lbl">回看消息（条）</span>
@@ -155,7 +155,7 @@
 </div>
 
 <div class="mask" id="mask"></div>
-      <div class="lgm" id="lgm">
+      <div class="lgm" id="lgm" role="dialog" aria-modal="true" aria-labelledby="lgm-nm">
         <div class="box">
           <div class="lh"><span class="tag">编入军团</span><b id="lgm-nm">—</b></div>
           <div class="meta" id="lgm-meta"></div>
