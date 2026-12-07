@@ -2,11 +2,8 @@ const TURN_CLAIM_ID = Math.random().toString(36).slice(2) + '.' + (Date.now() % 
 const TURN_CLAIM_TTL = 300000;
 
 function turnClaimRead() {
-  try {
-    const v = getVariables({ type: 'chat' }) || {};
-    const c = v.zb_turn_claim;
-    return c && typeof c === 'object' ? c : null;
-  } catch (e) { return null; }
+  const c = getVar('chat', 'zb_turn_claim');
+  return c && typeof c === 'object' ? c : null;
 }
 
 function turnClaimWrite(key) {
@@ -40,11 +37,8 @@ const TURN_FLOOR_TTL = 1800000;
 const TURN_RE_EVENTS = { swipe: 1, regenerate: 1, continue: 1 };
 
 function turnFloorRead() {
-  try {
-    const v = getVariables({ type: 'chat' }) || {};
-    const f = v.zb_floor_lock;
-    return f && typeof f === 'object' ? f : null;
-  } catch (e) { return null; }
+  const f = getVar('chat', 'zb_floor_lock');
+  return f && typeof f === 'object' ? f : null;
 }
 
 function turnFloorLocked(id) {

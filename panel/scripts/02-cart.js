@@ -36,14 +36,57 @@ function addToCart(name, n, opt){
 
 /* 四格统计 + 一条状态提示。提示只说明「接下来会发生什么」，不拦操作：
    真正的门在 engine 的 cartGate（加车）和 cartCheckout（结算）里。 */
-function renderCart(){
+function renderCart(rollFrom){
   if(!HOST_OK) return;
   var r = cartSafe();
+  var rawTotal = (r.rawTotal != null) ? r.rawTotal : r.total;
+  var armed = (r.couponRate && rawTotal > 0) ? r.couponRate : 0;
+  var payTotal = r.total;
+  var saved = (r.saved != null) ? r.saved : Math.max(0, rawTotal - payTotal);
+
   $('c-cnt').textContent = fmt(r.count);
-  $('c-total').textContent = fmt(r.total);
+  var totEl = $('c-total');
+  if(armed && saved > 0){
+    totEl.innerHTML = (typeof couponMiniPillHtml === 'function' ? couponMiniPillHtml(armed) : '')
+      + '<span id="c-tot-num">' + fmt(payTotal) + '</span>'
+      + '<span class="cp-save-line">−' + fmt(saved) + ' CR</span>';
+    if(typeof rollFrom === 'number' && typeof couponRollPrice === 'function'){
+      couponRollPrice($('c-tot-num'), rollFrom, payTotal, '');
+    }
+    var clr = totEl.querySelector('[data-cp-clear]');
+    if(clr) clr.addEventListener('click', function(){
+      if(ZB && ZB.coupons) ZB.coupons.armCart(0);
+      renderCart();
+      try{ renderBrief(); }catch(e){}
+    });
+  } else {
+    totEl.textContent = fmt(payTotal);
+  }
   $('c-cash').textContent = fmt(r.money);
-  $('c-after').textContent = fmt(r.money - r.total);
-  $('c-after').parentNode.classList.toggle('warn', !r.enough && r.count > 0);
+  $('c-after').textContent = fmt(r.money - payTotal);
+  $('c-after').parentNode.classList.toggle('warn', (r.money - payTotal) < 0 && r.count > 0);
+
+  var payBtn = $('btn-cart-pay');
+  if(payBtn){
+    payBtn.disabled = !r.items.length || !!(r.missing && r.missing.length);
+  }
+
+  var cpSlot = $('cart-cp-slot');
+  if(cpSlot && typeof renderCouponStrip === 'function'){
+    if(rawTotal > 0){
+      renderCouponStrip(cpSlot, {
+        armed: armed,
+        targetEl: totEl,
+        onPick: function(rate, animated){
+          if(ZB && ZB.coupons) ZB.coupons.armCart(rate);
+          renderCart(animated ? payTotal : null);
+          try{ renderBrief(); }catch(e){}
+        }
+      });
+    } else {
+      cpSlot.innerHTML = '';
+    }
+  }
 
   var out = $('cartout');
   if(r.missing && r.missing.length){
@@ -186,6 +229,19 @@ function cartTplVisible(){
   return !!(box && box.style.display !== 'none');
 }
 
+if($('btn-cart-pay')) $('btn-cart-pay').addEventListener('click', function(){
+  if(!HOST_OK) return;
+  var r = ZB.cart.checkout();
+  if(!r || !r.ok){ toast((r && r.msg) || '结算失败', 'err'); return; }
+  state.lastCheckout = r;
+  refreshCash();
+  syncCartBadge();
+  try{ if(typeof syncCouponBadge === 'function') syncCouponBadge(); }catch(e){}
+  renderCart();
+  try{ renderRoster(); }catch(e){}
+  try{ renderBrief(); }catch(e){}
+  toast('已付款 ' + fmt(r.count) + ' 件（−' + fmt(r.total) + ' CR）', 'ok');
+});
 if($('btn-cart-edit')) $('btn-cart-edit').addEventListener('click', function(){
   cartTplOpen(!cartTplVisible());
 });

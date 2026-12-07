@@ -290,7 +290,7 @@ function gaiaWarLoreText() {
           + (statTxt ? ('｜' + statTxt) : ''));
       });
     }
-  } catch (e) {}
+  } catch (e) { swallow('noisy', '拼装盖亚编制摘要', e); }
   return lines.join('\n');
 }
 
@@ -339,73 +339,36 @@ async function gaiaWbSync(opts) {
   }
   const g = readGaia();
   const spec = gaiaWbBuildEntries(g);
-  const results = [];
-
-  for (let i = 0; i < books.length; i += 1) {
-    const book = books[i];
-    try {
-      let maxUid = 0;
-      let onCount = 0;
-      await updateWorldbookWith(book, function (list) {
-        const arr = (list || []).slice();
-        arr.forEach(function (e) {
-          const u = Number(e && e.uid);
-          if (isFinite(u) && u > maxUid) maxUid = u;
+  return wbSyncConstantBooks(books, function (arr, ctx) {
+    const upsert = function (item) {
+      let hit = -1;
+      for (let j = 0; j < arr.length; j += 1) {
+        if (gaiaWbIsMine(arr[j], item.tag)) { hit = j; break; }
+      }
+      if (hit >= 0) {
+        const old = arr[hit];
+        arr[hit] = Object.assign({}, old, {
+          name: item.name,
+          enabled: item.enabled,
+          content: item.content,
+          strategy: Object.assign({}, old.strategy, { type: 'constant' }),
+          extra: Object.assign({}, old.extra, { zbGaiaSlot: item.tag }),
         });
-        const upsert = function (item) {
-          let hit = -1;
-          for (let j = 0; j < arr.length; j += 1) {
-            if (gaiaWbIsMine(arr[j], item.tag)) { hit = j; break; }
-          }
-          const basePos = { type: 'before_character_definition', role: 'system', depth: 4, order: item.tag === GAIA_WB_TAG_PLANET ? 102 : 103 };
-          const baseStrat = { type: 'constant', keys: [], keys_secondary: { logic: 'and_any', keys: [] }, scan_depth: 'same_as_global' };
-          if (hit >= 0) {
-            const old = arr[hit];
-            arr[hit] = Object.assign({}, old, {
-              name: item.name,
-              enabled: item.enabled,
-              content: item.content,
-              strategy: Object.assign({}, old.strategy, { type: 'constant' }),
-              extra: Object.assign({}, old.extra, { zbGaiaSlot: item.tag }),
-            });
-          } else if (item.enabled) {
-            maxUid += 1;
-            arr.push({
-              uid: maxUid,
-              name: item.name,
-              enabled: true,
-              strategy: baseStrat,
-              position: basePos,
-              content: item.content,
-              probability: 100,
-              recursion: { prevent_incoming: false, prevent_outgoing: false, delay_until: null },
-              effect: { sticky: null, cooldown: null, delay: null },
-              extra: { zbGaiaSlot: item.tag },
-            });
-          }
-          if (item.enabled) onCount += 1;
-        };
-        upsert(spec.planet);
-        upsert(spec.will);
-        upsert(spec.war);
-        return arr;
-      }, { render: 'debounced' });
-      results.push({ book: book, ok: true, on: onCount });
-    } catch (e) {
-      results.push({ book: book, ok: false, error: String((e && e.message) || e) });
-    }
-  }
-  const bad = results.filter(function (r) { return !r.ok; });
-  return {
-    ok: !bad.length,
-    books: results,
-    on: results.reduce(function (a, r) { return a + (r.on || 0); }, 0),
-    msg: bad.map(function (r) { return '「' + r.book + '」：' + r.error; }).join('；'),
-  };
+      } else if (item.enabled) {
+        const order = item.tag === GAIA_WB_TAG_PLANET ? 102 : 103;
+        arr.push(wbConstantEntry(ctx.nextUid(), item.name, item.content, order, { zbGaiaSlot: item.tag }));
+      }
+      if (item.enabled) ctx.bumpOn();
+    };
+    upsert(spec.planet);
+    upsert(spec.will);
+    upsert(spec.war);
+    return arr;
+  });
 }
 
 function gaiaWbSyncSoon(opts) {
-  try { clearTimeout(GAIA_WB_SYNC_T); } catch (e) {}
+  try { clearTimeout(GAIA_WB_SYNC_T); } catch (e) { swallow('cap', '清除同步定时器', e); }
   GAIA_WB_SYNC_T = setTimeout(function () {
     gaiaWbSync(opts || {}).catch(function (e) { swallow('noisy', '星球世界书同步', e); });
   }, 180);

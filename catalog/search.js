@@ -1,76 +1,120 @@
 /* ---------- 检索：把「查什么」和「索引里有什么」分开 ----------
-   索引（catalog/index.js）负责把世界书解析成单位表、家族表、hay 与拼音表；
-   这里只负责按条件筛选、排序、分页，不碰解析，也不改索引。
-   分开的好处很实际：想验证「筛选条件对不对」只需要构造一份索引对象，
-   不必先解析一整本世界书。
+   索引（catalog/index.js）负责把世界书解析成单位表、家族表、hay、拼音表与预排序池；
+   这里只负责按条件筛选、分页，不再每次查询重排全表，同时兼容无预排序池的手搓测试索引。 */
+const _PY_QUERY_RE = /^[a-z0-9 ]+$/;
 
-   这一段是从 Engine 的 IIFE 里整段搬出来的，逐字未改。 */
-  /**
-   * @param {object} d 已构建好的索引（units / families / hay / py / works / types）
-   * @param {object} opt 查询条件
-   * 索引从参数进来，不在这里现取：这样这个函数不依赖 Engine 的内部状态，
-   * 单独构造一份索引对象就能测。Engine 那边保留同名同签名的 search 作为入口。
-   */
-  function searchIndex(d, opt) {
-    const o = opt || {};
-    const kw = String(o.q || '').trim().toLowerCase();
-    // 拼音检索：查询串只含字母数字/空格时，才额外比对全拼与首字母。
-    // 含汉字的查询照旧走 hay，语义不变。
-    const pyq = (kw && /^[a-z0-9 ]+$/.test(kw)) ? kw.replace(/\s+/g, '') : '';
-    const work = o.work || '';
-    const type = o.type || '';
-    const form = o.form || '';
-    const allForms = !!o.allForms;
-    const min = (o.min != null && o.min !== '') ? Number(o.min) : null;
-    const max = (o.max != null && o.max !== '') ? Number(o.max) : null;
-    const sort = o.sort || 'price-asc';
-    const pageSize = Math.max(1, Math.min(200, Number(o.pageSize) || 30));
-    const money = readLedger().money;
-    // 家族里有几条形制：列表上标「N 形制」，提醒玩家去详情页的 FORMS 里挑
-    const famN = Object.create(null);
-    for (const f of d.families) famN[f.key] = f.forms.length;
+/**
+ * @param {object} d 已构建好的索引（units / families / hay / py / works / types / sortedBase / byWorkBase）
+ * @param {object} opt 查询条件
+ */
+function searchIndex(d, opt) {
+  const o = opt || {};
+  const kw = String(o.q || '').trim().toLowerCase();
+  // 拼音检索：查询串只含字母数字/空格时，才额外比对全拼与首字母。
+  // 含汉字的查询照旧走 hay，语义不变。
+  const pyq = (kw && _PY_QUERY_RE.test(kw)) ? kw.replace(/\s+/g, '') : '';
+  const work = o.work || '';
+  const type = o.type || '';
+  const form = o.form || '';
+  const allForms = !!o.allForms;
+  const min = (o.min != null && o.min !== '') ? Number(o.min) : null;
+  const max = (o.max != null && o.max !== '') ? Number(o.max) : null;
+  const sort = o.sort || 'price-asc';
+  const pageSize = clamp(Number(o.pageSize) || 30, 1, 200);
+  const page = Math.max(0, Math.floor(Number(o.page) || 0));
+  const money = readLedger().money;
+  const afford = !!o.afford;
 
-    const hits = [];
-    for (const u of d.units) {
-      if (!allForms && u.form !== '原版') continue;
+  const hasPre = !!(d.sortedBase && d.sortedAll);
+  let pool;
+  if (hasPre) {
+    if (!allForms && work && d.byWorkBase && d.byWorkBase[work]) {
+      pool = d.byWorkBase[work][sort] || d.byWorkBase[work]['price-asc'];
+    } else {
+      const pools = allForms ? d.sortedAll : d.sortedBase;
+      pool = pools[sort] || pools['price-asc'];
+    }
+  } else {
+    pool = d.units;
+  }
+
+  const wantStart = page * pageSize;
+  const wantEnd = wantStart + pageSize;
+  const hasFilter = !!(kw || type || form || min != null || max != null || afford
+    || (!hasPre && !allForms) || ((allForms || !hasPre) && work));
+  let total = 0;
+  let pageUnits;
+
+  if (hasPre && !hasFilter) {
+    // 零扫描、零排序直接切片
+    total = pool.length;
+    const start = Math.min(wantStart, total);
+    pageUnits = pool.slice(start, start + pageSize);
+  } else {
+    const hits = hasPre ? null : [];
+    pageUnits = hasPre ? [] : null;
+    const hay = d.hay;
+    const py = d.py;
+    for (let idx = 0, len = pool.length; idx < len; idx++) {
+      const u = pool[idx];
+      if (!hasPre && !allForms && u.form !== '原版') continue;
       if (work && u.work !== work) continue;
       if (type && u.type !== type) continue;
       if (form && u.form !== form) continue;
       if (min != null && !(u.price >= min)) continue;
       if (max != null && !(u.price <= max)) continue;
-      if (o.afford && !(u.price <= money)) continue;
+      if (afford && !(u.price <= money)) continue;
       if (kw) {
-        let hit = d.hay[u.i].indexOf(kw) >= 0;
+        let hit = hay[u.i].indexOf(kw) >= 0;
         if (!hit && pyq) {
-          const P = d.py[u.i];
+          const P = py[u.i];
           hit = (P && (P.full.indexOf(pyq) >= 0 || P.ini.indexOf(pyq) >= 0)) || false;
         }
         if (!hit) continue;
       }
-      hits.push(u);
+      if (hasPre) {
+        if (total >= wantStart && total < wantEnd) pageUnits.push(u);
+        total++;
+      } else {
+        hits.push(u);
+      }
     }
+    if (!hasPre) {
+      if (sort === 'price-asc') hits.sort((a, b) => a.price - b.price);
+      else if (sort === 'price-desc') hits.sort((a, b) => b.price - a.price);
+      else if (sort === 'name') hits.sort((a, b) => ZH_COLLATOR.compare(a.name, b.name));
+      else if (sort === 'power-desc') hits.sort((a, b) => b.power - a.power);
+      total = hits.length;
+      const start = Math.min(wantStart, total);
+      pageUnits = hits.slice(start, start + pageSize);
+    }
+  }
 
-    if (sort === 'price-asc') hits.sort((a, b) => a.price - b.price);
-    else if (sort === 'price-desc') hits.sort((a, b) => b.price - a.price);
-    else if (sort === 'name') hits.sort((a, b) => a.name.localeCompare(b.name, 'zh'));
-    else if (sort === 'power-desc') hits.sort((a, b) => b.power - a.power);
+  const start = Math.min(wantStart, total);
+  let famN = d.famN;
+  if (!famN && d.families) {
+    famN = Object.create(null);
+    for (let fi = 0; fi < d.families.length; fi++) famN[d.families[fi].key] = d.families[fi].forms.length;
+  }
 
-    const total = hits.length;
-    const page = Math.max(0, Math.floor(Number(o.page) || 0));
-    const start = Math.min(page * pageSize, total);
-
-    return {
-      total: total,
-      offset: start,
-      page: page,
-      pageSize: pageSize,
-      money: money,
-      items: hits.slice(start, start + pageSize).map(u => ({
-        i: u.i, name: u.name, work: u.work, type: u.type, rank: u.rank || '', form: u.form,
-        family: u.family, price: u.price, power: u.power, bg: u.bg,
-        formN: famN[u.work + '|' + u.family] || 1,
-        img: (u.imgs && u.imgs.length) ? u.imgs[0] : '',
-        imgN: (u.imgs && u.imgs.length) || 0,
-      })),
+  const items = new Array(pageUnits.length);
+  for (let k = 0; k < pageUnits.length; k++) {
+    const u = pageUnits[k];
+    items[k] = {
+      i: u.i, name: u.name, work: u.work, type: u.type, rank: u.rank || '', form: u.form,
+      family: u.family, price: u.price, power: u.power, bg: u.bg,
+      formN: u._formN || (famN && famN[u.work + '|' + u.family]) || 1,
+      img: (u.imgs && u.imgs.length) ? u.imgs[0] : '',
+      imgN: (u.imgs && u.imgs.length) || 0,
     };
   }
+
+  return {
+    total: total,
+    offset: start,
+    page: page,
+    pageSize: pageSize,
+    money: money,
+    items: items,
+  };
+}

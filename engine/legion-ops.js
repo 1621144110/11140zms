@@ -9,11 +9,7 @@
   }
 
   function readLegions() {
-    let raw = null;
-    try {
-      const bag = getVariables({ type: 'chat' });
-      raw = bag ? bag[VAR_LEGIONS] : null;
-    } catch (e) { raw = null; }
+    const raw = getVar('chat', VAR_LEGIONS);
     const o = raw && typeof raw === 'object' ? raw : {};
     const list = Array.isArray(o.list) ? o.list : [];
     const out = [];
@@ -167,7 +163,7 @@
     if (i < 0) return { ok: false, msg: '军团不存在' };
     S.list.splice(i, 1);
     writeLegions(S);
-    try { if (typeof presencePrune === 'function') presencePrune(); } catch (e) {}
+    try { if (typeof presencePrune === 'function') presencePrune(); } catch (e) { swallow('noisy', '清理在场态残留', e); }
     return { ok: true, state: legionState() };
   }
 

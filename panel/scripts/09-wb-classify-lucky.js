@@ -53,11 +53,34 @@ function fillWbPick(notice){
   }).join('');
 
   if(cnt) cnt.textContent = '已选 ' + WBP_PICK.length + ' 本';
+  var rcb = $('wb-recruit-auto');
+  if(rcb && ZB.recruitWb && ZB.recruitWb.auto){
+    try{ rcb.checked = !!ZB.recruitWb.auto(); }catch(e){ swallow('noisy', '读取招募世界书开关', e); }
+  }
   if(notice) toast('拉到 ' + glob.length + ' 本全局世界书');
 }
 
 function bindWbPick(){
   var box = $('wb-pick'), btnL = $('btn-wb-load'), btnP = $('btn-wb-pull');
+  var rcb = $('wb-recruit-auto'), btnRS = $('btn-wb-recruit-sync');
+  if(rcb) rcb.addEventListener('change', function(){
+    if(!ZB.recruitWb || !ZB.recruitWb.auto) return;
+    var on = !!ZB.recruitWb.auto(rcb.checked);
+    toast(on ? '已开启：未招募单位默认全关，招募/抽奖即开对应条目' : '已关闭：招募不再自动改写世界书单位条目开关', 'ok');
+  });
+  if(btnRS) btnRS.addEventListener('click', async function(){
+    if(!ZB.recruitWb || !ZB.recruitWb.sync) return;
+    btnRS.disabled = true;
+    var oldT = btnRS.textContent;
+    btnRS.textContent = '同步中…';
+    var r;
+    try{ r = await ZB.recruitWb.sync({ force: true }); }
+    catch(e){ r = { ok: false, msg: String(e && e.message ? e.message : e) }; }
+    btnRS.disabled = false;
+    btnRS.textContent = oldT;
+    if(!r || !r.ok){ toast((r && r.msg) || '同步失败', 'err'); return; }
+    toast('已同步世界书单位条目：开启 ' + fmt(r.on || 0) + ' / 共 ' + fmt(r.total || 0) + ' 条', 'ok');
+  });
   if(btnP) btnP.addEventListener('click', function(){ fillWbPick(true); });
   /* 点一下勾上、再点一下取消；真正的载入交给「载入」按钮——
      多选时没法「选中即生效」，一次点击只是改勾选。 */
@@ -136,7 +159,7 @@ function renderClass(){
   if(note){
     if(st.available && st.covered < st.total){
       note.style.display = '';
-      note.innerHTML = '⚠ 这本书里有 <b>' + (st.total - st.covered) + '</b> 个单位的名字不在分类结果里' +
+      note.innerHTML = klIcon('triangle-alert', 'kl-inline') + '这本书里有 <b>' + (st.total - st.covered) + '</b> 个单位的名字不在分类结果里' +
         (st.mode === 'file'
           ? '（文件里没写，先按内建作品名显示；补进文件再导入一次即可）'
           : '（可能改过书），建议重跑一次 AI 解析。') +
@@ -390,9 +413,9 @@ function renderLucky(r){
   var u = r.unit || {};
   var form = (u.form && u.form !== '原版') ? '（' + u.form + '）' : '';
   var meta = [u.work, u.type].filter(Boolean).join(' · ');
-  var sent = r.sent && r.sent.ok
-    ? '已发送到对话' + (r.sent.via === 'api' ? '（走接口）' : '')
-    : ('发送失败：' + ((r.sent && r.sent.error) || '未知'));
+  var sent = (r.sent && r.sent.ok)
+    ? '已填入输入框（不自动发送）'
+    : '已抽到并入账（未自动发送）';
   box.innerHTML = '<div class="luck">'
     + '<span class="lk-tag">抽到</span>'
     + '<span class="lk-name">' + esc(u.name || '') + form + '</span>'
@@ -406,7 +429,7 @@ async function doLucky(){
   if(!btn || btn.disabled) return;
   var old = btn.innerHTML;
   btn.disabled = true;
-  btn.innerHTML = '抽奖中…';
+  btn.innerHTML = (window.ZBMoments ? window.ZBMoments.loaderHtml('orbit-pair', 15) + ' ' : '') + '抽奖中…';
   var r;
   try{ r = await ZB.luckySend(); }
   catch(e){ r = { ok:false, msg:String(e && e.message ? e.message : e) }; }
@@ -418,8 +441,7 @@ async function doLucky(){
     return;
   }
   try{ refreshCash(); }catch(e){ swallow('noisy', '刷新界面', e); }
-  toast('抽到「' + r.unit.name + '」', 'ok');
-  if(!(r.sent && r.sent.ok)) toast('已抽到，但发到对话失败：' + ((r.sent && r.sent.error) || ''), 'err');
+  toast('抽到「' + r.unit.name + '」' + (r.sent && r.sent.ok ? '（已填入输入框）' : ''), 'ok');
   try{ if(state.pane === 'p-roster') renderRoster(); }catch(e){ swallow('noisy', '刷新界面', e); }
 }
 

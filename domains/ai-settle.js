@@ -39,7 +39,7 @@ function normalizeDiff(obj) {
       if (!nm || seen[nm]) continue;
       const cRaw = numOrNull(pickField(item, ['count', 'qty', 'quantity', '数量', 'after', 'value']));
       if (cRaw === null) continue;
-      const after = Math.max(0, Math.min(99999, Math.floor(cRaw)));
+      const after = clamp(Math.floor(cRaw), 0, 99999);
       const u = unitInIndex(d, nm);
       if (!u) { unknown.push(nm); continue; }
       const before = Number(L.roster[nm]) || 0;
@@ -71,7 +71,7 @@ function normalizeDiff(obj) {
     confidence: (function () {
       const c = numOrNull(pickField(obj, ['confidence', '把握']));
       if (c === null) return null;
-      return Math.max(0, Math.min(1, c));
+      return clamp(c, 0, 1);
     })(),
     empty: !moneyChanged && !changes.length,
   };
@@ -87,8 +87,7 @@ function normalizeDiff(obj) {
    凭据过期即视为旧账，不再拦。 */
 function readCartPaid() {
   try {
-    const bag = getVariables({ type: 'chat' });
-    const r = bag ? bag[VAR_CART_PAID] : null;
+    const r = getVar('chat', VAR_CART_PAID);
     if (!r || typeof r !== 'object') return null;
     const ts = Number(r.ts) || 0;
     if (!ts || (Date.now() - ts) > CART_PAID_TTL) return null;   // 过了窗口就是旧账，不拦
@@ -189,6 +188,7 @@ function applyAiDiff(diff) {
   }
 
   writeLedger(L);
+  try { if (Engine.recruitWb && Engine.recruitWb.syncSoon) Engine.recruitWb.syncSoon({}); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
   return { ok: true, changed: true, before: before, blockedBuildings: blocked };
 }
 
@@ -214,6 +214,7 @@ function undoAiEntry(ts) {
   L.spent = Number(hit.before.spent) || 0;
   L.roster = Object.assign({}, hit.before.roster || {});
   writeLedger(L);
+  try { if (Engine.recruitWb && Engine.recruitWb.syncSoon) Engine.recruitWb.syncSoon({}); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
   hit.undone = true;
   try { setVar('chat', VAR_AI_LOG, list); } catch(e){ swallow('invariant', '写入存储', e); }
   return { ok: true, money: L.money };
@@ -278,9 +279,14 @@ async function aiAnalyze(opt) {
   let msgId = o.messageId;
   if (msgId == null) {
     try {
-      const msgs = getChatMessages('0-' + getLastMessageId()) || [];
-      for (let i = msgs.length - 1; i >= 0; i--) {
-        if (!msgs[i].is_user && !msgs[i].is_system) { msgId = msgs[i].message_id; break; }
+      let hi = Number(getLastMessageId());
+      while (isFinite(hi) && hi >= 0 && msgId == null) {
+        const lo = Math.max(0, hi - 19);
+        const msgs = getChatMessages(lo + '-' + hi, { include_swipes: false }) || [];
+        for (let i = msgs.length - 1; i >= 0; i--) {
+          if (msgs[i] && !msgs[i].is_user && !msgs[i].is_system) { msgId = msgs[i].message_id; break; }
+        }
+        hi = lo - 1;
       }
     } catch(e){ swallow('noisy', '读聊天记录', e); }
   }

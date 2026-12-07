@@ -104,12 +104,6 @@ function battleCatSync(st){
   var n = st && st.camps ? st.camps.length : 0;
   battleCampFilterFit(n);
   for(var ix=0; ix<n; ix++) battleFilterSync(ix);
-  var wbEl = $('bt-wb');
-  if(wbEl){
-    var wb = '';
-    try{ wb = (ZB.meta() || {}).worldbook || ''; }catch(e){ wb = ''; }
-    wbEl.textContent = wb || '未载入';
-  }
 }
 /* 选择窗（v4.1.0）：单位名不许手打，点行里的只读字段就开这个窗挑一个。
    窗挂在 body 上，整块重绘营地列表不会把它冲掉；窗内搜索词只活这一次打开。 */

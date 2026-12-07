@@ -3,7 +3,6 @@
       <div class="ph">
         <div class="ph-tx">
           <h2><span class="ph-n">08</span>结算校验</h2>
-          <p>核对世界书数据源与编制台账：谁被招募、花费几何、账面是否一致。</p>
         </div>
         <div class="ph-act">
           <button class="btn" id="btn-sync">重新同步世界书</button>
@@ -22,6 +21,13 @@
             </div>
             <div id="wb-pick" role="group" aria-label="全局世界书数据库（可多选，先勾的优先）"></div>
             <div class="row" style="margin-top:7px">
+              <label class="dim" style="display:flex;align-items:center;gap:6px;font-size:10.5px;cursor:pointer;flex:1 1 auto">
+                <input type="checkbox" id="wb-recruit-auto" aria-label="招募或抽卡时自动点亮对应单位世界书条目">
+                招募即开世界书单位条目（默认全关，招募/抽奖即开对应条目）
+              </label>
+              <button class="btn" id="btn-wb-recruit-sync" title="按当前聊天已招募编制重设世界书单位条目开关：已招募的开、其余全关">立即同步</button>
+            </div>
+            <div class="row" style="margin-top:7px">
               <span class="led" id="opt-worldbook">数据库 —</span>
               <span class="led" id="opt-library">条目 —</span>
             </div>
@@ -38,12 +44,12 @@
             </div>
             <div class="row">
               <label class="dim" style="display:flex;align-items:center;gap:6px;font-size:10.5px;cursor:pointer;flex:1 1 auto">
-                <input type="checkbox" id="mq-wb-auto">
+                <input type="checkbox" id="mq-wb-auto" aria-label="自动同步名器世界书条目">
                 勾中即开名器世界书条目（关着的条目一并设成蓝灯）
               </label>
               <button class="btn" id="btn-mq-wb-sync" title="按这个聊天里勾中的名器重设世界书：勾中的开、其余关，全部设成蓝灯">立即同步</button>
             </div>
-            <div class="dim" style="font-size:10px;margin:4px 0 6px">仅列出已挂在全局的世界书（可多选，先勾的优先，名称含「个人定制」将自动挂载）；与「个人定制 → 共用世界书读取口」实时同步，供义体、天柱、性奴淫纹、名器共用，各模块写入开关时仅改动自身条目。</div>
+            <div class="dim" style="font-size:10px;margin:4px 0 6px" title="仅列出已挂在全局的世界书（可多选，先勾的优先，名称含「个人定制」将自动挂载）；与「个人定制 → 共用世界书读取口」实时同步，供义体、天柱、性奴淫纹、名器共用，各模块写入开关时仅改动自身条目">仅显示全局世界书 · 先勾优先 · 各模块独立同步</div>
             <div id="mq-wb-pick" role="group" aria-label="个人定制全局世界书（可多选，合成一个库）"></div>
           </div>
 
@@ -106,7 +112,7 @@
               <h3>编制摘要</h3>
               <span class="sp"></span>
               <label class="led sw" title="关掉后生成时不再向 AI 注入这段摘要">
-                <input type="checkbox" id="opt-inject" class="led-cb" checked>
+                <input type="checkbox" id="opt-inject" class="led-cb" aria-label="启用状态与规则提示词注入" checked>
                 生成时注入
               </label>
             </div>
@@ -145,7 +151,7 @@
             </div>
             <div class="row" style="margin-top:8px">
               <label class="led sw" title="扫描世界书时把这段摘要一起带进去">
-                <input type="checkbox" id="br-scan" class="led-cb" checked>
+                <input type="checkbox" id="br-scan" class="led-cb" aria-label="自动扫描并注入在役单位简报" checked>
                 参与世界书扫描
               </label>
               <span class="sp"></span>

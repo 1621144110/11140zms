@@ -106,12 +106,3 @@ function wrapStore(name, data) {
   if (cur <= 1) return data;
   return { schemaVersion: cur, data: data };
 }
-
-/** 读一份存储并保证拿到对象（拿不到就给空对象，调用方再填默认值） */
-function readStore(name, type) {
-  try {
-    const bag = getVariables({ type: type || 'chat' });
-    const got = unwrapStore(name, bag ? bag[name] : null);
-    return got.data && typeof got.data === 'object' ? got.data : {};
-  } catch (e) { return {}; }
-}

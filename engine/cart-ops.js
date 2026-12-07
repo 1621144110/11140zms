@@ -11,69 +11,31 @@
     return v;
   }
 
-  function readCart() {
-    try {
-      const bag = getVariables({ type: 'chat' });
-      const raw = bag ? bag[VAR_CART] : null;
-      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-        const clean = {};
-        for (const k of Object.keys(raw)) {
-          const n = Math.floor(Number(raw[k]) || 0);
-          if (k && isFinite(n) && n > 0) clean[k] = n;
-        }
-        return clean;
+  function readCartMap(varKey) {
+    const raw = getVar('chat', varKey);
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      const out = {};
+      for (const k of Object.keys(raw)) {
+        const n = Math.floor(Number(raw[k]) || 0);
+        if (k && isFinite(n) && n > 0) out[k] = n;
       }
-    } catch(e){ swallow('invariant', '读写聊天变量', e); }
+      return out;
+    }
     return {};
   }
 
-  function writeCart(c) {
-    setVar('chat', VAR_CART, c);
-  }
+  function readCart() { return readCartMap(VAR_CART); }
+  function writeCart(c) { setVar('chat', VAR_CART, c); }
 
   /* 车里的「提取件」：从集团仓库拿出来的物资，0 CR 随车结算。
      单独一个变量，免得把「单位名 → 数量」的车型搅浑。 */
-  function readCartFree() {
-    try {
-      const bag = getVariables({ type: 'chat' });
-      const raw = bag ? bag[VAR_CART_FREE] : null;
-      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-        const clean = {};
-        for (const k of Object.keys(raw)) {
-          const n = Math.floor(Number(raw[k]) || 0);
-          if (k && isFinite(n) && n > 0) clean[k] = n;
-        }
-        return clean;
-      }
-    } catch(e){ swallow('invariant', '读写聊天变量', e); }
-    return {};
-  }
-
-  function writeCartFree(c) {
-    setVar('chat', VAR_CART_FREE, c);
-  }
+  function readCartFree() { return readCartMap(VAR_CART_FREE); }
+  function writeCartFree(c) { setVar('chat', VAR_CART_FREE, c); }
 
   /* 车里的「自定义单位件」：自己捏的单位，不在世界书里，按一口价走。
      和提取件一样单独一个变量，理由都是「cartResolve 只认数据库」。 */
-  function readCartUnit() {
-    try {
-      const bag = getVariables({ type: 'chat' });
-      const raw = bag ? bag[VAR_CART_UNIT] : null;
-      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-        const clean = {};
-        for (const k of Object.keys(raw)) {
-          const n = Math.floor(Number(raw[k]) || 0);
-          if (k && isFinite(n) && n > 0) clean[k] = n;
-        }
-        return clean;
-      }
-    } catch(e){ swallow('invariant', '读写聊天变量', e); }
-    return {};
-  }
-
-  function writeCartUnit(c) {
-    setVar('chat', VAR_CART_UNIT, c);
-  }
+  function readCartUnit() { return readCartMap(VAR_CART_UNIT); }
+  function writeCartUnit(c) { setVar('chat', VAR_CART_UNIT, c); }
 
   /** 自定义单位件解析：按单位工坊公式/手动价核算，测试模式免单 0 CR。 */
   function cartUnitResolve(units) {
@@ -305,6 +267,16 @@
 
   function cartList() {
     const r = cartMergeUnit(cartMergeFree(cartResolve(readCart())));
+    const rawTotal = r.total;
+    const armed = (rawTotal > 0 && typeof couponArmedCart === 'function') ? couponArmedCart() : 0;
+    const disc = (armed && typeof couponCalc === 'function')
+      ? couponCalc(rawTotal, armed)
+      : { raw: rawTotal, final: rawTotal, saved: 0, rate: 0 };
+    r.rawTotal = rawTotal;
+    r.total = disc.final;
+    r.saved = disc.saved;
+    r.couponRate = disc.rate;
+    r.enough = r.money >= r.total;
     r.short = Math.max(0, r.total - r.money);
     // 余额见底（≤ 0）时锁车：只有账本把余额补回正数才能继续加购
     r.locked = !(r.money > 0);
@@ -401,8 +373,8 @@
     writeCart({});
     writeCartFree({});
     writeCartUnit({});
-    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) {}
-    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) {}
+    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) { swallow('noisy', '同步自建单位世界书', e); }
+    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) { swallow('noisy', '同步盖亚世界书', e); }
     return { ok: true, cart: cartList() };
   }
 
@@ -410,14 +382,18 @@
   function autoSettleCart() {
     if (!Object.keys(readCart()).length && !Object.keys(readCartFree()).length
       && !Object.keys(readCartUnit()).length) return null;
-    return cartCheckout();
+    const r = cartCheckout();
+    if (r && r.ok) {
+      try { recruitWbSyncSoon({ immediate: true }); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
+    }
+    return r;
   }
 
   /**
    * 统一结算：先整单校验（缺条目 / 钱不够都整单拒绝，不做部分成交），
    * 再一次性扣款入编、清空购物车。
    */
-  function cartCheckout() {
+  function cartCheckout(couponRate) {
     const cart = readCart();
     const free = readCartFree();
     const cus = readCartUnit();
@@ -437,6 +413,16 @@
       const it = r.shortFree[0];
       return { ok: false, msg: '「' + it.name + '」车上要 ' + it.qty + '，仓库只剩 ' + it.stock + '：先把数量改小' };
     }
+    const rawTotal = r.total;
+    const useRate = (typeof couponNormRate === 'function' ? couponNormRate(couponRate) : 0)
+      || (typeof couponArmedCart === 'function' ? couponArmedCart() : 0);
+    const disc = (useRate && rawTotal > 0 && typeof couponPreview === 'function')
+      ? couponPreview(rawTotal, useRate)
+      : { ok: true, used: false, raw: rawTotal, final: rawTotal, saved: 0, rate: 0 };
+    const payTotal = (disc && disc.ok && disc.used) ? disc.final : rawTotal;
+    const savedTotal = (disc && disc.ok && disc.used) ? disc.saved : 0;
+    const usedRate = (disc && disc.ok && disc.used) ? disc.rate : 0;
+
     const L = readLedger();
     for (const it of r.items) {
       if (it.free) continue;
@@ -454,19 +440,28 @@
       }
       writeGroup(g);
     }
-    L.money -= r.total;
-    L.spent += r.total;
-    writeLedger(L);
-    writeCart({});
-    writeCartFree({});
-    writeCartUnit({});
-    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) {}
-    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) {}
+    L.money -= payTotal;
+    L.spent += payTotal;
+    const commitCheckout = function () {
+      writeLedger(L);
+      if (usedRate && typeof couponConsume === 'function') couponConsume(usedRate, savedTotal);
+      if (typeof couponArmCart === 'function') couponArmCart(0);
+      writeCart({});
+      writeCartFree({});
+      writeCartUnit({});
+    };
+    if (typeof batchVars === 'function') batchVars('chat', commitCheckout);
+    else commitCheckout();
+    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) { swallow('noisy', '同步自建单位世界书', e); }
+    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) { swallow('noisy', '同步盖亚世界书', e); }
+    try { recruitWbSyncSoon({}); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
     // 把这一单记进「本回合购物结算」，下一张摘要会带上它；注入完成后自动清掉
     try {
       setVar('chat', VAR_CART_DONE, {
         count: r.count,
-        total: r.total,
+        total: payTotal,
+        rawTotal: rawTotal,
+        couponRate: usedRate,
         money: L.money,
         rows: cartRows(r.items).split(String.fromCharCode(10)).map(function (x) {
           return x.replace(/^·\s*/, '');
@@ -480,7 +475,7 @@
     try {
       setVar('chat', VAR_CART_PAID, {
         count: r.count,
-        total: r.total,
+        total: payTotal,
         money: L.money,
         items: r.items.filter(function (it) { return it && !it.free; })
           .map(function (it) { return { name: it.name, qty: Number(it.qty) || 0 }; }),
@@ -492,12 +487,15 @@
     return {
       ok: true,
       items: r.items,
-      total: r.total,
+      total: payTotal,
+      rawTotal: rawTotal,
+      saved: savedTotal,
+      couponRate: usedRate,
       count: r.count,
       money: L.money,
       // 出账后余额为负 = 透支。透支单照样成交，只把车锁到余额回正为止。
       overdraft: L.money < 0,
-      text: cartText(r.items, r.total, L.money),
+      text: cartText(r.items, payTotal, L.money),
     };
   }
 
@@ -523,6 +521,7 @@
     const L = readLedger();
     L.roster[nm] = (Number(L.roster[nm]) || 0) + q;
     writeLedger(L);
+    try { recruitWbSyncSoon({}); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
     try { syncFab(); } catch(e){ swallow('noisy', '摆放浮窗', e); }
     return { ok: true, name: nm, qty: q, unit: unit, left: left };
   }

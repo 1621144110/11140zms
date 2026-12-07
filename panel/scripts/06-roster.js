@@ -34,6 +34,7 @@ function renderRoster(){
     if(ps && ps.units) prsMap = ps.units;
   }catch(e){ prsMap = {}; }
   renderSceneBar();
+  renderSkinCycleSwitch();
 
   var list = $('rosterlist');
   list.innerHTML = rows.length ? rows.map(function(r, idx){
@@ -102,7 +103,7 @@ function renderRoster(){
           var lbl = { present:'随行在场', garrison:'战区驻防', standby:'亚空间待命' }[res.status] || res.status;
           toast(res.name + ' → ' + lbl, 'ok');
           renderRoster();
-          try{ renderBrief(); }catch(e){}
+          try{ renderBrief(); }catch(e){ swallow('noisy', '刷新编制摘要', e); }
         }
       }catch(e){ toast('切换失败：'+e.message,'err'); }
     });
@@ -301,7 +302,7 @@ function renderLegions(){
           var lbl = { present:'随行在场', garrison:'战区驻防', standby:'亚空间待命' }[res.status] || res.status;
           toast('军团 → ' + lbl, 'ok');
           renderRoster();
-          try{ renderBrief(); }catch(e){}
+          try{ renderBrief(); }catch(e){ swallow('noisy', '刷新编制摘要', e); }
         }
       }catch(e){ toast('切换失败：'+e.message,'err'); }
     });
@@ -410,7 +411,7 @@ function renderSceneBar(){
       try{
         ZB.presence.setMode(b.dataset.scene);
         renderRoster();
-        try{ renderBrief(); }catch(e){}
+        try{ renderBrief(); }catch(e){ swallow('noisy', '刷新编制摘要', e); }
         toast('场景已切至「' + b.textContent + '」', 'ok');
       }catch(e){ toast('切换场景失败：'+e.message,'err'); }
     });
@@ -428,22 +429,120 @@ function renderSceneBar(){
   }
 }
 
+var SKIN_CYCLE_STOPS = [0, 1, 3, 5, 10];
+
+function renderSkinCycleSwitch(){
+  var cb = $('skin-cycle-mode');
+  var wrap = $('skin-cycle-wrap');
+  var rcb = $('skin-random-mode');
+  var rwrap = $('skin-random-wrap');
+  var notch = $('skin-cycle-notch');
+  var rng = $('skin-cycle-interval');
+  var info = $('skin-cycle-info');
+  if(!cb && !wrap && !rcb && !rng && !info) return;
+  var st = { enabled: false, random: false, interval: 0, lastInterval: 1, presentCount: 0, items: [] };
+  try{
+    if(ZB.skinCycle && ZB.skinCycle.state) st = ZB.skinCycle.state();
+  }catch(e){ swallow('noisy', '读取皮肤循环状态', e); }
+  var isOn = !!st.enabled;
+  var isRand = isOn && !!st.random;
+  if(cb) cb.checked = isOn;
+  if(wrap) wrap.classList.toggle('on', isOn);
+  if(rcb){
+    rcb.checked = isRand;
+    rcb.disabled = !isOn;
+  }
+  if(rwrap){
+    rwrap.classList.toggle('on', isRand);
+    rwrap.classList.toggle('is-disabled', !isOn);
+    rwrap.setAttribute('aria-disabled', isOn ? 'false' : 'true');
+  }
+  if(rng){
+    var iv = isOn ? (Number(st.interval) || 1) : 0;
+    var stopIdx = SKIN_CYCLE_STOPS.indexOf(iv);
+    if(stopIdx < 0) stopIdx = isOn ? 1 : 0;
+    rng.value = String(stopIdx);
+    if(window.ZBMoments && window.ZBMoments.syncNotch) window.ZBMoments.syncNotch(notch);
+    else if(notch){
+      notch.style.setProperty('--v', String(stopIdx));
+      notch.setAttribute('data-off', stopIdx === 0 ? '1' : '0');
+    }
+  }
+  if(info){
+    var bits = [];
+    if(isOn && st.interval > 0) bits.push('每 ' + st.interval + ' 回合');
+    if(isRand) bits.push('随机');
+    if(st.presentCount > 0) bits.push('随行可换装 ' + st.presentCount + ' 人');
+    info.textContent = bits.join(' · ');
+  }
+}
+
+(function bindSkinCycleSwitch(){
+  var cb = $('skin-cycle-mode');
+  var rcb = $('skin-random-mode');
+  var rng = $('skin-cycle-interval');
+  if(cb){
+    cb.addEventListener('change', function(){
+      try{
+        if(!ZB.skinCycle || !ZB.skinCycle.set) return;
+        var st = ZB.skinCycle.set(!!cb.checked);
+        renderSkinCycleSwitch();
+        if(st.enabled){
+          toast('皮肤循环已开启（每 ' + (st.interval || 1) + ' 回合' + (st.presentCount ? ('，随行可换装 ' + st.presentCount + ' 人') : '，当前无含换装索引的随行角色') + '）', 'ok');
+        }else{
+          toast('皮肤循环已关闭，已重置皮肤蓝灯', 'ok');
+        }
+      }catch(e){ toast('切换失败：'+e.message, 'err'); }
+    });
+  }
+  if(rcb){
+    rcb.addEventListener('change', function(){
+      try{
+        if(!ZB.skinCycle || !ZB.skinCycle.setRandom) return;
+        var st = ZB.skinCycle.setRandom(!!rcb.checked);
+        renderSkinCycleSwitch();
+        if(st.enabled && st.random){
+          toast('随机皮肤已开启（洗牌防连抽）', 'ok');
+        }else{
+          toast('随机皮肤已关闭（恢复按序轮换）', 'ok');
+        }
+      }catch(e){ toast('切换失败：'+e.message, 'err'); }
+    });
+  }
+  if(rng){
+    rng.addEventListener('change', function(){
+      try{
+        if(!ZB.skinCycle || !ZB.skinCycle.setInterval) return;
+        var stopIdx = Math.max(0, Math.min(SKIN_CYCLE_STOPS.length - 1, Math.floor(Number(rng.value) || 0)));
+        var val = SKIN_CYCLE_STOPS[stopIdx];
+        var st = ZB.skinCycle.setInterval(val);
+        renderSkinCycleSwitch();
+        if(!st.enabled || val === 0){
+          toast('档位已归 0，皮肤循环已关闭并重置皮肤蓝灯', 'ok');
+        }else{
+          toast('已设为每 ' + st.interval + ' 回合换装' + (st.presentCount ? ('（随行可换装 ' + st.presentCount + ' 人）') : ''), 'ok');
+        }
+      }catch(e){ toast('调整失败：'+e.message, 'err'); }
+    });
+  }
+})();
+
 (function bindSceneAndQuickCp(){
   if($('btn-scene-rec')) $('btn-scene-rec').addEventListener('click', function(){
     try{
       var st = ZB.presence.state();
       ZB.presence.resetPreset(st.mode);
       renderRoster();
-      try{ renderBrief(); }catch(e){}
+      try{ renderBrief(); }catch(e){ swallow('noisy', '刷新编制摘要', e); }
       toast('已按当前场景智能分配在场态', 'ok');
     }catch(e){ toast('操作失败：'+e.message,'err'); }
   });
   if($('btn-scene-all-p')) $('btn-scene-all-p').addEventListener('click', function(){
-    try{ ZB.presence.applyAll('present'); renderRoster(); try{ renderBrief(); }catch(e){} toast('已设全员随行在场', 'ok'); }
+    try{ ZB.presence.applyAll('present'); renderRoster(); try{ renderBrief(); }catch(e){ swallow('noisy', '刷新编制摘要', e); } toast('已设全员随行在场', 'ok'); }
     catch(e){ toast('操作失败：'+e.message,'err'); }
   });
   if($('btn-scene-all-s')) $('btn-scene-all-s').addEventListener('click', function(){
-    try{ ZB.presence.applyAll('standby'); renderRoster(); try{ renderBrief(); }catch(e){} toast('已设全员亚空间待命', 'ok'); }
+    try{ ZB.presence.applyAll('standby'); renderRoster(); try{ renderBrief(); }catch(e){ swallow('noisy', '刷新编制摘要', e); } toast('已设全员亚空间待命', 'ok'); }
     catch(e){ toast('操作失败：'+e.message,'err'); }
   });
   if($('btn-scene-inj')) $('btn-scene-inj').addEventListener('click', function(){
@@ -459,7 +558,7 @@ function renderSceneBar(){
       var r = ZB.checkpoints.capture({ manual: true });
       if(r && r.ok){
         toast('已保存快照：' + (r.entry && r.entry.note ? r.entry.note : ''), 'ok');
-        try{ if(typeof renderCheckpoints === 'function') renderCheckpoints(); }catch(e){}
+        try{ if(typeof renderCheckpoints === 'function') renderCheckpoints(); }catch(e){ swallow('noisy', '刷新时光快照', e); }
       }
     }catch(e){ toast('存快照失败：'+e.message,'err'); }
   });

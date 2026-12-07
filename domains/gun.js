@@ -388,8 +388,7 @@ function gunSkinParse(raw) {
 
 function gunRead() {
   const g = gunDefault();
-  let raw = null;
-  try { raw = getVariables({ type: 'chat' })[VAR_GUN]; } catch (e) { raw = null; }
+  const raw = getVar('chat', VAR_GUN);
   if (!raw || typeof raw !== 'object') return g;
   g.name = clean(raw.name).slice(0, GUN_NAME_MAX);
   const c = gunCatDef(raw.cat); if (c) g.cat = c.id;

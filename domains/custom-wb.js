@@ -101,10 +101,34 @@ function customWbNeedsRefresh(loadedBooks) {
   } catch (e) { return false; }
 }
 
-/* 写世界书条目的统一垫片：新版 updateWorldbookWith（嵌套 strategy），旧版 setLorebookEntries（平铺 type）。 */
+/* 写世界书条目的统一垫片：新版 updateWorldbookWith（嵌套 strategy），旧版 setLorebookEntries（平铺 type）。
+   写入前先比对现值，全部目标条目已处于期望状态时直接跳过写回（0 次 HTTP POST）。 */
 function customWbWriter() {
   if (typeof updateWorldbookWith === 'function') {
     return async function (book, mine, want, setOn) {
+      if (typeof getWorldbook === 'function') {
+        try {
+          const cur = await getWorldbook(book);
+          if (Array.isArray(cur)) {
+            let changed = false;
+            let on = 0;
+            for (let i = 0; i < cur.length; i += 1) {
+              const e = cur[i];
+              if (!e || !mine[e.uid]) continue;
+              const live = !!want[e.uid];
+              if (live) on += 1;
+              if (!!e.enabled !== live || !(e.strategy && e.strategy.type === 'constant')) {
+                changed = true;
+                break;
+              }
+            }
+            if (!changed) {
+              setOn(on);
+              return;
+            }
+          }
+        } catch (e) { /* 读取失败时退回常规 updateWorldbookWith */ }
+      }
       let on = 0;
       await updateWorldbookWith(book, function (list) {
         on = 0;
@@ -112,6 +136,7 @@ function customWbWriter() {
           if (!mine[e.uid]) return e;
           const live = !!want[e.uid];
           if (live) on += 1;
+          if (!!e.enabled === live && e.strategy && e.strategy.type === 'constant') return e;
           return Object.assign({}, e, {
             enabled: live,
             strategy: Object.assign({}, e.strategy, { type: 'constant' }),
@@ -135,6 +160,45 @@ function customWbWriter() {
   return null;
 }
 
+/* 同书多模块合并写回队列：义体 / 天柱 / 淫纹 / 名器共用同一本「个人定制」世界书，
+   切聊天时四个域同时触发同步，合并为 1 次读 + 差量判断 + 至多 1 次写回。 */
+const _CWB_COALESCE = {};
+function _cwbCoalesceWrite(writer, book, mine, want) {
+  let slot = _CWB_COALESCE[book];
+  if (!slot) {
+    slot = { mine: Object.create(null), want: Object.create(null), waiters: [], timer: 0 };
+    _CWB_COALESCE[book] = slot;
+  }
+  const keys = Object.keys(mine);
+  for (let i = 0; i < keys.length; i += 1) {
+    const u = keys[i];
+    slot.mine[u] = 1;
+    if (want[u]) slot.want[u] = 1;
+    else delete slot.want[u];
+  }
+  return new Promise(function (resolve, reject) {
+    slot.waiters.push({ mine: mine, want: want, resolve: resolve, reject: reject });
+    if (slot.timer) return;
+    slot.timer = setTimeout(async function () {
+      const batch = _CWB_COALESCE[book];
+      delete _CWB_COALESCE[book];
+      if (!batch) return;
+      try {
+        await writer(book, batch.mine, batch.want, function () {});
+        for (let i = 0; i < batch.waiters.length; i += 1) {
+          const w = batch.waiters[i];
+          let on = 0;
+          const wk = Object.keys(w.mine);
+          for (let j = 0; j < wk.length; j += 1) { if (w.want[wk[j]]) on += 1; }
+          w.resolve(on);
+        }
+      } catch (err) {
+        for (let i = 0; i < batch.waiters.length; i += 1) batch.waiters[i].reject(err);
+      }
+    }, 12);
+  });
+}
+
 /* 同步一个模块的条目开关到世界书。各域提供 ownByBook / wantedMap / autoSettingKey。 */
 async function customWbSyncDomain(opts, readAuto, getByBook, getWanted, domainLabel) {
   const o = opts || {};
@@ -153,7 +217,11 @@ async function customWbSyncDomain(opts, readAuto, getByBook, getWanted, domainLa
     const w = want[book] || {};
     let on = 0;
     try {
-      await writer(book, mine, w, function (n) { on = n; });
+      if (o.force) {
+        await writer(book, mine, w, function (n) { on = n; });
+      } else {
+        on = await _cwbCoalesceWrite(writer, book, mine, w);
+      }
       out.push({ book: book, total: Object.keys(mine).length, on: on });
     } catch (e) {
       out.push({ book: book, total: Object.keys(mine).length, on: 0, error: String((e && e.message) || e) });
@@ -174,6 +242,7 @@ function customWbSyncSoonAll() {
   try { if (typeof crestSyncSoon === 'function') crestSyncSoon({}); } catch (e) { swallow('noisy', '同步淫纹开关', e); }
   try { if (typeof mingqiSyncSoon === 'function') mingqiSyncSoon({}); } catch (e) { swallow('noisy', '同步名器开关', e); }
   try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) { swallow('noisy', '同步自定义单位开关', e); }
+  try { if (typeof playSyncSoon === 'function') playSyncSoon({}); } catch (e) { swallow('noisy', '同步玩法开关', e); }
 }
 
 /* 一次读入勾选的全局世界书，同时分发给 义体 / 天柱 / 性奴淫纹 / 名器 解析并建库。
@@ -187,9 +256,13 @@ async function customWbLoad(names, opts) {
   }
   const perBook = [];
   const errs = [];
+  const loaded = await Promise.all(want.map(function (name) {
+    return readBook(name).catch(function (e) {
+      return { ok: false, error: String((e && e.message) || e) };
+    });
+  }));
   for (let i = 0; i < want.length; i += 1) {
-    let r = null;
-    try { r = await readBook(want[i]); } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
+    const r = loaded[i];
     if (!r || !r.ok) { errs.push('「' + want[i] + '」：' + ((r && r.error) || '读取失败')); continue; }
     perBook.push({ book: r.used || want[i], list: r.list || [] });
   }
@@ -201,14 +274,16 @@ async function customWbLoad(names, opts) {
   let crInfo = { loaded: false, books: [], total: 0, sets: 0 };
   let mqInfo = { loaded: false, books: [], total: 0, cats: [] };
   let unInfo = { loaded: false, books: [], total: 0 };
+  let plInfo = { loaded: false, books: [], total: 0, catCount: 0, cats: [] };
 
   if (typeof augIngest === 'function') augInfo = augIngest(perBook, scope === 'all' || scope === 'aug');
   if (typeof pillarIngest === 'function') pilInfo = pillarIngest(perBook, scope === 'all' || scope === 'pillar');
   if (typeof crestIngest === 'function') crInfo = crestIngest(perBook, scope === 'all' || scope === 'crest');
   if (typeof mingqiIngest === 'function') mqInfo = mingqiIngest(perBook, scope === 'all' || scope === 'mingqi');
   if (typeof unitIngest === 'function') unInfo = unitIngest(perBook);
+  if (typeof playIngest === 'function') plInfo = playIngest(perBook, scope === 'all' || scope === 'play');
 
-  const total = (augInfo.total || 0) + (pilInfo.total || 0) + (crInfo.total || 0) + (mqInfo.total || 0) + (unInfo.total || 0);
+  const total = (augInfo.total || 0) + (pilInfo.total || 0) + (crInfo.total || 0) + (mqInfo.total || 0) + (unInfo.total || 0) + (plInfo.total || 0);
   if (scope === 'mingqi' && !(mqInfo.total || 0) && !total) {
     return {
       ok: false,
@@ -247,6 +322,7 @@ async function customWbLoad(names, opts) {
         crest: crInfo,
         mingqi: mqInfo,
         unit: unInfo,
+        play: plInfo,
         tips: errs,
       };
     }
@@ -268,6 +344,7 @@ async function customWbLoad(names, opts) {
     crest: crInfo,
     mingqi: mqInfo,
     unit: unInfo,
+    play: plInfo,
     tips: errs,
   };
 }
@@ -281,13 +358,14 @@ async function customWbEnsure(opts) {
   const pilLoaded = typeof pillarDbInfo === 'function' ? pillarDbInfo() : { loaded: false, books: [] };
   const crLoaded = typeof crestDbInfo === 'function' ? crestDbInfo() : { loaded: false, books: [] };
   const mqLoaded = typeof mingqiDbInfo === 'function' ? mingqiDbInfo() : { loaded: false, books: [] };
+  const plLoaded = typeof playDbInfo === 'function' ? playDbInfo() : { loaded: false, books: [] };
   const cachedBooks = augLoaded.loaded ? augLoaded.books
     : (pilLoaded.loaded ? pilLoaded.books
-      : (mqLoaded.loaded ? mqLoaded.books : (crLoaded.loaded ? crLoaded.books : [])));
+      : (mqLoaded.loaded ? mqLoaded.books : (crLoaded.loaded ? crLoaded.books : (plLoaded.loaded ? plLoaded.books : []))));
   const sameBooks = names.length > 0 && cachedBooks.length === names.length
     && names.every(function (n, i) { return n === cachedBooks[i]; });
 
-  if (!force && (augLoaded.loaded || pilLoaded.loaded || crLoaded.loaded || mqLoaded.loaded) && (!names.length || sameBooks)) {
+  if (!force && (augLoaded.loaded || pilLoaded.loaded || crLoaded.loaded || mqLoaded.loaded || plLoaded.loaded) && (!names.length || sameBooks)) {
     if (!o.noSave && names.length && (names.length !== resolved.saved.length || names.some(function (n, i) { return n !== resolved.saved[i]; }))) {
       customWbSaveBooks(names);
     }
@@ -295,11 +373,12 @@ async function customWbEnsure(opts) {
       ok: true,
       cached: true,
       books: cachedBooks,
-      total: (augLoaded.total || 0) + (pilLoaded.total || 0) + (crLoaded.total || 0) + (mqLoaded.total || 0),
+      total: (augLoaded.total || 0) + (pilLoaded.total || 0) + (crLoaded.total || 0) + (mqLoaded.total || 0) + (plLoaded.total || 0),
       aug: augLoaded,
       pillar: pilLoaded,
       crest: crLoaded,
       mingqi: mqLoaded,
+      play: plLoaded,
     };
   }
   if (CUSTOM_WB_BUSY) return CUSTOM_WB_BUSY;
@@ -314,6 +393,7 @@ async function customWbEnsure(opts) {
       pillar: pilLoaded,
       crest: crLoaded,
       mingqi: mqLoaded,
+      play: plLoaded,
     };
   }
   CUSTOM_WB_BUSY = customWbLoad(names, {
@@ -344,19 +424,21 @@ function customWbState() {
   const pil = typeof pillarDbInfo === 'function' ? pillarDbInfo() : { loaded: false, books: [], total: 0, cats: {} };
   const cr = typeof crestDbInfo === 'function' ? crestDbInfo() : { loaded: false, books: [], total: 0, sets: 0 };
   const mq = typeof mingqiDbInfo === 'function' ? mingqiDbInfo() : { loaded: false, books: [], total: 0, cats: [] };
+  const pl = typeof playDbInfo === 'function' ? playDbInfo() : { loaded: false, books: [], total: 0, catCount: 0, cats: [] };
   const books = aug.loaded && aug.books.length ? aug.books
     : (pil.loaded && pil.books.length ? pil.books
       : (mq.loaded && mq.books.length ? mq.books
-        : (cr.loaded && cr.books.length ? cr.books : customWbBookNames())));
+        : (cr.loaded && cr.books.length ? cr.books : (pl.loaded && pl.books.length ? pl.books : customWbBookNames()))));
   return {
-    loaded: !!(aug.loaded || pil.loaded || cr.loaded || mq.loaded),
+    loaded: !!(aug.loaded || pil.loaded || cr.loaded || mq.loaded || pl.loaded),
     books: books,
     saved: customWbBookNames(),
     aug: aug,
     pillar: pil,
     crest: cr,
     mingqi: mq,
-    total: (aug.total || 0) + (pil.total || 0) + (cr.total || 0) + (mq.total || 0),
+    play: pl,
+    total: (aug.total || 0) + (pil.total || 0) + (cr.total || 0) + (mq.total || 0) + (pl.total || 0),
   };
 }
 
@@ -369,4 +451,284 @@ const customWbApi = {
   load: function (names) { return customWbLoad(names, { syncScope: 'all' }); },
   ensure: function (opts) { return customWbEnsure(Object.assign({}, opts || {}, { syncScope: 'all' })); },
   syncAll: function () { customWbSyncSoonAll(); return { ok: true, queued: true }; },
+};
+/* ====================== 玩法（个人定制共用世界书驱动） ======================
+   从个人定制共用世界书中读取含「玩法名称」与「主类」的条目：
+   - 按世界书中出现的「主类」种类动态分组；
+   - 多选开关，选中状态存聊天变量 zb_play；
+   - 写回世界书沿用 customWbSyncDomain（默认全关，选中即以蓝灯常量开启）。 */
+const VAR_PLAY = 'zb_play';
+let PLAY_DB = null;
+let PLAY_SYNC_T = 0;
+
+function playCleanVal(s) {
+  return clean(String(s == null ? '' : s)
+    .replace(/^\*{1,2}|\*{1,2}$/g, '')
+    .replace(/^[【\[<《「『]+|[】\]>》」』]+$/g, '')
+    .trim());
+}
+
+function playResolveImg(raw) {
+  let v = String(raw || '').trim();
+  if (!v) return '';
+  if (typeof extractImages === 'function') {
+    const picked = extractImages(v);
+    if (picked.length) return picked[0];
+  }
+  const md = v.match(/!\[[^\]]*\]\(([^)]+)\)/) || v.match(/\[[^\]]*\]\(([^)]+)\)/);
+  if (md) v = md[1].trim();
+  const tag = v.match(/src\s*=\s*["']([^"']+)["']/i);
+  if (tag) v = tag[1].trim();
+  v = v.replace(/^[*_`「『【\[("']+/, '').replace(/[*_`」』】\])"']+$/, '').trim();
+  if (!v || /^(无|暂无|none|null|-|—)$/i.test(v)) return '';
+  if (typeof normalizeImgUrl === 'function') {
+    const norm = normalizeImgUrl(v);
+    if (norm) return norm;
+  }
+  if (/^https?:\/\//i.test(v)) {
+    return v.replace(/ /g, '%20').replace(/\t/g, '%09');
+  }
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(v)) return '';
+  v = v.replace(/^\.\/+/, '').replace(/^\/+/, '').replace(/^file\//i, '');
+  if (!v) return '';
+  const base = (typeof IMG_REL_BASE === 'string' && IMG_REL_BASE) ? IMG_REL_BASE : 'https://tu.you2c.cyou/file/';
+  return (base + v).replace(/ /g, '%20').replace(/\t/g, '%09');
+}
+
+function playParseEntry(e) {
+  if (!e || e.uid == null) return null;
+  const body = String(e.content != null ? e.content : (e.text != null ? e.text : '')).replace(/\r\n/g, '\n');
+  if (!body) return null;
+  const mn = body.match(/^[\s#*>【\[·\-*]*玩法名称\s*[:：]\s*(.+)$/m);
+  const mc = body.match(/^[\s#*>【\[·\-*]*主类\s*[:：]\s*(.+)$/m);
+  if (!mn || !mc) return null;
+  const name = playCleanVal(mn[1]);
+  const cat = playCleanVal(mc[1]);
+  if (!name || !cat) return null;
+  const mi = body.match(/^[\s#*>【\[·\-*]*图例\s*[:：]\s*(.+)$/m);
+  let img = mi ? playResolveImg(mi[1]) : '';
+  if (!mi && !img && typeof extractImages === 'function') {
+    const imgs = extractImages(body);
+    if (imgs.length) img = imgs[0];
+  }
+  return { name: name, cat: cat, img: img };
+}
+
+function playItemId(e, bi) {
+  const u = (e && e.uid != null) ? String(e.uid) : 'x';
+  return 'p' + u + (bi ? 'b' + bi : '');
+}
+
+function playBuild(perBook) {
+  const books = [];
+  const cats = [];
+  const catMap = Object.create(null);
+  const map = Object.create(null);
+  const byBook = Object.create(null);
+  const seenKey = Object.create(null);
+  let total = 0;
+
+  (perBook || []).forEach(function (pack, bi) {
+    const book = clean(pack && pack.book);
+    if (!book) return;
+    books.push(book);
+    const list = Array.isArray(pack.list) ? pack.list : [];
+    for (let i = 0; i < list.length; i += 1) {
+      const e = list[i];
+      const parsed = playParseEntry(e);
+      if (!parsed) continue;
+      const dedup = parsed.cat + '\0' + parsed.name;
+      if (seenKey[dedup]) continue;
+      seenKey[dedup] = 1;
+      const id = playItemId(e, bi);
+      const item = {
+        id: id,
+        uid: e.uid,
+        book: book,
+        name: parsed.name,
+        cat: parsed.cat,
+        img: parsed.img || '',
+        off: e.enabled === false,
+      };
+      if (!catMap[parsed.cat]) {
+        catMap[parsed.cat] = { key: parsed.cat, items: [] };
+        cats.push(catMap[parsed.cat]);
+      }
+      catMap[parsed.cat].items.push(item);
+      map[id] = item;
+      if (!byBook[book]) byBook[book] = Object.create(null);
+      byBook[book][e.uid] = 1;
+      total += 1;
+    }
+  });
+
+  return { v: 1, books: books, cats: cats, map: map, byBook: byBook, total: total, at: Date.now() };
+}
+
+function playDbInfo() {
+  if (!PLAY_DB) return { loaded: false, books: [], total: 0, catCount: 0, cats: [] };
+  return {
+    loaded: true,
+    books: PLAY_DB.books.slice(),
+    total: PLAY_DB.total,
+    catCount: PLAY_DB.cats.length,
+    cats: PLAY_DB.cats.map(function (c) { return { key: c.key, count: c.items.length }; }),
+    at: PLAY_DB.at,
+  };
+}
+
+function playRead() {
+  try {
+    const raw = getVar('chat', VAR_PLAY);
+    const o = raw && typeof raw === 'object' ? raw : {};
+    const picks = [];
+    const seen = Object.create(null);
+    (Array.isArray(o.picks) ? o.picks : []).forEach(function (x) {
+      const id = clean(x);
+      if (id && !seen[id]) { seen[id] = 1; picks.push(id); }
+    });
+    return { v: 1, picks: picks, at: Number(o.at) || 0 };
+  } catch (e) {
+    return { v: 1, picks: [], at: 0 };
+  }
+}
+
+function playWrite(bag) {
+  try {
+    setVar('chat', VAR_PLAY, {
+      v: 1,
+      picks: Array.isArray(bag && bag.picks) ? bag.picks.slice() : [],
+      at: Date.now(),
+    });
+  } catch (e) { swallow('invariant', '读写聊天变量', e); }
+}
+
+function playAuto(v) {
+  if (v === undefined) {
+    try { return readSettings().playAuto !== false; } catch (e) { return true; }
+  }
+  try {
+    const S = readSettings();
+    S.playAuto = !!v;
+    writeSettings(S);
+  } catch (e) { swallow('invariant', '读写聊天变量', e); }
+  return !!v;
+}
+
+function playByBook() {
+  return (PLAY_DB && PLAY_DB.byBook) ? PLAY_DB.byBook : {};
+}
+
+function playWanted(picksOverride) {
+  const out = {};
+  if (!PLAY_DB) return out;
+  const picks = Array.isArray(picksOverride) ? picksOverride : playRead().picks;
+  for (let i = 0; i < picks.length; i += 1) {
+    const it = PLAY_DB.map[picks[i]];
+    if (!it || it.uid == null || !it.book) continue;
+    if (!out[it.book]) out[it.book] = Object.create(null);
+    out[it.book][it.uid] = 1;
+  }
+  return out;
+}
+
+function playSync(opts) {
+  return customWbSyncDomain(opts, function () { return playAuto(); }, playByBook, playWanted, '玩法');
+}
+
+function playSyncSoon(opts) {
+  const o = opts || {};
+  try { if (PLAY_SYNC_T) clearTimeout(PLAY_SYNC_T); } catch (e) { PLAY_SYNC_T = 0; }
+  PLAY_SYNC_T = setTimeout(function () {
+    PLAY_SYNC_T = 0;
+    try {
+      const p = playSync(o);
+      if (p && typeof p.catch === 'function') p.catch(function (e) { swallow('noisy', '同步玩法开关', e); });
+    } catch (e) { swallow('noisy', '同步玩法开关', e); }
+  }, 180);
+  return { ok: true, queued: true };
+}
+
+function playIngest(perBook, doSync) {
+  PLAY_DB = playBuild(perBook || []);
+  if (doSync && PLAY_DB.total) playSyncSoon({});
+  return playDbInfo();
+}
+
+function playState() {
+  const bag = playRead();
+  const pickedSet = Object.create(null);
+  bag.picks.forEach(function (id) { pickedSet[id] = 1; });
+  const loaded = !!PLAY_DB;
+  let pickedCount = 0;
+  const cats = loaded ? PLAY_DB.cats.map(function (c) {
+    let onCount = 0;
+    const items = c.items.map(function (it) {
+      const on = !!pickedSet[it.id];
+      if (on) { onCount += 1; pickedCount += 1; }
+      return { id: it.id, name: it.name, cat: it.cat, img: it.img || '', on: on };
+    });
+    return { key: c.key, count: items.length, onCount: onCount, items: items };
+  }) : [];
+  return {
+    loaded: loaded,
+    books: loaded ? PLAY_DB.books.slice() : [],
+    total: loaded ? PLAY_DB.total : 0,
+    catCount: cats.length,
+    pickedCount: pickedCount,
+    wbAuto: playAuto(),
+    cats: cats,
+  };
+}
+
+function playToggle(id) {
+  const key = clean(id);
+  if (!PLAY_DB || !PLAY_DB.map[key]) return { ok: false, msg: '未找到该玩法条目' };
+  const bag = playRead();
+  const at = bag.picks.indexOf(key);
+  let on = true;
+  if (at >= 0) { bag.picks.splice(at, 1); on = false; }
+  else { bag.picks.push(key); }
+  playWrite(bag);
+  playSyncSoon({});
+  return { ok: true, id: key, on: on, state: playState() };
+}
+
+function playClear(cat) {
+  const bag = playRead();
+  const key = clean(cat);
+  if (key && PLAY_DB) {
+    bag.picks = bag.picks.filter(function (id) {
+      const it = PLAY_DB.map[id];
+      return !it || it.cat !== key;
+    });
+  } else {
+    bag.picks = [];
+  }
+  playWrite(bag);
+  playSyncSoon({});
+  return { ok: true, state: playState() };
+}
+
+async function playEnsure(opts) {
+  const force = !!(opts && opts.force);
+  if (!force && PLAY_DB) {
+    const needAuto = typeof customWbNeedsRefresh === 'function' && customWbNeedsRefresh(PLAY_DB.books);
+    if (!needAuto) return { ok: true, cached: true, db: playDbInfo(), state: playState() };
+  }
+  const r = await customWbEnsure({ force: force, syncScope: 'play' });
+  if (!r || !r.ok) return { ok: false, msg: (r && r.msg) || '尚未载入个人定制世界书', need: !!(r && r.need), state: playState() };
+  return { ok: true, cached: !!r.cached, db: playDbInfo(), state: playState() };
+}
+
+const playApi = {
+  state: playState,
+  db: playDbInfo,
+  ensure: playEnsure,
+  toggle: playToggle,
+  clear: playClear,
+  sync: playSync,
+  syncSoon: playSyncSoon,
+  allOff: function () { return playSync({ allOff: true, force: true }); },
+  auto: playAuto,
 };

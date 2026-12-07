@@ -3,9 +3,12 @@
       <div class="ph">
         <div class="ph-tx">
           <h2><span class="ph-n">02</span>购物车</h2>
-          <p>核对采购清单条目数量与账户余额；发送消息时自动完成整单结算并并入编制摘要。</p>
+        </div>
+        <div class="ph-act">
+          <span class="chip" title="发送消息时自动完成整单结算并并入编制摘要">发消息自动结算</span>
         </div>
       </div>
+      <div id="cart-cp-slot" class="cp-inline-slot"></div>
       <div class="statbar">
         <div><span>件数</span><b id="c-cnt">0</b></div>
         <div><span>订单总额</span><b id="c-total">0</b></div>
@@ -14,8 +17,9 @@
       </div>
       <div class="toolbar-card">
         <div class="row">
+          <button class="btn pri" id="btn-cart-pay">付款</button>
           <button class="btn" id="btn-cart-copy" title="只把名单复制到剪贴板，不扣钱">复制名单</button>
-          <button class="btn" id="btn-cart-edit" title="改「复制名单」用的那段话">✎ 文案</button>
+          <button class="btn" id="btn-cart-edit" title="改「复制名单」用的那段话"><svg class="kl-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#kl-pen-line"/></svg>文案</button>
           <span class="sp"></span>
           <button class="btn dang" id="btn-cart-clear">清空购物车</button>
         </div>
@@ -27,7 +31,6 @@
             <button class="btn" id="btn-cart-tpl-reset" title="改回出厂文案">恢复默认</button>
             <button class="btn" id="btn-cart-tpl-close">收起</button>
           </div>
-          <div class="note" style="margin-top:6px">按当前购物车预览：</div>
           <pre id="cart-tpl-prev" style="white-space:pre-wrap;word-break:break-word;margin:4px 0 0;padding:8px 10px;
             background:var(--sunk);border:1px solid var(--line2);border-radius:var(--radius-md);
             color:var(--ink2);font-family:var(--font-mono);font-size:11px;line-height:1.6"></pre>

@@ -513,11 +513,34 @@ function openGroupUp(name){
   function haveMoney(){
     try{ return Number(ZB.ledger().money) || 0; }catch(e){ return 0; }
   }
-  function syncMoney(){
+  if(typeof cpArmed === 'object') cpArmed.group = 0;
+  var guSlot = document.createElement('div');
+  guSlot.id = 'gu-cp-slot';
+  guSlot.className = 'cp-inline-slot';
+  guSlot.style.marginTop = '8px';
+  if($('sh-body')) $('sh-body').appendChild(guSlot);
+
+  function syncMoney(rollFrom){
     var have = haveMoney();
     var want = Math.max(lv + 1, Math.min(maxLv, Math.floor(Number($('gu-lv').value) || (lv + 1))));
-    var cost = costTo(want);
-    if($('gu-cost')) $('gu-cost').textContent = fmt(cost) + ' CR';
+    var rawCost = costTo(want);
+    var rate = (typeof cpArmed === 'object') ? cpArmed.group : 0;
+    var disc = (rate && ZB && ZB.coupons) ? ZB.coupons.calc(rawCost, rate) : { raw: rawCost, final: rawCost, saved: 0, rate: 0 };
+    var cost = disc.final;
+    if($('gu-cost')){
+      if(rate && disc.saved > 0){
+        $('gu-cost').innerHTML = (typeof couponMiniPillHtml === 'function' ? couponMiniPillHtml(rate) : '')
+          + '<span id="gu-cost-n">' + fmt(cost) + ' CR</span>'
+          + '<span class="cp-save-line">−' + fmt(disc.saved) + ' CR</span>';
+        if(typeof rollFrom === 'number' && typeof couponRollPrice === 'function'){
+          couponRollPrice($('gu-cost-n'), rollFrom, cost, ' CR');
+        }
+        var clr = $('gu-cost').querySelector('[data-cp-clear]');
+        if(clr) clr.addEventListener('click', function(){ cpArmed.group = 0; syncMoney(); syncGuStrip(); });
+      } else {
+        $('gu-cost').textContent = fmt(cost) + ' CR';
+      }
+    }
     if($('gu-have')){
       $('gu-have').textContent = fmt(have) + ' CR'
         + (have >= cost ? '（够）' : '（还差 ' + fmt(cost - have) + ' CR）');
@@ -527,7 +550,23 @@ function openGroupUp(name){
       $('gu-ok').style.opacity = have >= cost ? '' : '.5';
     }
   }
+  function syncGuStrip(){
+    if(typeof renderCouponStrip !== 'function') return;
+    renderCouponStrip(guSlot, {
+      armed: cpArmed.group,
+      targetEl: $('gu-cost'),
+      onPick: function(rate, animated){
+        var want = Math.max(lv + 1, Math.min(maxLv, Math.floor(Number($('gu-lv').value) || (lv + 1))));
+        var raw = costTo(want);
+        var prev = (cpArmed.group && ZB && ZB.coupons) ? ZB.coupons.calc(raw, cpArmed.group).final : raw;
+        cpArmed.group = rate;
+        syncMoney(animated ? prev : null);
+        syncGuStrip();
+      }
+    });
+  }
   syncMoney();
+  syncGuStrip();
 
   if($('gu-lv')) $('gu-lv').addEventListener('input', syncMoney);
   if($('gu-plus')) $('gu-plus').addEventListener('click', function(){
@@ -540,9 +579,12 @@ function openGroupUp(name){
     var want = Math.floor(Number($('gu-lv') ? $('gu-lv').value : 0) || 0);
     if(!(want > lv)){ toast('目标等级要高于当前等级', 'err'); return; }
     var r;
-    try{ r = ZB.group.upgrade(name, want); }
+    var useRate = (typeof cpArmed === 'object') ? cpArmed.group : 0;
+    try{ r = ZB.group.upgrade(name, want, useRate); }
     catch(e){ toast('升级失败：' + (e && e.message ? e.message : e), 'err'); return; }
     if(!r || !r.ok){ toast((r && r.msg) || '升级失败', 'err'); return; }
+    if(typeof cpArmed === 'object') cpArmed.group = 0;
+    if(typeof syncCouponBadge === 'function') syncCouponBadge();
     closeSheet(); renderGroup(); refreshCash();
     toast(name + ' 升到 Lv.' + r.level + '，花掉 ' + fmt(r.cost) + ' CR', 'ok');
   });

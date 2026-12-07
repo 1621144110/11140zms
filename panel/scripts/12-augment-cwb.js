@@ -26,7 +26,7 @@ var CWB_PICK = [];
 var CWB_BUSY = false;
 function cwbSafe(){
   try{ var s = ZB.customWb.state(); if(s) return s; }catch(e){ swallow('user', '用户操作', e); }
-  return { loaded:false, books:[], saved:[], aug:{ loaded:false, total:0 }, pillar:{ loaded:false, total:0, cats:{} }, crest:{ loaded:false, total:0, sets:0 }, mingqi:{ loaded:false, total:0, cats:[] }, total:0 };
+  return { loaded:false, books:[], saved:[], aug:{ loaded:false, total:0 }, pillar:{ loaded:false, total:0, cats:{} }, crest:{ loaded:false, total:0, sets:0 }, mingqi:{ loaded:false, total:0, cats:[] }, play:{ loaded:false, total:0, catCount:0, cats:[] }, total:0 };
 }
 function cwbRenderPickers(cands){
   var markup = cands.length ? cands.map(function(c){
@@ -52,7 +52,8 @@ function cwbDbRefresh(notice){
       + ' · 义体 ' + String((info.aug && info.aug.total) || 0)
       + ' / 天柱 ' + String((info.pillar && info.pillar.total) || 0)
       + ' / 淫纹 ' + String((info.crest && info.crest.total) || 0)
-      + ' / 名器 ' + String((info.mingqi && info.mingqi.total) || 0))
+      + ' / 名器 ' + String((info.mingqi && info.mingqi.total) || 0)
+      + ' / 玩法 ' + String((info.play && info.play.total) || 0))
     : (info.saved && info.saved.length
       ? ('已挂载 ' + String(info.saved.length) + ' 本（' + savedLabel + '）· 尚未读取条目')
       : '尚未载入全局世界书（含「个人定制」的全局世界书将自动挂载，也可手动选择）');
@@ -90,9 +91,10 @@ function cwbRefreshViews(){
   try{ renderPillar(); }catch(e){ swallow('noisy', '刷新界面', e); }
   try{ renderCrest(); }catch(e){ swallow('noisy', '刷新界面', e); }
   try{ renderMingqi(); }catch(e){ swallow('noisy', '刷新界面', e); }
+  try{ renderPlay(); }catch(e){ swallow('noisy', '刷新界面', e); }
   try{ renderBrief(); }catch(e){ swallow('noisy', '刷新界面', e); }
-  if($('sh') && $('sh').classList && $('sh').classList.contains('on') && $('augpre-mat')){
-    try{ if($('sh-body')) $('sh-body').innerHTML = augPickerBody(augPickSlot); }catch(e){}
+  if($('sheet') && $('sheet').classList && $('sheet').classList.contains('on') && $('augpre-mat')){
+    try{ if($('sh-body')) $('sh-body').innerHTML = augPickerBody(augPickSlot); }catch(e){ swallow('noisy', '刷新改造选件弹窗', e); }
   }
 }
 async function cwbLoadPicked(btn){
@@ -320,7 +322,7 @@ function augPickerOpen(slotKey, anchorEl){
         $('sh-body').innerHTML = augPickerBody(augPickSlot);
         if(keepSel && $('augpre-mat')) $('augpre-mat').value = keepSel;
         var inp = $('augpre-find');
-        if(inp){ try{ inp.focus(); inp.setSelectionRange(augPickFind.length, augPickFind.length); }catch(e){} }
+        if(inp){ try{ inp.focus(); inp.setSelectionRange(augPickFind.length, augPickFind.length); }catch(e){ swallow('cap', '聚焦搜索框', e); } }
       }
     });
   }
@@ -340,9 +342,11 @@ function augPickerClick(e){
   var mat = $('augpre-mat') ? $('augpre-mat').value : '';
   if(!testMode && !mat){ toast('先选一样材料', 'err'); return; }
   var r;
-  try{ r = ZB.augment.installPreset(t.getAttribute('data-augpre'), mat); }
+  var useRate = (typeof cpArmed === 'object') ? cpArmed.augment : 0;
+  try{ r = ZB.augment.installPreset(t.getAttribute('data-augpre'), mat, useRate); }
   catch(err){ r = { ok:false, msg:String(err && err.message ? err.message : err) }; }
   if(!r || !r.ok){ toast((r && r.msg) || '装不上', 'err'); return; }
+  if(useRate && !r.testMode && typeof cpArmed === 'object'){ cpArmed.augment = 0; if(typeof syncCouponBadge === 'function') syncCouponBadge(); }
   refreshCash(); renderAug(); renderBrief();
   if($('sh-body')) $('sh-body').innerHTML = augPickerBody(augPickSlot);
   toast(r.testMode
@@ -375,7 +379,22 @@ function renderAug(){
   if($('aug-tier')) $('aug-tier').textContent = s.maxTierName || '普通';
   if($('aug-wb-cnt')) $('aug-wb-cnt').textContent = String((s.db && s.db.total) || 0);
   if($('aug-pool')) $('aug-pool').textContent = String((s.pool || []).length);
-  if($('aug-money')) $('aug-money').textContent = fmt(s.money || 0);
+  if($('aug-money')){
+    var augRate = (typeof cpArmed === 'object') ? cpArmed.augment : 0;
+    $('aug-money').innerHTML = (augRate && typeof couponMiniPillHtml === 'function' ? couponMiniPillHtml(augRate) : '') + fmt(s.money || 0);
+    var augClr = $('aug-money').querySelector('[data-cp-clear]');
+    if(augClr) augClr.addEventListener('click', function(){ cpArmed.augment = 0; renderAug(); });
+  }
+  if($('aug-cp-slot') && typeof renderCouponStrip === 'function'){
+    renderCouponStrip($('aug-cp-slot'), {
+      armed: (typeof cpArmed === 'object') ? cpArmed.augment : 0,
+      targetEl: $('aug-money'),
+      onPick: function(rate){
+        if(typeof cpArmed === 'object') cpArmed.augment = rate;
+        renderAug();
+      }
+    });
+  }
   if($('aug-fig-bonus')) $('aug-fig-bonus').innerHTML = esc(fmt(s.bonus || 0)) + '<i>+</i>';
   if($('aug-fig-tier')) $('aug-fig-tier').textContent = s.testMode ? '测试模式 · 全档开放' : ('可做 · ' + (s.maxTierName || '普通'));
   if($('aug-wb-auto')) $('aug-wb-auto').checked = s.wbAuto !== false;
@@ -545,7 +564,7 @@ function augScanRun(){
 }
 
 function augModApply(which){
-  var keys = ['cyber','m2','m3','pillar','m4','m5'];
+  var keys = ['cyber','m2','m3','pillar','m4','m5','play'];
   if(keys.indexOf(which) < 0) which = 'cyber';
   var bars = document.querySelectorAll('#aug-mod button');
   for(var i=0;i<bars.length;i++){
@@ -560,7 +579,7 @@ function augModApply(which){
 
 /* 个人定制内部的六个子模块：共用上方世界书读取口（义体 / 性奴淫纹 / 名器自动拉库） */
 function augModSet(which){
-  var keys = ['cyber','m2','m3','pillar','m4','m5'];
+  var keys = ['cyber','m2','m3','pillar','m4','m5','play'];
   if(keys.indexOf(which) < 0) which = 'cyber';
   state.augMod = which;
   uiSave();
@@ -572,6 +591,225 @@ function augModSet(which){
   if(which === 'pillar'){ try{ renderPillar(); }catch(e){ swallow('noisy', '刷新界面', e); } pilEnsure(false); }
   if(which === 'm4'){ try{ renderCrest(); }catch(e){ swallow('noisy', '刷新界面', e); } crEnsure(false); }
   if(which === 'm5'){ try{ renderMingqi(); }catch(e){ swallow('noisy', '刷新界面', e); } mqEnsure(false); }
+  if(which === 'play'){ try{ renderPlay(); }catch(e){ swallow('noisy', '刷新界面', e); } playEnsure(false); }
+}
+
+/* ---------- 玩法（个人定制共用世界书驱动，按主类自动分模块，多选蓝灯开关） ---------- */
+var playFindMap = {};
+
+function playSafe(){
+  try{ var s = ZB.play && ZB.play.state ? ZB.play.state() : null; if(s) return s; }catch(e){ swallow('noisy', '读取玩法状态', e); }
+  return { loaded:false, books:[], total:0, catCount:0, pickedCount:0, wbAuto:true, cats:[] };
+}
+
+function playFilterCard(card, q){
+  if(!card) return;
+  var kw = String(q || '').trim().toLowerCase();
+  var chips = card.querySelectorAll('.play-chip');
+  var shown = 0;
+  for(var i = 0; i < chips.length; i++){
+    var nm = String(chips[i].getAttribute('data-playname') || '').toLowerCase();
+    var ok = !kw || nm.indexOf(kw) >= 0;
+    chips[i].style.display = ok ? '' : 'none';
+    if(ok) shown += 1;
+  }
+  var nmEl = card.querySelector('.play-nomatch');
+  if(nmEl) nmEl.style.display = shown ? 'none' : '';
+}
+
+function renderPlay(){
+  var box = $('play-groups'), stat = $('play-stat'), clr = $('btn-play-clear');
+  if(!box) return;
+  var s = playSafe();
+  if(stat) stat.textContent = String(s.pickedCount || 0) + ' / ' + String(s.total || 0);
+  if(clr) clr.disabled = !(s.pickedCount > 0);
+  if(!s.loaded){
+    box.innerHTML = '<div class="play-empty">未载入世界书</div>';
+    return;
+  }
+  if(!s.cats || !s.cats.length){
+    box.innerHTML = '<div class="play-empty">未找到含「玩法名称」与「主类」的条目</div>';
+    return;
+  }
+  var scrolls = {};
+  var prevCards = box.querySelectorAll('.play-card[data-playcat]');
+  for(var pi = 0; pi < prevCards.length; pi++){
+    var pCat = prevCards[pi].getAttribute('data-playcat') || '';
+    var pList = prevCards[pi].querySelector('.play-items');
+    if(pCat && pList) scrolls[pCat] = pList.scrollTop;
+  }
+  box.innerHTML = s.cats.map(function(c){
+    var q = String(playFindMap[c.key] || '');
+    var kw = q.trim().toLowerCase();
+    var shown = 0;
+    var chips = (c.items || []).map(function(it){
+      var hit = !kw || String(it.name || '').toLowerCase().indexOf(kw) >= 0;
+      if(hit) shown += 1;
+      return '<button type="button" class="play-chip' + (it.on ? ' on' : '') + '"'
+        + ' data-playid="' + esc(it.id) + '" data-playname="' + esc(it.name) + '"'
+        + (it.img ? ' data-playimg="' + esc(it.img) + '"' : '')
+        + ' aria-pressed="' + (it.on ? 'true' : 'false') + '"'
+        + (hit ? '' : ' style="display:none"') + '>'
+        + '<span>' + esc(it.name) + '</span></button>';
+    }).join('');
+    return '<div class="play-card" data-playcat="' + esc(c.key) + '">'
+      + '<div class="play-card-hd">'
+      +   '<b>' + esc(c.key) + '</b>'
+      +   '<span class="play-cnt' + (c.onCount ? ' has' : '') + '">' + String(c.onCount || 0) + '/' + String(c.count || 0) + '</span>'
+      +   (c.onCount ? '<button type="button" class="play-clr" data-playclr="' + esc(c.key) + '">清空</button>' : '')
+      + '</div>'
+      + '<input type="search" class="inp play-find" data-playfind="' + esc(c.key) + '"'
+      +   ' value="' + esc(q) + '" placeholder="搜索…" autocomplete="off" aria-label="搜索' + esc(c.key) + '">'
+      + '<div class="play-items">' + chips
+      +   '<div class="play-nomatch"' + (shown ? ' style="display:none"' : '') + '>无匹配项</div>'
+      + '</div>'
+      + '</div>';
+  }).join('');
+  var nextCards = box.querySelectorAll('.play-card[data-playcat]');
+  for(var ni = 0; ni < nextCards.length; ni++){
+    var nCat = nextCards[ni].getAttribute('data-playcat') || '';
+    var nList = nextCards[ni].querySelector('.play-items');
+    if(nCat && nList && scrolls[nCat]) nList.scrollTop = scrolls[nCat];
+  }
+}
+
+async function playEnsure(manual){
+  if(!ZB || !ZB.play || !ZB.play.ensure) return;
+  var r = null;
+  try{ r = await ZB.play.ensure({ force: !!manual }); }
+  catch(e){ r = { ok:false, msg:String(e && e.message ? e.message : e) }; }
+  cwbRefreshViews();
+  if(!r || !r.ok){
+    if(manual) toast((r && r.msg) || '读取失败', 'err');
+    return;
+  }
+  if(manual) toast('已载入 ' + String((r.db && r.db.catCount) || 0) + ' 类 · ' + String((r.db && r.db.total) || 0) + ' 项', 'ok');
+}
+
+var playPopCur = '';
+var playPopPt = { x: 0, y: 0 };
+
+function playPopEnsure(){
+  var el = $('play-pop');
+  if(el) return el;
+  el = document.createElement('div');
+  el.id = 'play-pop';
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = '<div class="play-pop-hd"></div>'
+    + '<div class="play-pop-box loading"><img alt="" referrerpolicy="no-referrer"><span class="play-pop-msg">加载中…</span></div>';
+  var img = el.querySelector('img');
+  var boxEl = el.querySelector('.play-pop-box');
+  var msgEl = el.querySelector('.play-pop-msg');
+  img.addEventListener('load', function(){
+    if(boxEl) boxEl.className = 'play-pop-box ok';
+    playPopPlace(playPopPt.x, playPopPt.y);
+  });
+  img.addEventListener('error', function(){
+    if(boxEl) boxEl.className = 'play-pop-box err';
+    if(msgEl) msgEl.textContent = '图例加载失败';
+    playPopPlace(playPopPt.x, playPopPt.y);
+  });
+  document.body.appendChild(el);
+  return el;
+}
+
+function playPopPlace(cx, cy){
+  var el = $('play-pop');
+  if(!el || !el.classList.contains('on')) return;
+  playPopPt.x = cx; playPopPt.y = cy;
+  var pad = 12, gap = 14;
+  var vw = window.innerWidth || 1024, vh = window.innerHeight || 768;
+  var w = el.offsetWidth || 220, h = el.offsetHeight || 160;
+  var left = cx + gap;
+  if(left + w + pad > vw) left = Math.max(pad, cx - w - gap);
+  var top = cy + gap;
+  if(top + h + pad > vh) top = Math.max(pad, cy - h - gap);
+  if(top + h + pad > vh) top = Math.max(pad, vh - h - pad);
+  el.style.left = Math.round(left) + 'px';
+  el.style.top = Math.round(top) + 'px';
+}
+
+function playPopShow(btn, ev){
+  var url = btn ? (btn.getAttribute('data-playimg') || '') : '';
+  if(!url){ playPopHide(); return; }
+  var el = playPopEnsure();
+  var hd = el.querySelector('.play-pop-hd');
+  var boxEl = el.querySelector('.play-pop-box');
+  var img = el.querySelector('img');
+  var msgEl = el.querySelector('.play-pop-msg');
+  if(hd) hd.textContent = btn.getAttribute('data-playname') || '';
+  if(playPopCur !== url){
+    playPopCur = url;
+    if(boxEl) boxEl.className = 'play-pop-box loading';
+    if(msgEl) msgEl.textContent = '加载中…';
+    if(img){
+      img.src = url;
+      if(img.complete && img.naturalWidth > 0 && boxEl) boxEl.className = 'play-pop-box ok';
+    }
+  }
+  el.classList.add('on');
+  var r = btn.getBoundingClientRect ? btn.getBoundingClientRect() : null;
+  var cx = (ev && typeof ev.clientX === 'number') ? ev.clientX : (r ? r.right : 0);
+  var cy = (ev && typeof ev.clientY === 'number') ? ev.clientY : (r ? r.top : 0);
+  playPopPlace(cx, cy);
+}
+
+function playPopHide(){
+  var el = $('play-pop');
+  if(el) el.classList.remove('on');
+}
+
+function bindPlay(){
+  var box = $('play-groups');
+  if(box){
+    box.addEventListener('mouseover', function(ev){
+      var btn = ev.target && ev.target.closest ? ev.target.closest('.play-chip[data-playimg]') : null;
+      if(btn) playPopShow(btn, ev);
+      else playPopHide();
+    });
+    box.addEventListener('mousemove', function(ev){
+      var el = $('play-pop');
+      if(el && el.classList.contains('on')) playPopPlace(ev.clientX, ev.clientY);
+    });
+    box.addEventListener('mouseleave', playPopHide);
+    box.addEventListener('scroll', playPopHide, true);
+    box.addEventListener('input', function(ev){
+      var inp = ev.target && ev.target.closest ? ev.target.closest('[data-playfind]') : null;
+      if(!inp) return;
+      var cat = inp.getAttribute('data-playfind') || '';
+      var val = inp.value || '';
+      if(cat) playFindMap[cat] = val;
+      playFilterCard(inp.closest('.play-card'), val);
+    });
+    box.addEventListener('click', function(ev){
+      var clr = ev.target && ev.target.closest ? ev.target.closest('[data-playclr]') : null;
+      if(clr){
+        var cat = clr.getAttribute('data-playclr') || '';
+        if(cat && ZB.play && ZB.play.clear){
+          ZB.play.clear(cat);
+          renderPlay();
+        }
+        return;
+      }
+      var btn = ev.target && ev.target.closest ? ev.target.closest('[data-playid]') : null;
+      if(!btn) return;
+      var id = btn.getAttribute('data-playid') || '';
+      if(!id || !ZB.play || !ZB.play.toggle) return;
+      var r = ZB.play.toggle(id);
+      if(r && r.ok === false){ toast(r.msg || '操作失败', 'err'); return; }
+      renderPlay();
+    });
+  }
+  if($('btn-play-clear')){
+    $('btn-play-clear').addEventListener('click', function(){
+      if(!ZB.play || !ZB.play.clear) return;
+      ZB.play.clear('');
+      renderPlay();
+    });
+  }
+  if($('btn-play-reload')){
+    $('btn-play-reload').addEventListener('click', function(){ playEnsure(true); });
+  }
 }
 
 /* 右上角固定的人设图：名字与头像都从酒馆的 persona 读 */
@@ -635,6 +873,7 @@ function bindAug(){
     });
   }
   if($('btn-cwb-reload')) $('btn-cwb-reload').addEventListener('click', function(){ cwbEnsure(true); });
+  bindPlay();
   if($('btn-cwb-pull')) $('btn-cwb-pull').addEventListener('click', function(){ cwbDbRefresh(true); });
   if($('btn-cwb-load')) $('btn-cwb-load').addEventListener('click', function(){ cwbLoadPicked(this); });
   if($('cwb-pick')){
@@ -680,9 +919,11 @@ function bindAug(){
       var mat = $('aug-mat') ? $('aug-mat').value : '';
       if(!testMode && !mat){ toast('先选一样材料', 'err'); return; }
       var r;
-      try{ r = ZB.augment.installSet(setKey, mat); }
+      var useRate = (typeof cpArmed === 'object') ? cpArmed.augment : 0;
+      try{ r = ZB.augment.installSet(setKey, mat, useRate); }
       catch(err){ r = { ok:false, msg:String(err && err.message ? err.message : err) }; }
       if(!r || !r.ok){ toast((r && r.msg) || '套装装不上', 'err'); return; }
+      if(useRate && !r.testMode && typeof cpArmed === 'object'){ cpArmed.augment = 0; if(typeof syncCouponBadge === 'function') syncCouponBadge(); }
       refreshCash(); renderAug(); renderBrief();
       toast(r.testMode
         ? ('【测试模式】免费植入套装「' + (r.setName || setKey) + '」（' + String(r.count || 0) + ' 件）')
@@ -737,8 +978,10 @@ function bindAug(){
         var mat = $('aug-mat') ? $('aug-mat').value : '';
         if(!testMode && !mat){ toast('先选一样材料', 'err'); return; }
         var r;
-        try{ r = ZB.augment.install(ins, mat); }catch(err){ r = { ok:false, msg:String(err && err.message || err) }; }
+        var useRate = (typeof cpArmed === 'object') ? cpArmed.augment : 0;
+        try{ r = ZB.augment.install(ins, mat, useRate); }catch(err){ r = { ok:false, msg:String(err && err.message || err) }; }
         if(!r || !r.ok){ toast((r && r.msg) || '装不上', 'err'); return; }
+        if(useRate && !r.testMode && typeof cpArmed === 'object'){ cpArmed.augment = 0; if(typeof syncCouponBadge === 'function') syncCouponBadge(); }
         refreshCash(); renderAug(); renderBrief();
         toast(r.testMode
           ? ('【测试模式】免费装上了「' + ((r.item && r.item.name) || '这件改装') + '」')

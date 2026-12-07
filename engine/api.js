@@ -15,7 +15,7 @@
     // 浮窗/悬浮球现在挂着多少监听，验收时用来对照「开合多次后有没有涨」
     lifecycle: lifecycleStats,
     meta: meta, search: search, detail: detail, detailByName: detailByName, families: families, family: familyByKey,
-    ledger: ledger, recruit: recruit, recruitByName: recruitByName, refund: refund,
+    ledger: ledger, ledgerQuick: ledgerQuick, recruit: recruit, recruitByName: recruitByName, refund: refund,
     legions: {
       state: legionState, create: legionCreate, rename: legionRename, remove: legionRemove,
       add: legionAdd, setQty: legionSetQty, setLeader: legionSetLeader, prune: legionPrune,
@@ -193,7 +193,7 @@
     loanTimes: function () { return (readLedger().loans || []).length; },
     setMoney: setMoney, addMoney: addMoney, clearRoster: clearRoster,
     exportRoster: exportRoster, verify: verify, resync: resync, reload: reload,
-    settings: settings, setInject: setInject, applyTheme: applyTheme, applyStyle: applyStyle,
+    settings: settings, setInject: setInject, applyTheme: applyTheme,
     // v3.7.0 界面偏好：密度与性能档，存在全局设置里，换聊天不丢
     uiPref: function () { const S = readSettings(); return { density: S.density, perf: S.perf }; },
     setUiPref: setUiPref,
@@ -206,6 +206,27 @@
     briefWithdraw: function () { return withdrawBrief(); },
     briefOnce: function () { return { text: rosterBrief(), keyScan: rosterKeyScan(), tag: BRIEF_TAG_OPEN.slice(1, -1) }; },
     book: function () { return wbName || ''; },
+    recruitWb: {
+      auto: function (on) {
+        const v = recruitWbAuto(on);
+        if (on !== undefined && v) recruitWbSyncSoon({});
+        return v;
+      },
+      sync: recruitWbSync,
+      syncSoon: recruitWbSyncSoon,
+      allOff: function () { return recruitWbSync({ allOff: true, force: true }); },
+    },
+    skinCycle: {
+      state: skinCycleState,
+      enabled: skinCycleEnabled,
+      random: skinCycleRandomEnabled,
+      interval: skinCycleInterval,
+      set: setSkinCycleEnabled,
+      setRandom: setSkinCycleRandom,
+      setInterval: setSkinCycleInterval,
+      reset: resetSkinCycle,
+      onGeneration: skinCycleOnGeneration,
+    },
     classify: {
       state: classState, mode: setClassMode, run: aiClassify, clear: clearClass,
       log: classLog, prompt: classPrompt, setPrompt: classPromptSet, defaultPrompt: function () { return CLASS_SYS; },

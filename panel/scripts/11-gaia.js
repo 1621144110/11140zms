@@ -462,9 +462,9 @@ function renderGaiaWarWheel(s){
       + '<div class="note">' + esc(sel.desc || '') + '（仅对在役单位与自建单位生效，不改原单位库世界书）</div>'
       + '<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:2px">'
       + '<button type="button" class="btn pri" data-gawarup="' + esc(sel.id) + '" data-gawarsteps="1">'
-      + (test ? '🧪 测试 +1 级（0 耗）' : ('注能升 1 级（' + esc(gaiaNum(sel.nextCost)) + ' ' + resName + '）')) + '</button>'
+      + (test ? (klIcon('flask-conical') + '测试 +1 级（0 耗）') : ('注能升 1 级（' + esc(gaiaNum(sel.nextCost)) + ' ' + resName + '）')) + '</button>'
       + '<button type="button" class="btn" data-gawarup="' + esc(sel.id) + '" data-gawarsteps="5">'
-      + (test ? '🧪 测试 +5 级（0 耗）' : ('连升 5 级（' + esc(gaiaNum(sel.fiveCost)) + ' ' + resName + '）')) + '</button>'
+      + (test ? (klIcon('flask-conical') + '测试 +5 级（0 耗）') : ('连升 5 级（' + esc(gaiaNum(sel.fiveCost)) + ' ' + resName + '）')) + '</button>'
       + (test && (s.warTotalLv > 0) ? '<button type="button" class="btn dang" id="btn-ga-war-reset">清零星轮</button>' : '')
       + '</div>'
       + '<div class="ga-war-pills">' + pills + '</div>';
@@ -508,6 +508,15 @@ function renderGaia(){
   syncGaiaBadge();
 
   if($('ga-intro')){
+    var introRoute = s.planet === 'dead' ? 'dead' : 'life';
+    $('ga-intro').setAttribute('data-route', introRoute);
+    if($('gi-routes')){
+      Array.prototype.forEach.call($('gi-routes').querySelectorAll('button[data-gi-planet]'), function(btn){
+        var isOn = btn.getAttribute('data-gi-planet') === introRoute;
+        btn.classList.toggle('on', isOn);
+        btn.setAttribute('aria-checked', isOn ? 'true' : 'false');
+      });
+    }
     if(s.named) $('ga-intro').style.display = 'none';
     else if(!$('ga-intro').classList.contains('zb-out')) $('ga-intro').style.display = '';
   }
@@ -735,11 +744,38 @@ function bindGaia(){
     var box = $('ga-intro');
     if(box && !box.classList.contains('zb-out')){
       box.classList.add('zb-out');
-      setTimeout(function(){ if(box) box.style.display = 'none'; }, 780);
+      setTimeout(function(){ if(box) box.style.display = 'none'; }, 580);
     }
-    if(goName) setTimeout(function(){ if($('ga-namein')){ try{ $('ga-namein').focus(); }catch(e){ swallow('cap', '恢复焦点与选区', e); } } }, 820);
+    if(goName) setTimeout(function(){ if($('ga-namein')){ try{ $('ga-namein').focus(); }catch(e){ swallow('cap', '恢复焦点与选区', e); } } }, 600);
   }
-  if($('btn-ga-intro-name')) $('btn-ga-intro-name').addEventListener('click', function(){ gaiaIntroOff(true); });
+  function gaiaIntroSubmitName(){
+    var inp = $('gi-namein');
+    var v = inp ? String(inp.value || '').trim() : '';
+    if(!v){ gaiaIntroOff(true); return; }
+    var r = gaiaCall(ZB.gaia.name, [v]);
+    if(!r.ok){ toast(r.msg || '起不了名字', 'err'); return; }
+    if(inp) inp.value = '';
+    gaiaIntroOff(false);
+    renderGaia(); renderBrief();
+    toast('星球定名「' + r.name + '」', 'ok');
+  }
+  if($('gi-routes')){
+    $('gi-routes').addEventListener('click', function(ev){
+      var btn = ev.target && ev.target.closest ? ev.target.closest('button[data-gi-planet]') : null;
+      if(!btn) return;
+      var k = btn.getAttribute('data-gi-planet') === 'dead' ? 'dead' : 'life';
+      var r = gaiaCall(ZB.gaia.setPlanet, [k]);
+      if(!r.ok){ toast(r.msg || '改不了', 'err'); renderGaia(); return; }
+      if($('ga-intro')) $('ga-intro').setAttribute('data-route', k);
+      renderGaia(); renderBrief();
+    });
+  }
+  if($('gi-namein')){
+    $('gi-namein').addEventListener('keydown', function(ev){
+      if(ev.key === 'Enter'){ ev.preventDefault(); gaiaIntroSubmitName(); }
+    });
+  }
+  if($('btn-ga-intro-name')) $('btn-ga-intro-name').addEventListener('click', gaiaIntroSubmitName);
   if($('btn-ga-intro-go')) $('btn-ga-intro-go').addEventListener('click', function(){ gaiaIntroOff(false); });
 
   if($('gaia-test-mode')){
@@ -751,8 +787,8 @@ function bindGaia(){
       }catch(e){ swallow('user', '用户操作', e); }
       syncGaiaTestUi(on);
       renderGaia(); renderAug(); renderUnits(); renderBrief();
-      if($('sh') && $('sh').classList && $('sh').classList.contains('on') && $('sh-body') && augPickSlot){
-        try{ $('sh-body').innerHTML = augPickerBody(augPickSlot); }catch(e){}
+      if($('sheet') && $('sheet').classList && $('sheet').classList.contains('on') && $('sh-body') && augPickSlot){
+        try{ $('sh-body').innerHTML = augPickerBody(augPickSlot); }catch(e){ swallow('noisy', '刷新改造选件弹窗', e); }
       }
       toast(on
         ? '已开启测试模式：解除整个改造终端（星球改造 + 个人定制）的门槛、冷却与费用限制'
@@ -810,6 +846,7 @@ function bindGaia(){
       if(!await dlgConfirm('把星球打回原点：纪元、创生能量、设施、特质、异象、信物、神国与核心意志全部清空。集团仓库和账本不动。')) return;
       gaiaCall(ZB.gaia.reset, []);
       gaiaGodAutoTried = false;
+      if($('gi-namein')) $('gi-namein').value = '';
       if($('ga-intro')){ $('ga-intro').classList.remove('zb-out'); $('ga-intro').style.display = ''; }
       renderGaia(); renderBrief();
       toast('星球已重置：回到初见虚无的那一刻', 'ok');
@@ -909,11 +946,57 @@ function bindGaia(){
     });
   }
 
+  function gaCrSyncPrice(rollFrom){
+    var el = $('ga-cr-cost');
+    if(!el) return;
+    var n = Math.max(0, Math.floor(Number($('ga-cr') ? $('ga-cr').value : 0) || 0));
+    var raw = n * 100;
+    var rate = (typeof cpArmed === 'object') ? cpArmed.gaia : 0;
+    var disc = (rate && ZB && ZB.coupons) ? ZB.coupons.calc(raw, rate) : { raw: raw, final: raw, saved: 0, rate: 0 };
+    if(!n){
+      el.innerHTML = rate && typeof couponMiniPillHtml === 'function' ? couponMiniPillHtml(rate) : '';
+    } else if(rate && disc.saved > 0){
+      el.innerHTML = (typeof couponMiniPillHtml === 'function' ? couponMiniPillHtml(rate) : '')
+        + '<span id="ga-cr-num">' + fmt(disc.final) + ' CR</span>'
+        + '<span class="cp-save-line">−' + fmt(disc.saved) + ' CR</span>';
+      if(typeof rollFrom === 'number' && typeof couponRollPrice === 'function'){
+        couponRollPrice($('ga-cr-num'), rollFrom, disc.final, ' CR');
+      }
+    } else {
+      el.textContent = fmt(raw) + ' CR';
+    }
+    var clr = el.querySelector('[data-cp-clear]');
+    if(clr) clr.addEventListener('click', function(){ cpArmed.gaia = 0; gaCrSyncPrice(); gaCrSyncStrip(); });
+  }
+  function gaCrSyncStrip(){
+    var slot = $('ga-cp-slot');
+    if(!slot || typeof renderCouponStrip !== 'function') return;
+    renderCouponStrip(slot, {
+      armed: cpArmed.gaia,
+      targetEl: function(){ return $('ga-cr-cost') && $('ga-cr-cost').textContent ? $('ga-cr-cost') : $('btn-ga-cr'); },
+      onPick: function(rate, animated){
+        var n = Math.max(0, Math.floor(Number($('ga-cr') ? $('ga-cr').value : 0) || 0));
+        var raw = n * 100;
+        var prev = (cpArmed.gaia && ZB && ZB.coupons) ? ZB.coupons.calc(raw, cpArmed.gaia).final : raw;
+        cpArmed.gaia = rate;
+        gaCrSyncPrice(animated ? prev : null);
+        gaCrSyncStrip();
+      }
+    });
+  }
+  if($('ga-cr')) $('ga-cr').addEventListener('input', function(){ gaCrSyncPrice(); });
+
   function gaChargeShow(on){
     var box = $('ga-charge');
     if(!box) return;
     box.style.display = on ? '' : 'none';
-    if(on){ gaiaFillMats(); if($('ga-cr')){ try{ $('ga-cr').focus(); }catch(e){ swallow('cap', '恢复焦点与选区', e); } } }
+    if(on){
+      if(typeof cpArmed === 'object') cpArmed.gaia = 0;
+      gaiaFillMats();
+      gaCrSyncPrice();
+      gaCrSyncStrip();
+      if($('ga-cr')){ try{ $('ga-cr').focus(); }catch(e){ swallow('cap', '恢复焦点与选区', e); } }
+    }
   }
   if($('ga-ce-box')) $('ga-ce-box').addEventListener('click', function(){ gaChargeShow(true); });
   if($('btn-ga-charge-x')) $('btn-ga-charge-x').addEventListener('click', function(){ gaChargeShow(false); });
@@ -924,9 +1007,13 @@ function bindGaia(){
   if($('btn-ga-cr')){
     $('btn-ga-cr').addEventListener('click', function(){
       var n = Number($('ga-cr') ? $('ga-cr').value : 0);
-      var r = gaiaCall(ZB.gaia.chargeCr, [n]);
+      var useRate = (typeof cpArmed === 'object') ? cpArmed.gaia : 0;
+      var r = gaiaCall(ZB.gaia.chargeCr, [n, useRate]);
       if(!r.ok){ toast(r.msg || '换不了', 'err'); return; }
+      if(typeof cpArmed === 'object') cpArmed.gaia = 0;
+      if(typeof syncCouponBadge === 'function') syncCouponBadge();
       if($('ga-cr')) $('ga-cr').value = '';
+      gaCrSyncPrice(); gaCrSyncStrip();
       refreshCash(); renderGaia(); renderBrief(); gaiaFillMats();
       toast('换得 ' + gaiaNum(r.ce) + ' CE，花了 ' + fmt(r.cr) + ' CR', 'ok');
     });
@@ -989,7 +1076,7 @@ function bindGaia(){
         var r = gaiaCall(ZB.gaia.upgradeWar, [id, steps]);
         if(!r.ok){ toast(r.msg || '祝圣失败', 'err'); return; }
         renderGaia();
-        try{ renderUnits(); renderRoster(); renderBrief(); }catch(e){}
+        try{ renderUnits(); renderRoster(); renderBrief(); }catch(e){ swallow('noisy', '刷新联动界面', e); }
         toast('「' + r.name + '」升至 Lv.' + r.lv + '（' + r.stat + ' +' + r.pct + '%）', 'ok');
         return;
       }
@@ -998,7 +1085,7 @@ function bindGaia(){
         var r2 = gaiaCall(ZB.gaia.resetWar, []);
         if(!r2.ok){ toast(r2.msg || '清零失败', 'err'); return; }
         renderGaia();
-        try{ renderUnits(); renderRoster(); renderBrief(); }catch(e){}
+        try{ renderUnits(); renderRoster(); renderBrief(); }catch(e){ swallow('noisy', '刷新联动界面', e); }
         toast('已清零战争星轮赐福', 'ok');
       }
     });

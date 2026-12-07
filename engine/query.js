@@ -26,17 +26,22 @@
       : (clean(o.name) ? [clean(o.name)] : forcedWbs);
     let books = [];
     let entries = [];
-    for (const want of wanted) {
-      const got = await inspectBook(want);
-      if (!got.ok) {
-        if (o.strict) throw new Error(got.error);
-        // 上次选的库里有一本没了，静默退回自动探测，别把界面卡死
-        books = []; entries = [];
-        break;
+    if (wanted.length) {
+      const results = wanted.length === 1
+        ? [await inspectBook(wanted[0])]
+        : await Promise.all(wanted.map(inspectBook));
+      for (let i = 0; i < results.length; i += 1) {
+        const got = results[i];
+        if (!got.ok) {
+          if (o.strict) throw new Error(got.error);
+          // 上次选的库里有一本没了，静默退回自动探测，别把界面卡死
+          books = []; entries = [];
+          break;
+        }
+        // 书名读通了就用规范名，下次刷新不用再猜
+        books.push(clean(got.used) || wanted[i]);
+        entries = entries.concat(got.list);
       }
-      // 书名读通了就用规范名，下次刷新不用再猜
-      books.push(clean(got.used) || want);
-      entries = entries.concat(got.list);
     }
     if (!books.length) {
       const picked = await findRecruitWorldbook();
@@ -48,32 +53,23 @@
     idx = buildIndex(entries, classMapForList(books));
     if (!idx.units.length) throw new Error('世界书「' + wbName + '」里没有解析出可招募单位');
     try { writeSettings(Object.assign({}, readSettings(), { worldbooks: books.slice(), worldbook: books[0] || '' })); } catch(e){ swallow('invariant', '读写设置', e); }
+    try { recruitWbSyncSoon({}); } catch(e){ swallow('noisy', '同步招募世界书开关', e); }
     return idx;
   }
 
-  /**
-   * 拉取酒馆里的世界书清单（「选择数据库」的来源）。
-   *
-   * 只列**全局世界书**：结算校验读的是「当前全局世界书」里的单位条目，
-   * 把角色绑定书、聊天书也摆进下拉，等于让用户挑一本不该被这里读的书，
-   * 选完还会覆盖 settings.worldbook，下次启动就按那本找——越选越偏。
-   * 所以候选只取 getGlobalWorldbookNames()，取不到就给空，由界面说清楚原因。
-   *
-   * 仍然返回 all / char / chat 三项（其他调用方与诊断信息在用），
-   * 但界面只认 global，见 fillWbPick()。
-   */
   function sources() {
     const safe = fn => { try { return fn(); } catch (e) { return null; } };
     const uniq = arr => {
       const s = new Set(), o = [];
       (arr || []).forEach(x => { const v = clean(x); if (v && !s.has(v)) { s.add(v); o.push(v); } });
-      return o.sort((a, b) => a.localeCompare(b, 'zh'));
+      return o.sort(ZH_COLLATOR.compare);
     };
     const cb = safe(() => getCharWorldbookNames('current')) || {};
     const global = uniq(safe(() => getGlobalWorldbookNames()) || []);
     const books = uniq(global
       .concat(safe(() => getWorldbookNames()) || [])
       .concat(safe(() => getLorebooks()) || []));
+    const savedList = wbNameList(readSettings());
     return {
       global: global,
       char: uniq([cb.primary].concat(cb.additional || [])),
@@ -81,18 +77,12 @@
       chat: clean(safe(() => getChatWorldbookName('current'))),
       current: wbName || '',
       currentList: wbList.slice(),
-      saved: wbNameList(readSettings()).join(' + '),
-      savedList: wbNameList(readSettings()),
-      /* 当前载入的这几本是否都在全局清单里——只要有一本不在就是历史遗留（早先可以选别的书），
-         界面对它只提示、不再把它塞回候选。 */
+      saved: savedList.join(' + '),
+      savedList: savedList,
       currentIsGlobal: wbList.length > 0 && wbList.every(n => global.indexOf(n) >= 0),
     };
   }
 
-  /**
-   * 换数据库：先完整加载并解析，成功才替换现有索引，
-   * 失败则保留原索引，用户pick错书不会把界面搞死。
-   */
   async function switchWorldbook(names) {
     const wanted = Array.isArray(names)
       ? wbNameList({ worldbooks: names })
@@ -102,12 +92,13 @@
     if (same && idx) return { ok: true, meta: meta(), unchanged: true };
     const books = [];
     let entries = [];
-    for (const n of wanted) {
-      const got = await inspectBook(n);
+    const results = wanted.length === 1
+      ? [await inspectBook(wanted[0])]
+      : await Promise.all(wanted.map(inspectBook));
+    for (let i = 0; i < results.length; i += 1) {
+      const got = results[i];
       if (!got.ok) return { ok: false, error: got.error };
-      // 用真正读通的那个名字，避免用户填了带 .json / 多余空格的变体后，
-      // 下次刷新又要重新猜一遍；分类表也按这个规范名去查
-      books.push(clean(got.used) || n);
+      books.push(clean(got.used) || wanted[i]);
       entries = entries.concat(got.list);
     }
     const next = buildIndex(entries, classMapForList(books));
@@ -122,6 +113,7 @@
     lastError = null;
     retryAt = 0;
     try { writeSettings(Object.assign({}, readSettings(), { worldbooks: books.slice(), worldbook: books[0] || '' })); } catch(e){ swallow('invariant', '读写设置', e); }
+    try { recruitWbSyncSoon({}); } catch(e){ swallow('noisy', '同步招募世界书开关', e); }
     return { ok: true, meta: meta() };
   }
 
@@ -133,10 +125,6 @@
     return pending;
   }
 
-  /**
-   * 可重试的就绪探测：面板显示「空」时不该是永久死亡，
-   * 世界书晚一点绑定 / 用户后补开关 都应该能自己活过来。
-   */
   let lastError = null;
   let retryAt = 0;
   let retryGap = 2000;
@@ -160,7 +148,6 @@
     }
   }
 
-  /** 诊断信息：面板「结算校验」页和报错文案都用它 */
   function diagnose() {
     return {
       version: VERSION,
@@ -173,34 +160,17 @@
     };
   }
 
-  /**
-   * 诊断导出：把「现在这台机器上到底什么情况」压成一份可以直接贴给人的 JSON。
-   *
-   * 为什么要有它：以前出问题，用户只能说「不好使了」，我得回一堆问题去问——
-   * 是索引没加载？宿主没给能力？存档版本不对？还是某个地方悄悄吞了异常？
-   * 这些答案本来就在内存里，只是散在四处（diagnose / capabilities / lifecycle /
-   * 异常计数）。这里把它们合成一份，用户点一下导出、贴给我，就不用猜了。
-   *
-   * 只读：不触发索引重建、不写变量、不调 setExtensionPrompt。
-   * 索引没就绪时照常导出，只是 loaded 为 false —— 那本身就是有用的信息。
-   */
   function exportDiagnostics() {
     const base = diagnose();
     const caps = capabilities();
-
-    /* 存储版本：把登记表连当前值一起列出来。
-       不读实际数据（那要遍历所有变量，且可能很大），只报「这个键按第几版解读」。 */
     const stores = {};
     for (const k of Object.keys(STORE_SCHEMA)) {
       stores[k] = { ver: storeVer(k), note: STORE_SCHEMA[k].note || '' };
     }
-
     const errs = errStats();
-
     return {
       at: new Date().toISOString(),
       version: VERSION,
-      // 索引与世界书：这一块来自 diagnose，保持它原本的形状，不在这里加工
       index: {
         loaded: base.loaded,
         worldbook: base.worldbook,
@@ -209,15 +179,10 @@
         scanned: base.scanned,
         candidates: base.candidates,
       },
-      // 宿主给了什么：直接复用能力探针，避免两套口径
       host: caps,
-      // 浮窗/悬浮球现在挂着多少监听与节点：验收「开合多次不涨」靠它
       lifecycle: lifecycleStats(),
-      // 被吞掉的异常：分类计数 + 最近几条
       errors: errs,
-      // 各存储按第几版读写
       stores: stores,
-      // 一句话结论：把最可能出问题的那件事放最前面
       verdict: (function () {
         if (!base.loaded) return '索引还没就绪' + (base.lastError ? '：' + base.lastError : '（世界书可能没绑定）');
         if (!caps.context.available) return '拿不到酒馆上下文，注入与变量都走不了主路';
@@ -228,13 +193,6 @@
     };
   }
 
-  /* briefPositionVerdict 与 capabilities 一起搬去了 core/diagnostics.js。
-     这里不再保留副本：拼装后两处同名函数声明，先声明的那份会被后声明的覆盖，
-     留着只是让人以为「改这里有用」。 */
-
-  /* 检索实现搬到 catalog/search.js 了，这里留一层壳：对外仍然叫 Engine.search(opt)，
-     签名与返回结构一个字节没变。索引由这里取，实现那边只认参数、不碰 Engine 状态，
-     于是「筛选条件对不对」可以脱离一整本世界书单独验证。 */
   function search(opt) {
     return searchIndex(must(), opt);
   }
@@ -244,17 +202,17 @@
     return idx;
   }
 
-  /* ---------- 查询 ---------- */
+  /* ---------- 查询（O(1) 索引直查） ---------- */
   function meta() {
     const d = must();
+    const mc = d.metaCounts;
     return {
       version: VERSION,
       worldbook: wbName,
       worldbooks: wbList.slice(),
       unitCount: d.units.length,
-      // 只数「形制图谱里真能点开对比」的家族，和 families() 的口径保持一致
-      familyCount: d.families.filter(hasFamilyForms).length,
-      formUnitCount: d.units.filter(u => u.form !== '原版').length,
+      familyCount: mc ? mc.familyCount : d.families.filter(hasFamilyForms).length,
+      formUnitCount: mc ? mc.formUnitCount : d.units.filter(u => u.form !== '原版').length,
       ruleCount: d.rules.length,
       works: d.works,
       types: d.types,
@@ -262,18 +220,13 @@
     };
   }
 
-  /* 招募档案只列原版单位：各形制（α / 【β靛】/【γ阳】…）不进列表，
-     要看同家族的其它形制，去单位详情的 FORMS 里点。
-     o.allForms = true 时才把形制单位也吐出来（内部/测试用，面板不传）。 */
-
   function detail(i) {
     const d = must();
     const u = d.units[i];
     if (!u) throw new Error('条目不存在');
 
-    const fam = d.families.find(f => f.key === u.work + '|' + u.family);
-    // FORMS 是详情页里的形制对比表：除了名字，还带上类型/价格/战力，
-    // 不用再跳「形制图谱」那一页。
+    const fKey = u._famKey || (u.work + '|' + u.family);
+    const fam = d.byFamilyKey ? d.byFamilyKey.get(fKey) : d.families.find(f => f.key === fKey);
     const formRow = slot => {
       const x = d.units[slot];
       return {
@@ -305,6 +258,8 @@
       keysNeeded: activationKeys(u),
       content: u.content,
       imgs: u.imgs || [],
+      imgItems: Array.isArray(u.imgItems) ? u.imgItems : (u.imgs || []).map(url => ({ url: url, label: '' })),
+      skins: Array.isArray(u.skins) ? u.skins : [],
       forms: forms,
     };
   }
@@ -358,7 +313,7 @@
         bg: [cu.cry, cu.bio].filter(Boolean).join('\n\n') || '（暂无自定义背景介绍，可在「自定义单位」页补充）',
         keys: [], keysNeeded: [],
         content: fullParts.join('\n\n'),
-        imgs: [], forms: [],
+        imgs: [], imgItems: [], skins: [], forms: [],
       };
     }
     const L = readLedger();
@@ -382,13 +337,10 @@
       price: 0, basePower: 0, power: 0, powerBreakdown: null,
       baseStats: {}, stats: {}, warBonus: {}, body: '',
       bg: briefLines.join('\n'),
-      keys: [], keysNeeded: [], content: '', imgs: [], forms: [],
+      keys: [], keysNeeded: [], content: '', imgs: [], imgItems: [], skins: [], forms: [],
     };
   }
 
-  /* 「有家族的」才算形制图谱里的条目：同一基础单位至少有两条形制，
-     或者唯一那条不是原版（全书只有「马格努斯α」这种没有底版的数据缺口，
-     不放进来它就哪儿都点不到了）。其余单体单位不进图谱。 */
   function hasFamilyForms(f) {
     return f.formList.length > 1 || f.formList[0] !== '原版';
   }
@@ -398,23 +350,36 @@
     const o = opt || {};
     const kw = String(o.q || '').trim().toLowerCase();
     const work = o.work || '';
-    const pageSize = Math.max(1, Math.min(200, Number(o.pageSize) || 30));
-
-    const hits = d.families.filter(f => {
-      if (!hasFamilyForms(f)) return false;
-      if (work && f.work !== work) return false;
-      if (kw && f.tags.indexOf(kw) < 0) return false;
-      return true;
-    }).sort((a, b) => (a.price == null ? Infinity : a.price) - (b.price == null ? Infinity : b.price));
-
-    const total = hits.length;
+    const pageSize = clamp(Number(o.pageSize) || 30, 1, 200);
     const page = Math.max(0, Math.floor(Number(o.page) || 0));
-    const start = Math.min(page * pageSize, total);
+    const wantStart = page * pageSize;
+    const wantEnd = wantStart + pageSize;
 
+    const src = d.multiFamilies || d.families.filter(hasFamilyForms)
+      .sort((a, b) => (a.price == null ? Infinity : a.price) - (b.price == null ? Infinity : b.price));
+
+    let total = 0;
+    let pageFams;
+    if (!work && !kw) {
+      total = src.length;
+      const start = Math.min(wantStart, total);
+      pageFams = src.slice(start, start + pageSize);
+    } else {
+      pageFams = [];
+      for (let i = 0; i < src.length; i++) {
+        const f = src[i];
+        if (work && f.work !== work) continue;
+        if (kw && f.tags.indexOf(kw) < 0) continue;
+        if (total >= wantStart && total < wantEnd) pageFams.push(f);
+        total++;
+      }
+    }
+
+    const start = Math.min(wantStart, total);
     return {
       total: total,
       offset: start,
-      items: hits.slice(start, start + pageSize).map(f => ({
+      items: pageFams.map(f => ({
         key: f.key, name: f.name, work: f.work, price: f.price, forms: f.formList,
       })),
     };
@@ -422,7 +387,7 @@
 
   function familyByKey(key) {
     const d = must();
-    const f = d.families.find(x => x.key === key);
+    const f = d.byFamilyKey ? d.byFamilyKey.get(key) : d.families.find(x => x.key === key);
     if (!f) return null;
     return {
       key: f.key,
@@ -434,4 +399,205 @@
         return { name: u.form, type: u.type, price: u.price, power: u.power, entryIndex: i, unitName: u.name };
       }),
     };
+  }
+
+  /* ---------- 招募档案 · 世界书单位条目开关同步 ---------- */
+  let RECRUIT_WB_SYNC_T = 0;
+
+  function recruitWbAuto(v) {
+    if (v === undefined) {
+      try { return readSettings().recruitWbAuto !== false; } catch (e) { return true; }
+    }
+    try {
+      const S = readSettings();
+      S.recruitWbAuto = !!v;
+      writeSettings(S);
+    } catch (e) { swallow('invariant', '读写设置', e); }
+    return !!v;
+  }
+
+  /** 收集当前已载入单位库中按世界书分组的独立皮肤条目 uid 集合 */
+  function recruitWbSkinsByBook() {
+    const out = {};
+    if (!idx || !Array.isArray(idx.units)) return out;
+    for (let i = 0; i < idx.units.length; i += 1) {
+      const u = idx.units[i];
+      if (!u || !Array.isArray(u.skins) || !u.skins.length) continue;
+      const fallbackBook = clean(u.book || (wbList.length === 1 ? wbList[0] : ''));
+      for (let j = 0; j < u.skins.length; j += 1) {
+        const sk = u.skins[j];
+        if (!sk || sk.uid == null) continue;
+        const b = clean(sk.book || fallbackBook);
+        if (!b) continue;
+        if (!out[b]) out[b] = {};
+        out[b][sk.uid] = 1;
+      }
+    }
+    return out;
+  }
+
+  /** 收集当前已载入单位库中按世界书分组的受管条目 uid 集合（含单位本体 + 独立皮肤条目，不碰规则/章节条目） */
+  function recruitWbByBook() {
+    const out = recruitWbSkinsByBook();
+    if (!idx || !Array.isArray(idx.units)) return out;
+    for (let i = 0; i < idx.units.length; i += 1) {
+      const u = idx.units[i];
+      if (!u || u.uid == null) continue;
+      const b = clean(u.book || (wbList.length === 1 ? wbList[0] : ''));
+      if (!b) continue;
+      if (!out[b]) out[b] = {};
+      out[b][u.uid] = 1;
+    }
+    return out;
+  }
+
+  /** 收集当前聊天已招募（编制数量 > 0，含抽奖单位）以及皮肤循环当前命中的世界书条目 uid 集合 */
+  function recruitWbWanted(ledgerOverride) {
+    const out = {};
+    if (!idx || !Array.isArray(idx.units)) return out;
+    const L = ledgerOverride || readLedger();
+    const roster = (L && L.roster && typeof L.roster === 'object') ? L.roster : {};
+    const names = Object.keys(roster);
+    for (let i = 0; i < names.length; i += 1) {
+      const nm = names[i];
+      if (!(Number(roster[nm]) > 0)) continue;
+      const u = unitInIndex(idx, nm);
+      if (!u || u.uid == null) continue;
+      const b = clean(u.book || (wbList.length === 1 ? wbList[0] : ''));
+      if (!b) continue;
+      if (!out[b]) out[b] = {};
+      out[b][u.uid] = 1;
+    }
+    if (typeof skinCycleActiveUids === 'function') {
+      const activeSkins = skinCycleActiveUids();
+      const sBooks = Object.keys(activeSkins);
+      for (let i = 0; i < sBooks.length; i += 1) {
+        const b = sBooks[i];
+        const uids = Object.keys(activeSkins[b] || {});
+        if (!uids.length) continue;
+        if (!out[b]) out[b] = {};
+        for (let j = 0; j < uids.length; j += 1) out[b][uids[j]] = 1;
+      }
+    }
+    return out;
+  }
+
+  /** 写回世界书开关垫片：控制单位条目 enabled 并统一设为蓝灯常量（constant），非单位条目不动 */
+  function recruitWbWriter() {
+    if (typeof updateWorldbookWith === 'function') {
+      return async function (book, mine, want, setOn) {
+        if (typeof getWorldbook === 'function') {
+          try {
+            const cur = await getWorldbook(book);
+            if (Array.isArray(cur)) {
+              let changed = false;
+              let on = 0;
+              for (let i = 0; i < cur.length; i += 1) {
+                const e = cur[i];
+                if (!e || e.uid == null || !mine[e.uid]) continue;
+                const live = !!want[e.uid];
+                if (live) on += 1;
+                if (!!e.enabled !== live || !(e.strategy && e.strategy.type === 'constant')) {
+                  changed = true;
+                  break;
+                }
+              }
+              if (!changed) {
+                setOn(on);
+                return;
+              }
+            }
+          } catch (e) { /* 读取失败时退回常规 updateWorldbookWith */ }
+        }
+        let on = 0;
+        await updateWorldbookWith(book, function (list) {
+          on = 0;
+          return (list || []).map(function (e) {
+            if (!e || e.uid == null || !mine[e.uid]) return e;
+            const live = !!want[e.uid];
+            if (live) on += 1;
+            if (!!e.enabled === live && e.strategy && e.strategy.type === 'constant') return e;
+            return Object.assign({}, e, {
+              enabled: live,
+              strategy: Object.assign({}, e.strategy, { type: 'constant' }),
+            });
+          });
+        }, { render: 'debounced' });
+        setOn(on);
+      };
+    }
+    if (typeof setLorebookEntries === 'function') {
+      return async function (book, mine, want, setOn) {
+        const uids = Object.keys(mine);
+        const patch = uids.map(function (u) {
+          return { uid: Number(u), enabled: !!want[u], type: 'constant' };
+        });
+        await setLorebookEntries(book, patch);
+        let on = 0;
+        for (let i = 0; i < uids.length; i += 1) {
+          if (want[uids[i]]) on += 1;
+        }
+        setOn(on);
+      };
+    }
+    return null;
+  }
+
+  async function recruitWbSync(opts) {
+    const o = opts || {};
+    const auto = recruitWbAuto();
+    const skinsOnly = !!o.skinsOnly && !auto && !o.force;
+    if (!auto && !o.force && !o.skinsOnly) return { ok: false, skip: true, msg: '「招募即开世界书单位条目」未启用' };
+    const by = skinsOnly ? recruitWbSkinsByBook() : recruitWbByBook();
+    const books = Object.keys(by);
+    if (!books.length) return { ok: false, skip: true, msg: '尚未载入单位世界书，无从同步' };
+    const writer = recruitWbWriter();
+    if (!writer) return { ok: false, msg: '当前酒馆助手版本不支持写世界书（updateWorldbookWith / setLorebookEntries 均不可用）' };
+    const want = o.allOff
+      ? {}
+      : (skinsOnly
+        ? (typeof skinCycleActiveUids === 'function' ? skinCycleActiveUids() : {})
+        : recruitWbWanted(o.ledger));
+    const out = [];
+    for (let i = 0; i < books.length; i += 1) {
+      const book = books[i];
+      const mine = by[book];
+      const w = want[book] || {};
+      let on = 0;
+      try {
+        await writer(book, mine, w, function (n) { on = n; });
+        out.push({ book: book, total: Object.keys(mine).length, on: on });
+      } catch (e) {
+        out.push({ book: book, total: Object.keys(mine).length, on: 0, error: String((e && e.message) || e) });
+      }
+    }
+    const bad = out.filter(function (x) { return x.error; });
+    return {
+      ok: !bad.length,
+      books: out,
+      on: out.reduce(function (a, x) { return a + (x.on || 0); }, 0),
+      total: out.reduce(function (a, x) { return a + (x.total || 0); }, 0),
+      msg: bad.map(function (x) { return '「' + x.book + '」：' + x.error; }).join('；'),
+    };
+  }
+
+  function recruitWbSyncSoon(opts) {
+    const o = opts || {};
+    try { if (RECRUIT_WB_SYNC_T) clearTimeout(RECRUIT_WB_SYNC_T); } catch (e) { RECRUIT_WB_SYNC_T = 0; }
+    RECRUIT_WB_SYNC_T = 0;
+    const run = function () {
+      try {
+        const p = recruitWbSync(o);
+        if (p && typeof p.catch === 'function') p.catch(function (e) { swallow('noisy', '同步招募世界书开关', e); });
+      } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
+    };
+    if (o.immediate) {
+      run();
+      return { ok: true, queued: false };
+    }
+    RECRUIT_WB_SYNC_T = setTimeout(function () {
+      RECRUIT_WB_SYNC_T = 0;
+      run();
+    }, 180);
+    return { ok: true, queued: true };
   }

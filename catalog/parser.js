@@ -1,4 +1,81 @@
 /* ====================== 战力计算与条目解析 ====================== */
+const _RE_RANK_1 = /【(?:兵种层级|精英度等级|精英度|单位层级|单位评级|层级)】\s*([^\n]+)/;
+const _RE_RANK_2 = /(?:^|\n)\s*(?:兵种层级|精英度等级|精英度|单位层级|单位评级)\s*[：:]\s*([^\n]+)/;
+const _RE_BRACKET = /^\[.*\]$/;
+const _RE_RANK_SPLIT = /[（(·/\s]/;
+const _RE_RANK_NONE = /^(?:无|—|-|待定)$/;
+const _RE_WORLD = /(?:^|\n)\s*世界\s*[：:]\s*([^\n]+)/;
+const _RE_TYPE_LINE = /【单位类型】\s*([^\n]+)/;
+const _RE_TYPE_SPLIT = /[（(·/]/;
+const _RE_SUB_LEAD = /^[（(·/\s]+/;
+const _RE_SUB_TRAIL = /[）)\s]+$/;
+const _RE_ROLE = /【兵种定位】\s*([^\n]+)/;
+const _RE_PRICE = /价格[：:]?\s*([0-9][0-9,]*)/;
+const _RE_BODY = /体型数据[：:]\s*([^\n]+)/;
+const _RE_BG = /背景(?:渊源)?[：:]\s*([^\n]+)/;
+const _RE_LEGEND_RAW = /(?:^|\n)\s*图例\s*[：:]\s*([^\n]+)/;
+const _RE_SKIN_OWNER = /(?:^|\n)\s*所属角色\s*[：:]\s*([^\n]+)/;
+const _RE_OUTFIT_HEAD = /(?:^|\n)\s*代表换装索引\s*[：:]\s*(?:\r?\n|$)/;
+const _RE_OUTFIT_ITEM = /^(?:[-•·*●▪]|\d+[.、）)])\s*(.+)$/;
+const _RE_OUTFIT_NAME = /^([^：:；;]+?)(?:\s*[：:]|$)/;
+
+/** 提取条目原文里「图例：」后的原始路径（不拼前缀，供 [图例：路径] 原样输出） */
+function extractRawLegend(content) {
+  const m = _RE_LEGEND_RAW.exec(String(content || ''));
+  if (!m) return '';
+  let s = String(m[1] || '').trim();
+  s = s.replace(/^\[图例\s*[：:]\s*/i, '').replace(/\]$/, '').trim();
+  if (!s || /^(?:无|暂无|none|null|—|-)$/i.test(s)) return '';
+  return s;
+}
+
+/** 提取独立皮肤条目中的「所属角色：XXX」 */
+function extractSkinOwner(content) {
+  const m = _RE_SKIN_OWNER.exec(String(content || ''));
+  return m ? clean(m[1]) : '';
+}
+
+/** 按原文顺序提取「代表换装索引：」下的皮肤名列表 */
+function parseOutfitIndex(content) {
+  const text = String(content || '');
+  const m = _RE_OUTFIT_HEAD.exec(text);
+  if (!m) return [];
+  const lines = text.slice(m.index + m[0].length).split(/\r?\n/);
+  const out = [];
+  const seen = Object.create(null);
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i].trim();
+    if (!line) {
+      if (out.length) break;
+      continue;
+    }
+    const lm = _RE_OUTFIT_ITEM.exec(line);
+    if (!lm) break;
+    const body = lm[1].trim();
+    const cm = _RE_OUTFIT_NAME.exec(body);
+    const nm = clean(cm ? cm[1] : body);
+    if (!nm || seen[nm]) continue;
+    seen[nm] = 1;
+    out.push(nm);
+  }
+  return out;
+}
+
+let _RE_STAT_CACHE = null;
+let _RE_EXTRA_CACHE = null;
+function _getStatRegex() {
+  if (!_RE_STAT_CACHE) {
+    _RE_STAT_CACHE = new RegExp('(' + STAT_ORDER.join('|') + ')\\s*[：:]?\\s*([0-9][0-9,]*)', 'g');
+  }
+  return _RE_STAT_CACHE;
+}
+function _getExtraRegex() {
+  if (!_RE_EXTRA_CACHE) {
+    _RE_EXTRA_CACHE = new RegExp('(?:^|[\\n\\s\\u3000])(' + EXTRA_DPM_STATS.join('|') + ')\\s*[：:]\\s*([0-9][0-9,]*)', 'g');
+  }
+  return _RE_EXTRA_CACHE;
+}
+
 /**
  * 统一单体战力公式：
  *   综合战力 = 进攻分(OFF) × 生存分(DEF)
@@ -52,16 +129,15 @@ function calcUnitPower(stats) {
  * 提取单位精英度等级（常备 / 精锐 / 王牌 / 史诗 / 神话 / 灾厄 / 禁忌 / 终焉）。
  */
 function parseEliteRank(body, typeHeadRaw) {
-  const mRank = body.match(/【(?:兵种层级|精英度等级|精英度|单位层级|单位评级|层级)】\s*([^\n]+)/)
-    || body.match(/(?:^|\n)\s*(?:兵种层级|精英度等级|精英度|单位层级|单位评级)\s*[：:]\s*([^\n]+)/);
+  const mRank = _RE_RANK_1.exec(body) || _RE_RANK_2.exec(body);
   if (mRank) {
     const raw = clean(mRank[1]);
-    if (raw && !/^\[.*\]$/.test(raw)) {
+    if (raw && !_RE_BRACKET.test(raw)) {
       for (let i = ELITE_RANKS.length - 1; i >= 0; i -= 1) {
         if (raw.indexOf(ELITE_RANKS[i]) >= 0) return ELITE_RANKS[i];
       }
-      const trimmed = clean(raw.split(/[（(·/\s]/)[0] || '');
-      if (trimmed && !/^(?:无|—|-|待定)$/.test(trimmed)) return trimmed;
+      const trimmed = clean(raw.split(_RE_RANK_SPLIT)[0] || '');
+      if (trimmed && !_RE_RANK_NONE.test(trimmed)) return trimmed;
     }
   }
   if (typeHeadRaw) {
@@ -83,10 +159,10 @@ function parseUnit(content, entryName, section) {
   let hintType = '';
   let hintPrice = null;
 
-  if (DLC_RE.test(full)) {
-    const cut = full.search(DLC_RE);
-    work = clean(full.slice(0, cut));
-    full = clean(full.slice(cut).replace(DLC_RE, ''));
+  const dlcMatch = DLC_RE.exec(full);
+  if (dlcMatch) {
+    work = clean(full.slice(0, dlcMatch.index));
+    full = clean(full.slice(dlcMatch.index + dlcMatch[0].length));
   } else {
     // 书系二：条目名是「[分类：]名字---价格：N」
     const sp = splitEntryName(full);
@@ -99,15 +175,16 @@ function parseUnit(content, entryName, section) {
   }
 
   if (!work) {
-    const mWorld = body.match(/(?:^|\n)\s*世界\s*[：:]\s*([^\n]+)/);
+    const mWorld = _RE_WORLD.exec(body);
     const wRaw = mWorld ? clean(mWorld[1]) : '';
-    if (wRaw && !/^\[.*\]$/.test(wRaw)) work = wRaw;
+    if (wRaw && !_RE_BRACKET.test(wRaw)) work = wRaw;
   }
   if (!work && section) work = section;
 
   let form = '原版';
   let family = full;
-  for (const f of FORM_SUFFIXES) {
+  for (let fi = 0; fi < FORM_SUFFIXES.length; fi++) {
+    const f = FORM_SUFFIXES[fi];
     if (full.endsWith(f)) {
       form = f;
       family = clean(full.slice(0, -f.length));
@@ -115,37 +192,39 @@ function parseUnit(content, entryName, section) {
     }
   }
 
-  const mType = body.match(/【单位类型】\s*([^\n]+)/);
+  const mType = _RE_TYPE_LINE.exec(body);
   const typeRaw = mType ? clean(mType[1]) : '';
-  const typeHeadRaw = clean(typeRaw.split(/[（(·/]/)[0] || '');
+  const typeHeadRaw = typeRaw ? clean(typeRaw.split(_RE_TYPE_SPLIT)[0] || '') : '';
   const typeHead = typeHeadRaw || hintType;
   let typeSub = typeHeadRaw
-    ? clean(typeRaw.slice(typeHeadRaw.length).replace(/^[（(·/\s]+/, '').replace(/[）)\s]+$/, ''))
+    ? clean(typeRaw.slice(typeHeadRaw.length).replace(_RE_SUB_LEAD, '').replace(_RE_SUB_TRAIL, ''))
     : '';
   if (!typeSub) {
-    const mRole = body.match(/【兵种定位】\s*([^\n]+)/);
+    const mRole = _RE_ROLE.exec(body);
     const rRaw = mRole ? clean(mRole[1]) : '';
-    if (rRaw && !/^\[.*\]$/.test(rRaw)) typeSub = rRaw;
+    if (rRaw && !_RE_BRACKET.test(rRaw)) typeSub = rRaw;
   }
 
   const rank = parseEliteRank(body, typeHeadRaw);
 
-  const mPrice = body.match(/价格[：:]?\s*([0-9][0-9,]*)/);
+  const mPrice = _RE_PRICE.exec(body);
   const price = mPrice ? parseNum(mPrice[1]) : hintPrice;
 
   const stats = {};
-  const reStat = new RegExp('(' + STAT_ORDER.join('|') + ')\\s*[：:]?\\s*([0-9][0-9,]*)', 'g');
+  const reStat = _getStatRegex();
+  reStat.lastIndex = 0;
   let hit;
   while ((hit = reStat.exec(body))) {
     if (stats[hit[1]] == null) stats[hit[1]] = parseNum(hit[2]);
   }
-  const reExtra = new RegExp('(?:^|[\\n\\s\\u3000])(' + EXTRA_DPM_STATS.join('|') + ')\\s*[：:]\\s*([0-9][0-9,]*)', 'g');
+  const reExtra = _getExtraRegex();
+  reExtra.lastIndex = 0;
   while ((hit = reExtra.exec(body))) {
     if (stats[hit[1]] == null) stats[hit[1]] = parseNum(hit[2]);
   }
 
-  const mBody = body.match(/体型数据[：:]\s*([^\n]+)/);
-  const mBg = body.match(/背景(?:渊源)?[：:]\s*([^\n]+)/);
+  const mBody = _RE_BODY.exec(body);
+  const mBg = _RE_BG.exec(body);
 
   const power = calcUnitPower(stats);
 
@@ -164,5 +243,7 @@ function parseUnit(content, entryName, section) {
     bg: mBg ? clean(mBg[1]) : '',
     content: body,
     imgs: extractImages(body),
+    baseLegend: extractRawLegend(body),
+    outfitIndex: parseOutfitIndex(body),
   };
 }

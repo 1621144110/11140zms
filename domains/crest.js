@@ -179,33 +179,13 @@ function crestCleanMarks(list) {
 
 function crestRead() {
   const p = crestDefault();
-  let raw = null;
-  try { raw = getVariables({ type: 'chat' })[VAR_CREST]; } catch (e) { raw = null; }
+  const raw = getVar('chat', VAR_CREST);
   if (!raw || typeof raw !== 'object') return p;
   p.cols = crestColsKey(raw.cols);
-  const rows = Array.isArray(raw.people) ? raw.people.slice(0, CREST_PEOPLE_MAX) : [];
-  const kept = [];
-  const used = {};
-  rows.forEach(function (row) {
-    if (!row || typeof row !== 'object') return;
-    let id = clean(row.id);
-    if (!id || used[id]) {
-      let n = 1;
-      while (used['p' + n]) n += 1;
-      id = 'p' + n;
-    }
-    used[id] = 1;
-    kept.push({
-      id: id,
-      name: String(row.name == null ? '' : row.name).replace(/\s+/g, ' ').trim().slice(0, CREST_NAME_MAX),
-      marks: crestCleanMarks(row.marks),
-    });
+  return applyPeopleState(p, raw, CREST_PEOPLE_MAX, CREST_NAME_MAX, function (base, row) {
+    base.marks = crestCleanMarks(row.marks);
+    return base;
   });
-  if (kept.length) p.people = kept;
-  const act = Math.floor(Number(raw.act));
-  p.act = (act >= 0 && act < p.people.length) ? act : 0;
-  p.at = Number(raw.at) || 0;
-  return p;
 }
 
 function crestWrite(p) { setVar('chat', VAR_CREST, p); }
@@ -514,10 +494,6 @@ function crestWanted(p) {
   return out;
 }
 
-function crestWriter() {
-  /* 统一经由 customWbWriter（与 mingqiWriter 为同一套两代垫片）。 */
-  return typeof customWbWriter === 'function' ? customWbWriter() : (typeof mingqiWriter === 'function' ? mingqiWriter() : null);
-}
 
 async function crestSync(opts) {
   return customWbSyncDomain(opts, crestAuto, crestByBook, crestWanted, '淫纹');

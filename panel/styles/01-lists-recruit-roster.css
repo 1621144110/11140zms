@@ -4,19 +4,19 @@
   position:relative; overflow:hidden; cursor:pointer;
   padding:var(--sp2) var(--sp3) var(--sp2) calc(var(--sp3) + 3px);
   border:1px solid var(--card-bd, var(--line)); border-radius:var(--radius-md);
-  background:linear-gradient(180deg, rgba(var(--card-bg-rgb, var(--panel2-rgb)),.66), rgba(var(--card-bg2-rgb, var(--bg3-rgb)),.60));
+  background:linear-gradient(180deg, rgba(var(--card-bg-rgb, var(--panel2-rgb)),.66), rgba(var(--bg3-rgb),.60));
   transition:border-color .16s, background .16s, transform .16s, box-shadow .16s;
 }
 .card::before{
   content:""; position:absolute; left:0; top:8px; bottom:8px; width:3px; border-radius:0 3px 3px 0;
-  background:rgba(var(--card-acc-rgb, var(--acc-rgb)),.62); transition:.16s;
+  background:rgba(var(--acc-rgb),.62); transition:.16s;
 }
 .card:hover{
-  border-color:rgba(var(--card-acc-rgb, var(--acc-rgb)),.45); transform:translateY(-1px);
-  background:linear-gradient(180deg, rgba(var(--card-hover-rgb, var(--hover-rgb)),.82), rgba(var(--card-bg2-rgb, var(--sunk-rgb)),.86));
-  box-shadow:0 14px 30px -20px rgba(var(--card-acc-rgb, var(--acc-rgb)),.85), var(--e2);
+  border-color:rgba(var(--acc-rgb),.45); transform:translateY(-1px);
+  background:linear-gradient(180deg, rgba(var(--card-hover-rgb, var(--hover-rgb)),.82), rgba(var(--sunk-rgb),.86));
+  box-shadow:0 14px 30px -20px rgba(var(--acc-rgb),.85), var(--e2);
 }
-.card:hover::before{background:var(--card-acc, var(--acc)); box-shadow:0 0 12px var(--card-acc, var(--acc)); top:0; bottom:0}
+.card:hover::before{background:var(--acc); box-shadow:0 0 12px var(--acc); top:0; bottom:0}
 .c-top{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
 .c-name{color:var(--ink-hi); font-size:12.5px; font-weight:700; letter-spacing:.02em}
 .c-meta{color:var(--ink3); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase}
@@ -35,8 +35,8 @@
   border-left:1px solid var(--card-bd, var(--line)); color:var(--ink2);
   font-size:15px; line-height:1; background:rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.55); transition:.14s;
 }
-.card .c-add:hover{color:var(--pri-txt, var(--on-acc)); background:var(--card-acc, var(--acc)); border-left-color:var(--card-acc, var(--acc))}
-.card .c-add.in{color:var(--card-acc, var(--acc)); border-left-color:rgba(var(--card-acc-rgb, var(--acc-rgb)),.5); background:rgba(var(--card-acc-rgb, var(--acc-rgb)),.10)}
+.card .c-add:hover{color:var(--pri-txt, var(--on-acc)); background:var(--acc); border-left-color:var(--acc)}
+.card .c-add.in{color:var(--acc); border-left-color:rgba(var(--acc-rgb),.5); background:rgba(var(--acc-rgb),.10)}
 .card.has-cart{
   display:grid; grid-template-columns:minmax(0,1fr) 44px; grid-template-areas:"main add";
   align-items:stretch; padding:0;
@@ -55,20 +55,20 @@
   position:relative; display:flex; flex-direction:column; gap:2px; cursor:pointer;
   padding:8px 9px 7px 11px;
   border:1px solid var(--card-bd, var(--line)); border-radius:var(--radius-sm);
-  background:linear-gradient(180deg, rgba(var(--card-bg-rgb, var(--panel2-rgb)),.64), rgba(var(--card-bg2-rgb, var(--bg3-rgb)),.58));
+  background:linear-gradient(180deg, rgba(var(--card-bg-rgb, var(--panel2-rgb)),.64), rgba(var(--bg3-rgb),.58));
   transition:border-color .16s, background .16s, transform .16s, box-shadow .16s, opacity .16s;
 }
 .rcard::before{
   content:""; position:absolute; left:0; top:6px; bottom:6px; width:2px; border-radius:0 2px 2px 0;
-  background:rgba(var(--card-acc-rgb, var(--acc-rgb)),.62); transition:.16s;
+  background:rgba(var(--acc-rgb),.62); transition:.16s;
 }
 .rcard:hover{
-  border-color:rgba(var(--card-acc-rgb, var(--acc-rgb)),.45); transform:translateY(-1px);
-  background:linear-gradient(180deg, rgba(var(--card-hover-rgb, var(--hover-rgb)),.8), rgba(var(--card-bg2-rgb, var(--sunk-rgb)),.85));
-  box-shadow:0 12px 26px -18px rgba(var(--card-acc-rgb, var(--acc-rgb)),.85);
+  border-color:rgba(var(--acc-rgb),.45); transform:translateY(-1px);
+  background:linear-gradient(180deg, rgba(var(--card-hover-rgb, var(--hover-rgb)),.8), rgba(var(--sunk-rgb),.85));
+  box-shadow:0 12px 26px -18px rgba(var(--acc-rgb),.85);
 }
-.rcard:hover::before{background:var(--card-acc, var(--acc)); top:0; bottom:0; box-shadow:0 0 10px var(--card-acc, var(--acc))}
-.rcard:hover .rn{color:var(--card-acc, var(--acc))}
+.rcard:hover::before{background:var(--acc); top:0; bottom:0; box-shadow:0 0 10px var(--acc)}
+.rcard:hover .rn{color:var(--acc)}
 .rcard:active{cursor:grabbing}
 .rcard.dragging{opacity:.4; transform:scale(.96)}
 .rcard .rn{
@@ -87,8 +87,8 @@
   position:absolute; right:7px; top:7px; min-width:18px; height:14px; padding:0 4px;
   display:inline-flex; align-items:center; justify-content:center;
   font-family:var(--font-num); font-size:9px; font-weight:700;
-  color:var(--card-acc, var(--acc)); border:1px solid rgba(var(--card-acc-rgb, var(--acc-rgb)),.38); border-radius:999px;
-  background:rgba(var(--card-acc-rgb, var(--acc-rgb)),.10);
+  color:var(--acc); border:1px solid rgba(var(--acc-rgb),.38); border-radius:999px;
+  background:rgba(var(--acc-rgb),.10);
 }
 .rcard .ra{display:flex; gap:4px; margin-top:5px}
 .rcard .ra button{
@@ -102,18 +102,18 @@
 .rcard .ra button.dang:hover{color:#fff; background:var(--red); border-color:var(--red)}
 
 /* ---------- 军团 ---------- */
-.lg-hd{display:flex; align-items:center; gap:8px; margin-top:18px; padding-top:12px; border-top:1px solid var(--ph-bd, var(--line)); flex-wrap:wrap}
+.lg-hd{display:flex; align-items:center; gap:8px; margin-top:18px; padding-top:12px; border-top:1px solid var(--line); flex-wrap:wrap}
 .lg-hd .t{font-size:10.5px; letter-spacing:.2em; text-transform:uppercase; color:var(--ink2)}
-.lg-hd .t b{color:var(--ph-acc, var(--acc)); font-family:var(--font-num); font-size:12px; margin-left:4px}
+.lg-hd .t b{color:var(--acc); font-family:var(--font-num); font-size:12px; margin-left:4px}
 .lg-hd .dim{font-size:9.5px; letter-spacing:.06em}
 .lg-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:8px; align-items:start}
 .lgcard{
   position:relative; overflow:hidden; padding:10px 11px 10px 14px;
   border:1px solid var(--card-bd, var(--line)); border-radius:var(--radius-md);
-  background:linear-gradient(180deg, rgba(var(--card-bg-rgb, var(--panel2-rgb)),.58), rgba(var(--card-bg2-rgb, var(--sunk-rgb)),.7));
+  background:linear-gradient(180deg, rgba(var(--card-bg-rgb, var(--panel2-rgb)),.58), rgba(var(--sunk-rgb),.7));
   transition:border-color .16s, box-shadow .16s;
 }
-.lgcard::before{content:""; position:absolute; left:0; top:8px; bottom:8px; width:3px; background:rgba(var(--card-acc-rgb, var(--acc-rgb)),.62); border-radius:0 3px 3px 0}
+.lgcard::before{content:""; position:absolute; left:0; top:8px; bottom:8px; width:3px; background:rgba(var(--acc-rgb),.62); border-radius:0 3px 3px 0}
 .lgcard.ready::before{background:var(--ok); box-shadow:0 0 12px rgba(var(--ok-rgb),.5)}
 .lgcard.on{
   border-color:rgba(var(--violet-rgb),.5);
@@ -137,13 +137,13 @@
 .lgdrop{
   margin-top:6px; min-height:48px; padding:5px;
   display:flex; flex-wrap:wrap; gap:4px; align-content:flex-start;
-  border:1px dashed rgba(var(--card-acc-rgb, var(--acc-rgb)),.20); border-radius:var(--radius-sm);
+  border:1px dashed rgba(var(--acc-rgb),.20); border-radius:var(--radius-sm);
   background:rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.45); transition:.14s;
 }
 .lgdrop.over{
-  border-color:var(--card-acc, var(--acc)); border-style:solid;
-  background:rgba(var(--card-acc-rgb, var(--acc-rgb)),.12);
-  box-shadow:inset 0 0 24px -10px rgba(var(--card-acc-rgb, var(--acc-rgb)),.95);
+  border-color:var(--acc); border-style:solid;
+  background:rgba(var(--acc-rgb),.12);
+  box-shadow:inset 0 0 24px -10px rgba(var(--acc-rgb),.95);
 }
 .lgdrop .hint{color:var(--ink3); font-size:9.5px; letter-spacing:.06em; padding:3px; align-self:center}
 .lgchip{
@@ -151,8 +151,8 @@
   font-size:9.5px; color:var(--ink); white-space:nowrap; cursor:pointer; transition:border-color .14s, background .14s;
   border:1px solid var(--ctl-bd, var(--line2)); border-radius:999px; background:rgba(var(--card-bg-rgb, var(--panel2-rgb)),.85);
 }
-.lgchip:hover{border-color:rgba(var(--card-acc-rgb, var(--acc-rgb)),.55); background:rgba(var(--card-acc-rgb, var(--acc-rgb)),.12)}
-.lgchip b{font-family:var(--font-num); color:var(--card-acc, var(--acc)); font-weight:700; margin-left:1px}
+.lgchip:hover{border-color:rgba(var(--acc-rgb),.55); background:rgba(var(--acc-rgb),.12)}
+.lgchip b{font-family:var(--font-num); color:var(--acc); font-weight:700; margin-left:1px}
 .lgchip.lead{color:var(--warn); border-color:rgba(var(--warn-rgb),.5); background:rgba(var(--warn-rgb),.10)}
 .lgchip.lead b{color:var(--warn)}
 .lgchip.over{color:var(--red); border-color:rgba(var(--red-rgb),.5)}
@@ -250,9 +250,9 @@
 /* ---------- 购物车行 ---------- */
 .citem{
   display:flex; align-items:center; gap:10px; padding:8px 11px;
-  border:1px solid var(--card-bd, var(--line)); border-left:3px solid var(--card-acc, var(--acc));
+  border:1px solid var(--card-bd, var(--line)); border-left:3px solid var(--acc);
   border-radius:var(--radius-sm);
-  background:linear-gradient(180deg, rgba(var(--card-bg-rgb, var(--panel2-rgb)),.64), rgba(var(--card-bg2-rgb, var(--bg3-rgb)),.58));
+  background:linear-gradient(180deg, rgba(var(--card-bg-rgb, var(--panel2-rgb)),.64), rgba(var(--bg3-rgb),.58));
 }
 .citem.warn{border-left-color:var(--red)}
 .citem .ci-main{flex:1 1 auto; min-width:0}

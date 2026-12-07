@@ -162,19 +162,9 @@ function parseClassJson(text) {
   if (start < 0) throw new Error('没找到 JSON（要以 { 或 [ 开头）');
   const end = s.lastIndexOf(endCh);
   if (end <= start) throw new Error('JSON 不完整，缺少配对的 ' + endCh);
-  const body = s.slice(start, end + 1);
-  try {
-    return JSON.parse(body);
-  } catch (e) {
-    // 尾逗号、中文引号这些手写常见的毛病，先修一遍再试
-    const fixed = body
-      .replace(/[，,]\s*([}\]])/g, '$1')
-      .replace(/[‘’]/g, "'")
-      .replace(/[“”]/g, '"');
-    try { return JSON.parse(fixed); } catch (e2) {
-      throw new Error('这不是合法的 JSON（开头是：' + body.slice(0, 60) + '）');
-    }
-  }
+  return parseJsonBody(s.slice(start, end + 1), function (body) {
+    return '这不是合法的 JSON（开头是：' + body.slice(0, 60) + '）';
+  });
 }
 
 /**

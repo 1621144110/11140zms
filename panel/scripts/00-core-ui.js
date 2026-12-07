@@ -51,8 +51,15 @@ function uiRestore(){
 
 function toast(msg, type){
   var box = document.getElementById('toast');
+  if(!box) return;
+  if(!box.getAttribute('aria-live')){
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-live', 'polite');
+    box.setAttribute('aria-atomic', 'false');
+  }
   var el = document.createElement('div');
   el.className = 'tst ' + (type||'');
+  el.setAttribute('role', (type === 'err' || type === 'warn') ? 'alert' : 'status');
   el.textContent = msg;
   box.appendChild(el);
   setTimeout(function(){
@@ -95,9 +102,12 @@ function swallow(kind, where, e){
 /* 统一状态块（v3.7.0 的八态组件，v3.7.1 保留）。
    kind 取 loading / empty / filtered / offline / unsupported / error / ok / stale，
    只有 .state.\${kind} 这一层决定颜色，标题文字自己也要说清状态，不能只靠颜色。 */
+function klIcon(name, cls){
+  return '<svg class="kl-ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true"><use href="#kl-' + name + '"/></svg>';
+}
 var STATE_ICON = {
-  loading:'◴', empty:'◇', filtered:'◇', offline:'⚡',
-  unsupported:'⊘', error:'!', ok:'✓', stale:'◷'
+  loading:klIcon('loader-circle'), empty:klIcon('inbox'), filtered:klIcon('filter'), offline:klIcon('wifi-x'),
+  unsupported:klIcon('ban'), error:klIcon('circle-alert'), ok:klIcon('check'), stale:klIcon('clock')
 };
 var STATE_CLASS = { filtered:'warn', offline:'warn', unsupported:'warn', ok:'ok', stale:'stale' };
 function stateBlock(kind, title, desc, actionsHtml){
@@ -352,7 +362,7 @@ function dlgAsk(message, value, opt){
 /** 中心 → 页签 的映射。改信息架构只改这张表与上面的 DOM。 */
 var CENTERS = [
   { id:'recruit', panes:['p-recruit','p-cart'] },
-  { id:'economy', panes:['p-stock','p-group'] },
+  { id:'economy', panes:['p-stock','p-group','p-coupon'] },
   { id:'roster',  panes:['p-roster','p-battle'] },
   { id:'gaia',    panes:['p-gaia'] },
   { id:'system',  panes:['p-check','p-sync'] }
@@ -444,11 +454,17 @@ function showPane(paneId, opt){
   state.pane = paneId;
   uiSave();
 
+  if(paneId==='p-recruit' && !_bootedRecruit){
+    _bootedRecruit = true;
+    try{ renderClass(); }catch(e){ swallow('noisy', '刷新界面', e); }
+    try{ search(); }catch(e){ swallow('noisy', '刷新界面', e); }
+  }
   if(paneId==='p-roster') renderRoster();
   if(paneId==='p-cart') renderCart();
   if(paneId==='p-stock') renderStock();
   if(typeof closeNewsPop === 'function') closeNewsPop();
   if(paneId==='p-group') renderGroup();
+  if(paneId==='p-coupon' && typeof renderCouponPane === 'function') renderCouponPane();
   if(paneId==='p-check'){
     renderCheckIdle(); renderMetaChips(); renderBrief();
     /* 进校验页就把数据库候选填上：只在 startPanes 里填的话，
@@ -509,7 +525,7 @@ function showPane(paneId, opt){
    这里只负责：把 token 写成一份 <style>、通知引擎给悬浮窗外壳上色、
    记住选择。
    ======================================================== */
-var curThemeId = 'tactical';   // 默认外观：战术绿
+var curThemeId = 'obsidian';   // 默认外观：曜石鎏金
 
 function themeStyleEl(){
   var el = document.getElementById('zb-theme');
@@ -591,12 +607,18 @@ function bindUiPref(){
 
 function applyTheme(id, notify){
   var t = zbThemeById(id);
+  var switching = !!(notify && curThemeId && curThemeId !== t.id);
+  if(switching) document.documentElement.classList.add('zb-theme-switching');
   curThemeId = t.id;
   var scheme = (t.scheme === 'light') ? 'light' : 'dark';
   var tokens = zbThemeTokens(t, ':root');
   themeStyleEl().textContent = tokens + (t.extra ? '\n' + t.extra : '');
   document.documentElement.setAttribute('data-theme', t.id);
   document.documentElement.setAttribute('data-scheme', scheme);
+  if(switching){
+    void document.documentElement.offsetHeight;
+    requestAnimationFrame(function(){ document.documentElement.classList.remove('zb-theme-switching'); });
+  }
   var nm = document.getElementById('thmName');
   if(nm) nm.textContent = t.name;
   renderThemeMenu();
@@ -632,9 +654,7 @@ function renderThemeMenu(){
 
 function closeAppearanceMenus(){
   var tp = document.getElementById('thmPop');
-  var sp = document.getElementById('styPop');
   if(tp) tp.classList.remove('on');
-  if(sp) sp.classList.remove('on');
 }
 
 function bindTheme(){
@@ -643,8 +663,6 @@ function bindTheme(){
   if(!btn || !pop) return;
   btn.addEventListener('click', function(ev){
     ev.stopPropagation();
-    var sp = document.getElementById('styPop');
-    if(sp) sp.classList.remove('on');
     pop.classList.toggle('on');
   });
   document.addEventListener('click', function(ev){
@@ -655,93 +673,15 @@ function bindTheme(){
 bindTheme();
 applyTheme(curThemeId, false);
 bindUiPref();
-
-/* ========================================================
-   界面风格（材质层）
-   --------------------------------------------------------
-   主题决定「颜色」，风格决定「材质」。数据来自 src/styles.js
-   （build 时内联成上一段 <script>）。每套风格是一整段以
-   html[data-style="<id>"] 开头的静态 CSS，这里把它写进
-   <style id="zb-style">；默认风格的 CSS 是空串，等于把风格层关掉，
-   外观和以前完全一致。
-   风格与主题正交：玻璃可以配任何一套配色。
-   ======================================================== */
-var curStyleId = 'liquid';   // 默认材质：液态玻璃
-
-function styleStyleEl(){
-  var el = document.getElementById('zb-style');
-  if(!el){
-    el = document.createElement('style');
-    el.id = 'zb-style';
-    document.head.appendChild(el);
-  }
-  return el;
-}
-
-/**
- * 应用风格。
- * @param {string} id     风格 id
- * @param {boolean} notify 是否通知引擎（切换时为 true，启动恢复时为 false）
- */
-function applyStyle(id, notify){
-  var s = zbStyleById(id);
-  curStyleId = s.id;
-  styleStyleEl().textContent = zbStyleCss(s.id);
-  document.documentElement.setAttribute('data-style', s.id);
-  var nm = document.getElementById('styName');
-  if(nm) nm.textContent = s.name;
-  renderStyleMenu();
-  if(notify && ZB && typeof ZB.applyStyle === 'function'){
-    try{ ZB.applyStyle(s.id); }catch(e){ swallow('noisy', '应用外观', e); }
-  }
-  barPush();
-}
-
-function renderStyleMenu(){
-  var pop = document.getElementById('styPop');
-  if(!pop) return;
-  var html = '<div class="ti-hd">UI STYLE</div>';
-  for(var i=0;i<ZB_STYLES.length;i++){
-    var s = ZB_STYLES[i];
-    // 小样：玻璃是斜向高光，丝绒哑光是柔顺去框阶梯
-    var swBg = (s.id === 'liquid')
-      ? 'linear-gradient(135deg,rgba(255,255,255,.42),rgba(255,255,255,.06) 46%,rgba(var(--acc-rgb),.55))'
-      : 'linear-gradient(155deg,var(--panel2),var(--bg))';
-    var swExtra = (s.id === 'matte')
-      ? ';box-shadow:0 3px 10px rgba(0,0,0,.65);border-radius:6px'
-      : '';
-    html += '<div class="thm-item' + (s.id===curStyleId?' on':'') + '" data-style-id="' + esc(s.id) + '">'
-      + '<span class="sw"><i style="width:30px;height:20px;background:' + swBg + swExtra + '"></i></span>'
-      + '<span class="tx"><b>' + esc(s.name) + '</b><small>' + esc(s.note || s.en || '') + '</small></span>'
-      + '<span class="tick">&#10003;</span></div>';
-  }
-  pop.innerHTML = html;
-  var items = pop.querySelectorAll('.thm-item');
-  for(var j=0;j<items.length;j++){
-    items[j].addEventListener('click', function(){
-      applyStyle(this.getAttribute('data-style-id'), true);
-      document.getElementById('styPop').classList.remove('on');
-    });
-  }
-}
-
-function bindStyle(){
-  var btn = document.getElementById('styBtn');
-  var pop = document.getElementById('styPop');
-  if(!btn || !pop) return;
-  btn.addEventListener('click', function(ev){
-    ev.stopPropagation();
-    var tp = document.getElementById('thmPop');
-    if(tp) tp.classList.remove('on');
-    pop.classList.toggle('on');
+(function initLiveRegions(){
+  var t = document.getElementById('toast');
+  if(t){ t.setAttribute('role','status'); t.setAttribute('aria-live','polite'); t.setAttribute('aria-atomic','false'); }
+  ['s-match','luckyout'].forEach(function(id){
+    var el = document.getElementById(id);
+    if(el){ el.setAttribute('aria-live','polite'); el.setAttribute('aria-atomic','true'); }
   });
-  document.addEventListener('click', function(ev){
-    if(!pop.contains(ev.target) && ev.target !== btn) pop.classList.remove('on');
-  });
-}
+})();
 
-bindStyle();
-applyStyle(curStyleId, false);
 
 /* ========================================================
    2.5b 外壳顶栏的三件套（只有悬浮窗形态用得上）
@@ -786,7 +726,6 @@ function barPush(){
       type: 'state',
       payload: {
         theme: { id: curThemeId, name: barText('thmName'), scheme: (zbThemeById(curThemeId).scheme === 'light' ? 'light' : 'dark') },
-        style: { id: curStyleId, name: barText('styName') },
         money: barText('cash') || '--',
         warn: !!(box && box.classList.contains('warn'))
       }
@@ -822,7 +761,7 @@ function panelNativeFullToggle(){
     var fn = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
     if(typeof fn !== 'function') return false;
     var p = fn.call(el);
-    if(p && typeof p.catch === 'function') p.catch(function(){});
+    if(p && typeof p.catch === 'function') p.catch(function(e){ swallow('noisy', '异步动作回调', e); });
     return true;
   }catch(e){ return false; }
 }
@@ -830,8 +769,7 @@ function panelNativeFullToggle(){
 document.addEventListener('keydown', function(e){
   if(e.key !== 'Escape' && e.keyCode !== 27) return;
   var tp = document.getElementById('thmPop');
-  var sp = document.getElementById('styPop');
-  if((tp && tp.classList.contains('on')) || (sp && sp.classList.contains('on'))){
+  if(tp && tp.classList.contains('on')){
     closeAppearanceMenus();
     return;
   }
@@ -899,11 +837,31 @@ window.addEventListener('message', function(ev){
   /* 先把自己推到已知位置：菜单是 .thm-pop，靠按钮的 click 开关，
      这里点的是隐藏的原按钮，绑在上面的逻辑照常跑。 */
   if(p.cmd === 'theme'){
-    var tb = document.getElementById('thmBtn');
-    if(tb){ tb.click(); }
-  }else if(p.cmd === 'style'){
-    var sb = document.getElementById('styBtn');
-    if(sb){ sb.click(); }
+    if(p.toggle){
+      var nextId = (curThemeId === 'porcelain') ? 'obsidian' : 'porcelain';
+      applyTheme(nextId, true);
+    }else{
+      var tb = document.getElementById('thmBtn');
+      if(tb){ tb.click(); }
+    }
+  }else if(p.cmd === 'softRefresh'){
+    try{
+      if(ZB && typeof ZB.ready === 'function'){
+        refreshCash();
+        try{ syncCartBadge(); }catch(e){}
+        try{ if(typeof syncCouponBadge === 'function') syncCouponBadge(); }catch(e){}
+        if(state.pane === 'p-recruit'){
+          _bootedRecruit = true;
+          try{ renderClass(); }catch(e){}
+          try{ search(); }catch(e){}
+        }else{
+          _bootedRecruit = false;
+          showPane(state.pane);
+        }
+      }
+    }catch(e){ swallow('noisy', '软刷新面板', e); }
+    barPush();
+    return;
   }else if(p.closeMenus){
     closeAppearanceMenus();
   }
@@ -920,10 +878,27 @@ barPush();
    位置一律用 clientX/clientY，楼层形态和悬浮窗形态都成立。
    ======================================================== */
 var uTipPt = { x: 0, y: 0 };
+var imgBustMap = Object.create(null);
+
+function rememberImgBust(url, tok){
+  if(url && tok) imgBustMap[url] = tok;
+}
+
+function imgUrlWithBust(url, explicitToken){
+  if(!url) return url;
+  var tok = explicitToken || imgBustMap[url] || 0;
+  if(!tok) return url;
+  var hashAt = url.indexOf('#');
+  var base = hashAt >= 0 ? url.slice(0, hashAt) : url;
+  var hash = hashAt >= 0 ? url.slice(hashAt) : '';
+  return base + (base.indexOf('?') >= 0 ? '&' : '?') + '_r=' + tok + hash;
+}
 
 function hideUnitTip(){
   var tip = $('u-tip');
-  if(tip) tip.style.display = 'none';
+  if(!tip) return;
+  tip.style.display = 'none';
+  if(tip.classList.contains('bad')) tip.removeAttribute('data-u');
 }
 
 function placeUnitTip(){
@@ -942,8 +917,9 @@ function placeUnitTip(){
 function showUnitTip(e, card){
   var tip = $('u-tip');
   if(!tip) return;
-  var url = card.getAttribute('data-img');
-  if(!url){ hideUnitTip(); return; }
+  var rawUrl = card.getAttribute('data-img');
+  if(!rawUrl){ hideUnitTip(); return; }
+  var url = imgUrlWithBust(rawUrl);
   uTipPt = { x: e.clientX, y: e.clientY };
   if(tip.getAttribute('data-u') !== url){
     tip.setAttribute('data-u', url);
@@ -1005,7 +981,6 @@ async function boot(){
   try{
     var st0 = (typeof ZB.settings === 'function') ? ZB.settings() : null;
     applyTheme((st0 && st0.theme) || curThemeId, false);
-    applyStyle((st0 && st0.style) || curStyleId, false);
     // 升级后旧设置里存的 themeCss 可能还是上个版本的 token，对比刷新一次，让悬浮窗外壳立即同步最新调色
     var th0 = zbThemeById(curThemeId);
     var freshTok0 = zbThemeTokens(th0, ':root');
@@ -1038,20 +1013,42 @@ function waitIndexAndStart(){
   });
 }
 
+var _bootedRecruit = false;
+
 function startPanes(){
   try{ fillOptions(); }catch(e){ showIndexError({ error:'读取索引失败：' + e.message }, true); return; }
+  // 先读记忆页签，只渲染当前可见的单个页签，避免冷启动时重复渲染所有隐藏标签页（股市 SVG / 集团 / 校验 / 招募）
+  var targetPane = 'p-recruit', targetSub = 'planet', targetMod = 'cyber';
+  try{
+    var o = uiLoad();
+    if(o){
+      var p = String(o.pane || ''), el = p ? document.getElementById(p) : null;
+      if(el && el.classList && el.classList.contains('pane')) targetPane = p;
+      targetSub = o.gaiaSub === 'aug' ? 'aug' : 'planet';
+      var m = String(o.augMod || 'cyber');
+      if(UI_AUG.indexOf(m) >= 0) targetMod = m;
+    }
+  }catch(e){ swallow('noisy', '恢复界面', e); }
+  state.gaiaSub = targetSub;
+  state.augMod = targetMod;
+  _bootedRecruit = false;
   try{ refreshCash(); }catch(e){ swallow('noisy', '刷新界面', e); }
-  try{ search(); }catch(e){ swallow('noisy', '刷新界面', e); }
-  try{ aiFill(); }catch(e){ swallow('noisy', '刷新界面', e); }
-  try{ fillWbPick(false); }catch(e){ swallow('noisy', '刷新界面', e); }
-  try{ cwbEnsure(false); }catch(e){ swallow('noisy', '自动挂载个人定制世界书', e); }
-  try{ renderClass(); }catch(e){ swallow('noisy', '刷新界面', e); }
   try{ syncCartBadge(); }catch(e){ swallow('noisy', '刷新界面', e); }
-  try{ renderStock(); }catch(e){ swallow('noisy', '刷新界面', e); }
-  try{ renderGroup(); }catch(e){ swallow('noisy', '刷新界面', e); }
+  try{ if(typeof syncCouponBadge === 'function') syncCouponBadge(); }catch(e){}
   $('pager').style.display = '';
-  /* 页面都铺好了再把上次那一页摆回来：第一次进来没有存档，就停在默认的招募页。 */
-  try{ uiRestore(); }catch(e){ swallow('noisy', '恢复界面', e); }
+  try{ showPane(targetPane); }catch(e){ swallow('noisy', '恢复界面', e); }
+  if(targetPane === 'p-gaia'){
+    try{ gaiaSubSet(targetSub); }catch(e){ swallow('noisy', '恢复界面', e); }
+    if(targetSub === 'aug'){
+      try{ augModSet(targetMod); }catch(e){ swallow('noisy', '恢复界面', e); }
+    }
+  }
+  if(targetPane !== 'p-gaia' && targetPane !== 'p-check'){
+    setTimeout(function(){
+      try{ cwbEnsure(false); }catch(e){ swallow('noisy', '自动挂载个人定制世界书', e); }
+    }, 120);
+  }
+  try{ window.zbPanelReady = true; }catch(e){}
 }
 
 function showIndexError(st, fatal, noRetry){
@@ -1103,7 +1100,7 @@ function fillOptions(){
 }
 
 function refreshCash(){
-  var L = ZB.ledger();
+  var L = (ZB.ledgerQuick ? ZB.ledgerQuick() : ZB.ledger());
   $('cash').textContent = fmt(L.money);
   $('cashBox').classList.toggle('warn', L.money <= 0);
   barPush();
@@ -1125,7 +1122,7 @@ function cashPaintTop(money){
      股市终端那条路自己取。ZB.ledger() 在索引还没就绪时会抛，这时安静不动，等下一次脉冲。 */
   var m = (typeof money === 'number') ? money : null;
   if(m === null){
-    try{ m = ZB.ledger().money; }catch(e){ return; }
+    try{ m = (ZB.ledgerQuick ? ZB.ledgerQuick() : ZB.ledger()).money; }catch(e){ return; }
   }
   var tx = fmt(m);
   if(el.textContent === tx) return;

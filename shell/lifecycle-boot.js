@@ -32,6 +32,7 @@ try {
    否则会拿上一个聊天的余额和编制继续用。 */
 try {
   eventOn(tavern_events.CHAT_CHANGED, () => {
+    try { if (typeof invalidateVarCache === 'function') invalidateVarCache('chat'); } catch(e){}
     try {
       if (typeof customWbAutoMount === 'function') {
         customWbAutoMount().catch(function (e) { swallow('noisy', '自动挂载个人定制世界书', e); });
@@ -50,17 +51,24 @@ try {
     catch(e){ swallow('noisy', '同步淫纹开关', e); }
     try { if (Engine.units && Engine.units.syncSoon) Engine.units.syncSoon({}); }
     catch(e){ swallow('noisy', '同步自定义单位开关', e); }
+    try { if (Engine.play && Engine.play.syncSoon) Engine.play.syncSoon({}); }
+    catch(e){ swallow('noisy', '同步玩法开关', e); }
     try { if (Engine.gaia && Engine.gaia.wbSyncSoon) Engine.gaia.wbSyncSoon({}); }
     catch(e){ swallow('noisy', '同步星球世界书', e); }
+    try { if (Engine.recruitWb && Engine.recruitWb.syncSoon) Engine.recruitWb.syncSoon({}); }
+    catch(e){ swallow('noisy', '同步招募世界书开关', e); }
     try {
-      if (typeof cpCheckRewind === 'function') cpCheckRewind('branch');
-      if (typeof cpEnsureBaseline === 'function') cpEnsureBaseline();
+      if (typeof cpOnChatChanged === 'function') cpOnChatChanged('branch');
+      else {
+        if (typeof cpCheckRewind === 'function') cpCheckRewind('branch');
+        if (typeof cpEnsureBaseline === 'function') cpEnsureBaseline();
+      }
     } catch (e) { swallow('noisy', '分支快照检测', e); }
     try {
       const W = stWin();
       if (!W) return;
       const host = W.document.getElementById(FLOAT_ID);
-      if (host && !host.classList.contains('zb-hidden')) reloadFloat(host);
+      if (host && !host.classList.contains('zb-hidden')) softRefreshFloat(host);
       syncFab();
     } catch(e){ swallow('noisy', '取宿主上下文', e); }
   });
@@ -88,9 +96,11 @@ Engine.gun = gunApi;
 Engine.pillar = pillarApi;
 Engine.crest = crestApi;
 Engine.mingqi = mingqiApi;
+Engine.play = playApi;
 Engine.units = unitsApi;
 Engine.fx = fxApi;
 Engine.presence = presenceApi;
+Engine.coupons = couponsApi;
 Engine.checkpoints = checkpointsApi;
 
 /* ====================== 生命周期 ====================== */
@@ -99,7 +109,7 @@ $(async () => {
   ensureFab(stWin()) || revealScriptButton();
 
   const st = await Engine.ready();
-  try { if (typeof cpEnsureBaseline === 'function') cpEnsureBaseline(); } catch (e) {}
+  try { if (typeof cpEnsureBaseline === 'function') cpEnsureBaseline(); } catch (e) { swallow('noisy', '建立时光快照基线', e); }
   if (st.ok) {
     console.info('[招募书助手 ' + VERSION + '] 索引就绪：' + st.meta.unitCount + ' 条单位 / '
       + st.meta.familyCount + ' 个家族 / ' + st.meta.works.length + ' 部作品；世界书：' + st.meta.worldbook);
