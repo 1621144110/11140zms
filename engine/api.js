@@ -219,8 +219,10 @@
     skinCycle: {
       state: skinCycleState,
       enabled: skinCycleEnabled,
+      random: skinCycleRandomEnabled,
       interval: skinCycleInterval,
       set: setSkinCycleEnabled,
+      setRandom: setSkinCycleRandom,
       setInterval: setSkinCycleInterval,
       reset: resetSkinCycle,
       onGeneration: skinCycleOnGeneration,

@@ -31,6 +31,13 @@ function skinCycleEnabled() {
   try { return readSettings().skinCycle === true; } catch (e) { return false; }
 }
 
+function skinCycleRandomEnabled() {
+  try {
+    const S = readSettings();
+    return S.skinCycle === true && S.skinCycleRandom === true;
+  } catch (e) { return false; }
+}
+
 function skinCycleLastInterval() {
   try { return normSkinCycleStop(readSettings().skinCycleInterval, false); } catch (e) { return 1; }
 }
@@ -53,7 +60,10 @@ function readSkinCycle() {
         const stay = Math.max(1, Math.floor(Number(r.stay) || 1));
         const firstFloor = isFinite(Number(r.firstFloor)) ? Math.floor(Number(r.firstFloor)) : -1;
         const lastFloor = isFinite(Number(r.lastFloor)) ? Math.floor(Number(r.lastFloor)) : -1;
-        units[nm] = { met: !!r.met, idx: idx, stay: stay, firstFloor: firstFloor, lastFloor: lastFloor };
+        const bag = Array.isArray(r.bag)
+          ? r.bag.map(function (v) { return Math.floor(Number(v) || 0); }).filter(function (v, p, arr) { return v > 0 && arr.indexOf(v) === p; })
+          : [];
+        units[nm] = { met: !!r.met, idx: idx, stay: stay, firstFloor: firstFloor, lastFloor: lastFloor, bag: bag };
       });
       return { ver: 1, units: units };
     }
@@ -74,6 +84,9 @@ function writeSkinCycle(S) {
       stay: Math.max(1, Math.floor(Number(r.stay) || 1)),
       firstFloor: isFinite(Number(r.firstFloor)) ? Math.floor(Number(r.firstFloor)) : -1,
       lastFloor: isFinite(Number(r.lastFloor)) ? Math.floor(Number(r.lastFloor)) : -1,
+      bag: Array.isArray(r.bag)
+        ? r.bag.map(function (v) { return Math.floor(Number(v) || 0); }).filter(function (v, p, arr) { return v > 0 && arr.indexOf(v) === p; })
+        : [],
     };
   });
   const out = { ver: 1, units: units };
@@ -215,6 +228,45 @@ function skinCycleSyncWbSoon(opts) {
 }
 
 /** 回合推进与注入拼装（同一目标楼层重生成/Swipe 幂等不跳号） */
+/** 洗牌袋随机抽取下一套皮肤索引（1..skinCount，不放回防连抽，轮完自动重置） */
+function pickNextRandomSkinIdx(rec, skinCount) {
+  if (!(skinCount > 0)) return 0;
+  if (skinCount === 1) {
+    rec.bag = [1];
+    return 1;
+  }
+  const cur = (rec && rec.idx >= 1 && rec.idx <= skinCount) ? rec.idx : 0;
+  const rawBag = Array.isArray(rec && rec.bag) ? rec.bag : [];
+  const seen = Object.create(null);
+  const cleanBag = [];
+  for (let i = 0; i < rawBag.length; i += 1) {
+    const v = Math.floor(Number(rawBag[i]) || 0);
+    if (v >= 1 && v <= skinCount && !seen[v]) {
+      seen[v] = 1;
+      cleanBag.push(v);
+    }
+  }
+  if (cur && !seen[cur]) {
+    seen[cur] = 1;
+    cleanBag.push(cur);
+  }
+  let pool = [];
+  for (let k = 1; k <= skinCount; k += 1) {
+    if (!seen[k]) pool.push(k);
+  }
+  let nextBag = cleanBag;
+  if (!pool.length) {
+    nextBag = [];
+    for (let k = 1; k <= skinCount; k += 1) {
+      if (k !== cur) pool.push(k);
+    }
+  }
+  const next = pool[Math.floor(Math.random() * pool.length)];
+  nextBag.push(next);
+  rec.bag = nextBag;
+  return next;
+}
+
 function skinCycleAdvanceForTurn() {
   const interval = skinCycleInterval();
   if (!(interval > 0)) return { text: '', items: [] };
@@ -255,7 +307,9 @@ function skinCycleAdvanceForTurn() {
     if (targetFloor > rec.lastFloor) {
       const nextStay = curStay + 1;
       if (nextStay > interval) {
-        rec.idx = (rec.idx + 1) % cycleLen;
+        rec.idx = skinCycleRandomEnabled()
+          ? pickNextRandomSkinIdx(rec, skins.length)
+          : ((rec.idx + 1) % cycleLen);
         rec.stay = 1;
         switched = true;
       } else {
@@ -324,6 +378,7 @@ function setSkinCycleEnabled(on) {
   try {
     const S = readSettings();
     S.skinCycle = next;
+    if (!next) S.skinCycleRandom = false;
     S.skinCycleInterval = normSkinCycleStop(S.skinCycleInterval, false);
     writeSettings(S);
   } catch (e) { swallow('invariant', '保存皮肤循环开关', e); }
@@ -347,6 +402,17 @@ function setSkinCycleInterval(val) {
     writeSettings(S);
   } catch (e) { swallow('invariant', '保存皮肤循环回合数', e); }
   skinCycleSyncWbSoon({ immediate: true });
+  try { emitPanelRefresh(); } catch (e) { swallow('noisy', '刷新界面', e); }
+  return skinCycleState();
+}
+
+function setSkinCycleRandom(on) {
+  const next = skinCycleEnabled() ? !!on : false;
+  try {
+    const S = readSettings();
+    S.skinCycleRandom = S.skinCycle === true && next;
+    writeSettings(S);
+  } catch (e) { swallow('invariant', '保存随机皮肤开关', e); }
   try { emitPanelRefresh(); } catch (e) { swallow('noisy', '刷新界面', e); }
   return skinCycleState();
 }
@@ -381,6 +447,7 @@ function skinCycleState() {
   });
   return {
     enabled: enabled,
+    random: skinCycleRandomEnabled(),
     interval: interval,
     lastInterval: lastInterval,
     stops: SKIN_CYCLE_STOPS.slice(),
