@@ -727,7 +727,8 @@ html[data-scheme="light"] .augpre-c .mq-off{border-color:rgba(var(--shade-rgb, 3
 ::selection{background:rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.26); color:var(--ink-hi)}
 :focus-visible{outline:2px solid rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.55); outline-offset:1px}
 @media (prefers-reduced-motion: reduce){
-  *,*::before,*::after{animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important}
+  html{scroll-behavior:auto}
+  .dot,.srow.fav::before,.idx-live i,.pane.on,.lgm .box,.mask.on,.sheet.on,.dlg-mask,.dlg-bd,.tst,.thm-pop.on{animation:none}
 }
 
 /* ---------- 形状层：圆角全部由 token 决定，主题可整片替换 ---------- */

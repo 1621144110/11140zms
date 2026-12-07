@@ -185,6 +185,8 @@ const FLOAT_CSS = [
   '#zb-term-float[data-scheme="light"] .zb-f-bar{background-image:linear-gradient(120deg,rgba(var(--hd-bg-rgb,247,244,236),.96) 0%,rgba(var(--hd-bg2-rgb,239,234,224),.92) 60%,rgba(var(--hd-acc-rgb,41,120,102),.07) 100%)}',
   '#zb-term-float[data-scheme="light"] .zb-f-chip{background:rgba(var(--ctl-bg-rgb,255,255,255),.90);border-color:var(--ctl-bd,#cfc7b7);color:var(--txt2,#55615d)}',
   '#zb-term-float[data-scheme="light"] .zb-f-btn{color:var(--txt2,#55615d)}',
+  '@media (pointer: coarse){#zb-term-float .zb-f-btns{gap:6px}#zb-term-float .zb-f-btn{width:34px;height:34px}#zb-term-float .zb-f-btn svg{width:15px;height:15px}#zb-term-float .zb-f-grip{width:28px;height:28px}}',
+  '@media (prefers-reduced-motion: reduce){#zb-term-float .zb-f-ink-fill,#zb-term-float .zb-f-ink-knob,#zb-term-float .zb-f-ink-knob::after,#zb-term-float .zb-f-toast{transition:none}}',
 ].join('');
 
 function ensureFloatStyle(W) {
@@ -375,6 +377,7 @@ function bindDrag(W, host, handle, mode) {
       handle.removeEventListener('pointermove', move);
       handle.removeEventListener('pointerup', up);
       handle.removeEventListener('pointercancel', up);
+      handle.removeEventListener('lostpointercapture', up);
       W.removeEventListener('mousemove', move);
       W.removeEventListener('mouseup', up);
       try { handle.releasePointerCapture(ev.pointerId); } catch(e){ swallow('cap', '指针捕获', e); }
@@ -386,6 +389,7 @@ function bindDrag(W, host, handle, mode) {
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', up);
     handle.addEventListener('pointercancel', up);
+    handle.addEventListener('lostpointercapture', up);
     // 退路：pointer 事件没来（老浏览器 / 某些触屏）时，mouse 事件也能收尾
     W.addEventListener('mousemove', move);
     W.addEventListener('mouseup', up);
@@ -969,6 +973,7 @@ function bindFab(W, el) {
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
       el.removeEventListener('pointercancel', up);
+      el.removeEventListener('lostpointercapture', up);
       W.removeEventListener('mousemove', move);
       W.removeEventListener('mouseup', up);
       try { el.releasePointerCapture(ev.pointerId); } catch(e){ swallow('cap', '指针捕获', e); }
@@ -987,6 +992,7 @@ function bindFab(W, el) {
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
     W.addEventListener('mousemove', move);
     W.addEventListener('mouseup', up);
   });
