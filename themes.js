@@ -32,6 +32,7 @@ var ZB_THEMES = [
     note: '火山曜石深底 + 香槟鎏金主调 + 钛白字阶与冷铂金辅助，精密仪器质感',
     tokens: {
       // 底色阶梯
+      'font-display': '"SF Pro Display","Segoe UI Variable Display","PingFang SC","Noto Sans SC",system-ui,sans-serif',
       bg: '#0b0c10',
       bg2: '#11131a',
       bg3: '#0d0f14',
@@ -150,6 +151,7 @@ var ZB_THEMES = [
     scheme: 'light',
     note: '未漂白和纸暖白 + 宋瓷青釉主调 + 柿红点缀与墨石字阶，清雅通透',
     tokens: {
+      'font-display': '"Songti SC","Noto Serif SC","STSong","SimSun",Georgia,serif',
       bg: '#f4f1ea',
       bg2: '#faf8f3',
       bg3: '#ede8de',
