@@ -8,7 +8,6 @@
               <input type="checkbox" id="gaia-test-mode"><span>测试模式</span>
             </label>
           </div>
-          <p>统筹亚空间行星重塑工程，并集成义体、枪械、自定义单位、天柱、淫纹与名器定制模块。</p>
         </div>
         <div class="ph-act">
           <div class="gsub ph-seg" id="ga-sub">
@@ -220,11 +219,10 @@
             <span class="sp"></span>
             <span class="dim" id="ga-sec-summary">每回合自动回流 0 CE</span>
           </div>
-          <div class="note">你在「集团系统」招募的所有建筑会自动映射部署到对应行星区块，并在集团每次回合结算时自动向星球回流创生能量与遥测加成；下方还可增建专属行星设施。</div>
           <div id="ga-sectors" class="ga-sec-grid"></div>
         </div>
         <div class="wcard" style="margin-top:10px">
-          <div class="wcard-hd"><h3>建设专属行星设施</h3><span class="sp"></span><span class="dim">使用创生能量建造，最高可扩建至 Lv3</span></div>
+          <div class="wcard-hd"><h3>建设专属行星设施</h3></div>
           <div id="ga-fac-shop" class="ga-fac-grid"></div>
         </div>
       </div>
@@ -234,8 +232,7 @@
         <div class="ga-bench">
           <div class="ga-bench-l">
             <div id="ga-feed-sec" class="wcard" style="display:none">
-              <div class="wcard-hd"><h3 id="ga-feed-title">神性胎教</h3></div>
-              <div class="note" id="ga-feed-desc">第 4 纪元起可向核心融入仓库物资；结晶总数与倾向共同决定降诞伴生信物 / 星核模块的品级。</div>
+              <div class="wcard-hd"><h3 id="ga-feed-title" title="第 4 纪元起可向核心融入仓库物资；结晶总数与倾向共同决定降诞伴生信物 / 星核模块的品级">神性胎教</h3></div>
               <div class="row" style="margin-top:6px">
                 <select class="sel grow" id="ga-feed-mat" aria-label="胎教或淬炼物资" title="融入一份物资，结晶 +1"></select>
                 <input class="inp" id="ga-feed-n" type="number" min="1" step="1" placeholder="份数（空=1）" aria-label="融入份数" style="width:110px">
@@ -243,8 +240,7 @@
               </div>
             </div>
             <div id="ga-feed-locked" class="wcard">
-              <div class="wcard-hd"><h3>孕育与淬炼圣坛</h3></div>
-              <div class="note" id="ga-feed-locked-msg">抵达第 4 纪元「翠绿纪元」后开启孕育胎教 / 星核淬炼。</div>
+              <div class="wcard-hd"><h3>孕育与淬炼圣坛</h3><span class="sp"></span><span class="chip" id="ga-feed-locked-msg">第 4 纪元解锁</span></div>
             </div>
 
             <div id="ga-relic-sec" class="wcard" style="display:none;margin-top:10px">
@@ -341,8 +337,7 @@
             </div>
 
             <div id="ga-will-locked" class="wcard">
-              <div class="wcard-hd"><h3>核心意志锚点</h3></div>
-              <div class="note" id="ga-will-locked-msg">抵达第 5 纪元「盖亚纪元·灵脉构筑」后，星球意志 / 星核主脑将苏醒并开放塑形定制。</div>
+              <div class="wcard-hd"><h3>核心意志锚点</h3><span class="sp"></span><span class="chip" id="ga-will-locked-msg">第 5 纪元解锁</span></div>
             </div>
           </div>
         </div>
@@ -366,7 +361,7 @@
           </div>
           <div id="ga-wb-panel" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--line3)">
             <div class="row" style="margin-bottom:6px">
-              <span class="dim grow" style="font-size:10.5px">勾选用于常驻蓝灯同步的全局世界书（开启同步后，编制摘要会自动瘦身避免重复占 Token）；同书内的 <code>&lt;gaia_preset&gt;</code> 条目也会一并载入为可选预设。</span>
+              <span class="dim grow" style="font-size:10.5px" title="勾选用于常驻蓝灯同步的全局世界书（开启同步后，编制摘要会自动瘦身避免重复占 Token）；同书内的 <gaia_preset> 条目也会一并载入为可选预设">蓝灯同步自动瘦身摘要，并载入 <code>&lt;gaia_preset&gt;</code></span>
               <button class="btn" id="btn-ga-wb-pull" type="button">刷新列表</button>
               <button class="btn pri" id="btn-ga-wb-load" type="button">载入并同步</button>
             </div>
@@ -420,7 +415,7 @@
             <b>充能 · 创生能量</b>
             <button class="btn" id="btn-ga-charge-x">关闭</button>
           </div>
-          <div class="note" style="margin-top:6px">1 CE = 100 CR；献祭集团仓库物资按估值 ×1.5 折算，且物资名称会塑造星球倾向（科技 / 魔法 / 血肉）。</div>
+          <div class="note" style="margin-top:6px">1 CE = 100 CR · 仓库物资 ×1.5（物资名塑造星球倾向）</div>
           <div id="ga-cp-slot" class="cp-inline-slot" style="margin-top:8px"></div>
           <div class="row" style="margin-top:8px">
             <input class="inp" id="ga-cr" type="number" min="1" step="1" placeholder="要换多少 CE" style="width:140px">
@@ -730,7 +725,7 @@
         <div class="unsplit">
           <div class="unleft">
             <div class="uncard">
-              <div class="uncard-hd"><b>① 身份名片与题材原型</b><span>不限题材 · 支持一键套用或世界书预设</span></div>
+              <div class="uncard-hd"><b>① 身份名片与题材原型</b></div>
               <div class="unrow-grid">
                 <div>
                   <div class="row"><span class="unlab">单位番号</span><input class="inp grow" id="un-name" placeholder="例：圣辉银月骑士团" maxlength="28"></div>
@@ -746,8 +741,8 @@
             </div>
 
             <div class="uncard">
-              <div class="uncard-hd"><b>② 题材 · 量级 · 评级 · 定位</b><span>九维面板按评级系数与定位生成，战力走统一公式（OFF × DEF）</span></div>
-              <div style="font-size:10px;color:var(--dim);margin-bottom:4px">题材风味（影响词条推荐排序）</div>
+              <div class="uncard-hd"><b>② 题材 · 量级 · 评级 · 定位</b><span title="九维面板按评级系数与定位生成">战力 = OFF × DEF</span></div>
+              <div style="font-size:10px;color:var(--dim);margin-bottom:4px" title="影响词条推荐排序">题材风味</div>
               <div class="unchips" id="un-themes"></div>
               <div class="unrow-grid" style="margin-top:8px">
                 <div>
@@ -771,7 +766,7 @@
                 <input class="inp grow" id="un-tag-desc" placeholder="一句话机制说明（选填）" maxlength="120" style="flex:2 1 180px">
                 <button class="btn pri" id="btn-un-tag-add" type="button">添加词条</button>
               </div>
-              <div style="font-size:10px;color:var(--dim);margin-bottom:4px">精选跨题材代表词条（点选装上 / 再点卸下）</div>
+              <div style="font-size:10px;color:var(--dim);margin-bottom:4px">精选跨题材代表词条</div>
               <div class="unchips" id="un-tag-pool"></div>
               <div class="row" style="margin-top:9px;padding-top:7px;border-top:1px dashed var(--line3);flex-wrap:wrap;gap:10px">
                 <label class="dim" style="display:inline-flex;align-items:center;gap:5px;font-size:10.5px;cursor:pointer">
@@ -843,7 +838,7 @@
               <input type="checkbox" id="pil-wb-auto">选中即同步激活对应世界书条目（同步设为常驻蓝灯）</label>
             <button class="btn" id="btn-pil-wb-sync" type="button">立即同步</button>
           </div>
-          <div class="dim" style="font-size:10px;margin:4px 0 0">插件不内置天柱预设；全部规格由个人定制共用读取口载入（格式参见 docs/天柱模板.txt），同步开关仅作用于天柱条目。</div>
+          <div class="dim" style="font-size:10px;margin:4px 0 0">外置载入（格式见 docs/天柱模板.txt）· 仅同步天柱条目</div>
         </div>
 
         <div class="pil-cards">
@@ -903,11 +898,10 @@
             <button class="btn" id="btn-cr-reload" title="通过个人定制共用世界书读取口重新读取全部条目">重读世界书条目</button>
           </div>
           <div class="row" style="margin-top:6px">
-            <label class="dim" style="display:flex;align-items:center;gap:6px;font-size:10.5px;cursor:pointer;flex:1 1 auto">
+            <label class="dim" style="display:flex;align-items:center;gap:6px;font-size:10.5px;cursor:pointer;flex:1 1 auto" title="同步范围仅限淫纹条目；同世界书内的名器与写作规则条目不受影响">
               <input type="checkbox" id="cr-wb-auto">勾选即同步激活对应世界书条目（同步设为常驻蓝灯）</label>
-            <button class="btn" id="btn-cr-wb-sync">立即同步</button>
+            <button class="btn" id="btn-cr-wb-sync" title="同步范围仅限淫纹条目；同世界书内的名器与写作规则条目不受影响">立即同步</button>
           </div>
-          <div class="dim" style="font-size:10px;margin:4px 0 0">同步范围仅限淫纹条目；同世界书内的名器与写作规则条目不受影响。</div>
         </div>
 
         <div class="cr-bench">
@@ -916,22 +910,22 @@
               <label>卡片排版</label>
               <span class="seg"><button type="button" data-crcols="2" aria-pressed="true" title="每行显示两列，完整展示部位、纹样与效果描述">一行两列</button><button type="button" data-crcols="4" aria-pressed="false" title="每行显示四列，便于总览全部图纹">一行四列</button></span>
             </div>
-            <div class="gpane-hd">一、淫纹套装　<span style="opacity:.72">成组套装预设，点击可一键刻印或解除整套图纹</span></div>
+            <div class="gpane-hd">一、淫纹套装</div>
             <div class="note" id="cr-set-tip" style="margin-top:6px;display:none"></div>
             <div class="list" id="cr-set-list" style="margin-top:8px"></div>
 
-            <div class="gpane-hd">二、淫堕铭刻　<span style="opacity:.72">作用于当前选定受刻者，再次点击可解除</span></div>
+            <div class="gpane-hd">二、淫堕铭刻</div>
             <div class="note" id="cr-cat1-tip" style="margin-top:6px;display:none"></div>
             <div class="list" id="cr-cat1-list" style="margin-top:8px"></div>
 
-            <div class="gpane-hd">三、归心铭刻　<span style="opacity:.72">仅对单一生效对象触发；书库「唯美纯爱」类目归入此组</span></div>
+            <div class="gpane-hd" title="仅对单一生效对象触发；书库「唯美纯爱」类目归入此组">三、归心铭刻　<span style="opacity:.72">仅单一目标生效</span></div>
             <div class="note" id="cr-cat2-tip" style="margin-top:6px;display:none"></div>
             <div class="list" id="cr-cat2-list" style="margin-top:8px"></div>
           </div>
 
           <div class="cr-side">
             <div class="cr-side-box">
-              <div class="gpane-hd" style="margin-top:0">受刻者　<span style="opacity:.72">上限 5 名，点击条目切换当前目标</span></div>
+              <div class="gpane-hd" style="margin-top:0">受刻者</div>
               <div class="list" id="cr-people" style="margin-top:8px"></div>
               <div class="row" style="margin-top:6px">
                 <button class="btn" id="btn-cr-add" title="新增受刻者槽位（上限 5 位）">＋ 添加目标</button>
@@ -957,14 +951,14 @@
 
         <div class="mq-bench">
           <div class="mq-main">
-            <div class="gpane-hd" style="margin-top:0">名器分属　<span style="opacity:.72">按已载入世界书的类目自动展开，点击条目开启多选</span></div>
+            <div class="gpane-hd" style="margin-top:0">名器分属</div>
             <div class="note" id="mq-cat-tip" style="margin-top:6px;display:none"></div>
             <div id="mq-picks" style="margin-top:8px"></div>
           </div>
 
           <div class="mq-side">
             <div class="mq-side-box">
-              <div class="gpane-hd" style="margin-top:0">受器者　<span style="opacity:.72">上限 5 名，点击条目切换当前目标</span></div>
+              <div class="gpane-hd" style="margin-top:0">受器者</div>
               <div class="list" id="mq-people" style="margin-top:8px"></div>
               <div class="row" style="margin-top:6px">
                 <button class="btn" id="btn-mq-add" title="新增受器者槽位（上限 5 位）">＋ 添加目标</button>
