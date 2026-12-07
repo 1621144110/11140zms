@@ -713,7 +713,8 @@ function fxChartDraw(row, posList){
       var ex = Math.min(W - pr - 24, pl + step * (cs.length - 1) + step / 2);
       var ey = Math.max(pt + 12, Y(lastK.h) - 8);
       markOut.push('<circle cx="' + ex.toFixed(1) + '" cy="' + (ey - 3).toFixed(1) + '" r="3" fill="var(--warn, #f59e0b)"/>');
-      markOut.push('<text x="' + (ex + 5).toFixed(1) + '" y="' + ey.toFixed(1) + '" fill="var(--warn, #f59e0b)" font-size="9" font-weight="700" font-family="var(--font-num)">⚡' + row.events.length + '</text>');
+      markOut.push('<use href="#kl-zap" x="' + (ex + 5).toFixed(1) + '" y="' + (ey - 8).toFixed(1) + '" width="10" height="10" fill="none" stroke="var(--warn, #f59e0b)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>');
+      markOut.push('<text x="' + (ex + 16).toFixed(1) + '" y="' + ey.toFixed(1) + '" fill="var(--warn, #f59e0b)" font-size="9" font-weight="700" font-family="var(--font-num)">' + row.events.length + '</text>');
     }
   }
 

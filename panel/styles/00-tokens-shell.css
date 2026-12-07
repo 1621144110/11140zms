@@ -74,6 +74,7 @@
 
   --rail:84px;
   --navh:56px;
+  --icon-sw:1.75;
 }
 
 /* 紧凑密度 */
@@ -227,7 +228,7 @@ html.zb-float #toast{bottom:12px}
 .ctr i{display:grid; place-items:center; height:19px}
 .ctr svg{
   width:18px; height:18px; display:block; stroke:currentColor; fill:none;
-  stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; transition:transform .16s;
+  stroke-width:var(--icon-sw, 1.75); stroke-linecap:round; stroke-linejoin:round; transition:transform .16s;
 }
 .ctr:hover{
   color:var(--rail-hover-txt, var(--ink-hi));
@@ -467,3 +468,16 @@ html.zb-theme-switching *:not(.um-ink):not(.um-ink *)::after{
     font-size:max(12px, 1em);
   }
 }
+
+/* ── Keyline Icons 统一线性图标规范（圆角 stroke 版，24×24 网格） ── */
+.kl-sprite{position:absolute; width:0; height:0; overflow:hidden; pointer-events:none}
+.kl-ic{
+  width:14px; height:14px; display:inline-block; flex:0 0 auto;
+  fill:none; stroke:currentColor; stroke-width:var(--icon-sw, 1.75);
+  stroke-linecap:round; stroke-linejoin:round; pointer-events:none;
+}
+.kl-ic.kl-inline{width:13px; height:13px; margin-right:5px; vertical-align:-2px}
+.thm-btn i{display:inline-flex; align-items:center}
+.thm-btn .kl-ic{width:12px; height:12px}
+.state .st-ic .kl-ic{width:17px; height:17px}
+#ga-intro .gi-ricon .kl-ic{width:18px; height:18px}

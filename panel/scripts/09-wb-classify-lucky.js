@@ -159,7 +159,7 @@ function renderClass(){
   if(note){
     if(st.available && st.covered < st.total){
       note.style.display = '';
-      note.innerHTML = '⚠ 这本书里有 <b>' + (st.total - st.covered) + '</b> 个单位的名字不在分类结果里' +
+      note.innerHTML = klIcon('triangle-alert', 'kl-inline') + '这本书里有 <b>' + (st.total - st.covered) + '</b> 个单位的名字不在分类结果里' +
         (st.mode === 'file'
           ? '（文件里没写，先按内建作品名显示；补进文件再导入一次即可）'
           : '（可能改过书），建议重跑一次 AI 解析。') +

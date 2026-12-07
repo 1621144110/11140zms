@@ -102,9 +102,12 @@ function swallow(kind, where, e){
 /* 统一状态块（v3.7.0 的八态组件，v3.7.1 保留）。
    kind 取 loading / empty / filtered / offline / unsupported / error / ok / stale，
    只有 .state.\${kind} 这一层决定颜色，标题文字自己也要说清状态，不能只靠颜色。 */
+function klIcon(name, cls){
+  return '<svg class="kl-ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true"><use href="#kl-' + name + '"/></svg>';
+}
 var STATE_ICON = {
-  loading:'◴', empty:'◇', filtered:'◇', offline:'⚡',
-  unsupported:'⊘', error:'!', ok:'✓', stale:'◷'
+  loading:klIcon('loader-circle'), empty:klIcon('inbox'), filtered:klIcon('filter'), offline:klIcon('wifi-x'),
+  unsupported:klIcon('ban'), error:klIcon('circle-alert'), ok:klIcon('check'), stale:klIcon('clock')
 };
 var STATE_CLASS = { filtered:'warn', offline:'warn', unsupported:'warn', ok:'ok', stale:'stale' };
 function stateBlock(kind, title, desc, actionsHtml){

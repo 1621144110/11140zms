@@ -137,6 +137,7 @@ const FLOAT_CSS = [
   'border:1px solid transparent;color:var(--txt2,#98a1b3);width:24px;height:24px;line-height:1;',
   'font-size:12px;cursor:pointer;border-radius:var(--radius-sm,6px);',
   'font-family:inherit;padding:0;transition:color .15s,background .15s,border-color .15s}',
+  '#zb-term-float .zb-f-btn svg{width:13.5px;height:13.5px;display:block;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}',
   '#zb-term-float .zb-f-btn:hover{color:var(--hd-acc,var(--acc,#e2b974));border-color:rgba(var(--hd-acc-rgb,var(--acc-rgb,226,185,116)),.42);',
   'background:rgba(var(--hd-acc-rgb,var(--acc-rgb,226,185,116)),.10)}',
   '#zb-term-float .zb-f-btn:last-of-type:hover{color:var(--red,#e8636f);border-color:rgba(var(--red-rgb,232,99,111),.48);',
@@ -453,6 +454,16 @@ function floatFullDoc(host) {
   try { return host.ownerDocument; } catch (e) { return null; }
 }
 
+const KL_F_ICONS = {
+  reload: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2117 13.9407C3.071 13.3034 3 12.6527 3 12C3 7.0294 7.0294 3 12 3C14.4831 3 16.8559 4.0259 18.5568 5.8349M19.7143 3L19.2707 6.105C19.2317 6.3784 18.9784 6.5683 18.705 6.5293L15.6 6.0857M20.7883 10.0593C20.929 10.6966 21 11.3473 21 12C21 16.9706 16.9706 21 12 21C9.5169 21 7.1441 19.9741 5.4432 18.1651M4.2857 21L4.7293 17.895C4.7683 17.6216 5.0216 17.4317 5.295 17.4707L8.4 17.9143"/></svg>',
+  recenter: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 12C18 15.3137 15.3137 18 12 18C8.6863 18 6 15.3137 6 12C6 8.6863 8.6863 6 12 6C15.3137 6 18 8.6863 18 12ZM12 2L12 6M12 22L12 18M2 12L6 12M22 12L18 12"/><path d="M13.5 12C13.5 12.8284 12.8284 13.5 12 13.5C11.1716 13.5 10.5 12.8284 10.5 12C10.5 11.1716 11.1716 10.5 12 10.5C12.8284 10.5 13.5 11.1716 13.5 12Z" fill="currentColor" stroke="none"/></svg>',
+  maximize: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9L3 3.5C3 3.2239 3.2239 3 3.5 3L9 3M9 9L3.6 3.6M21 9L21 3.5C21 3.2239 20.7761 3 20.5 3L15 3M15 9L20.4 3.6M21 15L21 20.5C21 20.7761 20.7761 21 20.5 21L15 21M15 15L20.4 20.4M3 15L3 20.5C3 20.7761 3.2239 21 3.5 21L9 21M9 15L3.6 20.4"/></svg>',
+  minimize: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3L9 8.5C9 8.7761 8.7761 9 8.5 9L3 9M3 3L8.4 8.4M15 3L15 8.5C15 8.7761 15.2239 9 15.5 9L21 9M21 3L15.6 8.4M15 21L15 15.5C15 15.2239 15.2239 15 15.5 15L21 15M21 21L15.6 15.6M9 21L9 15.5C9 15.2239 8.7761 15 8.5 15L3 15M3 21L8.4 15.6"/></svg>',
+  minus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12H19"/></svg>',
+  square: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3H18C19.6569 3 21 4.34315 21 6V18C21 19.6569 19.6569 21 18 21H6C4.34315 21 3 19.6569 3 18V6C3 4.34315 4.34315 3 6 3Z"/></svg>',
+  close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7L17 17M17 7L7 17"/></svg>',
+};
+
 function floatIsFull(host) {
   const D = floatFullDoc(host);
   try { if (D && D.fullscreenElement === host) return true; } catch (e) { swallow('noisy', '读全屏状态', e); }
@@ -465,7 +476,7 @@ function floatSyncFull(host) {
   if (!btn) return;
   const on = floatIsFull(host);
   btn.classList.toggle('on', on);
-  btn.innerHTML = on ? '&#10529;' : '&#10530;';
+  btn.innerHTML = on ? KL_F_ICONS.minimize : KL_F_ICONS.maximize;
   btn.setAttribute('title', on ? '退出全屏（Esc）' : '全屏（Esc）');
   btn.setAttribute('aria-label', on ? '退出全屏' : '全屏');
   btn.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -481,7 +492,7 @@ function floatSetFull(host, want) {
     if (host.classList.contains('zb-min')) {
       host.classList.remove('zb-min');
       const mb = host.querySelector('[data-act="min"]');
-      if (mb) mb.innerHTML = '&#8211;';
+      if (mb) mb.innerHTML = KL_F_ICONS.minus;
       try { applyGeom(host, loadGeom(stWin())); } catch (e) { swallow('noisy', '展开窗口', e); }
     }
     try {
@@ -547,7 +558,7 @@ function bindBarButtons(W, host) {
       const wasMin = host.classList.contains('zb-min');
       if (!wasMin) saveGeom(host);          // 先把当前几何存住
       host.classList.toggle('zb-min', !wasMin);
-      btn.innerHTML = wasMin ? '&#8211;' : '&#9633;';
+      btn.innerHTML = wasMin ? KL_F_ICONS.minus : KL_F_ICONS.square;
       btn.setAttribute('aria-label', wasMin ? '折叠' : '展开');
       if (wasMin) applyGeom(host, loadGeom(W));
       else host.style.height = '';
@@ -640,11 +651,11 @@ function ensureFloat(W) {
     + '<i class="zb-f-dot"></i>'
     + '<span class="zb-f-title">招募终端</span>'
     + '<div class="zb-f-btns">'
-    + '<button class="zb-f-btn" type="button" data-act="reload" title="重新载入界面" aria-label="重新载入界面">&#8635;</button>'
-    + '<button class="zb-f-btn" type="button" data-act="recenter" title="回到默认位置" aria-label="回到默认位置">&#9974;</button>'
-    + '<button class="zb-f-btn" type="button" data-act="full" title="全屏（Esc）" aria-label="全屏" aria-pressed="false">&#10530;</button>'
-    + '<button class="zb-f-btn" type="button" data-act="min" title="折叠" aria-label="折叠">&#8211;</button>'
-    + '<button class="zb-f-btn" type="button" data-act="close" title="关闭" aria-label="关闭">&#10005;</button>'
+    + '<button class="zb-f-btn" type="button" data-act="reload" title="重新载入界面" aria-label="重新载入界面">' + KL_F_ICONS.reload + '</button>'
+    + '<button class="zb-f-btn" type="button" data-act="recenter" title="回到默认位置" aria-label="回到默认位置">' + KL_F_ICONS.recenter + '</button>'
+    + '<button class="zb-f-btn" type="button" data-act="full" title="全屏（Esc）" aria-label="全屏" aria-pressed="false">' + KL_F_ICONS.maximize + '</button>'
+    + '<button class="zb-f-btn" type="button" data-act="min" title="折叠" aria-label="折叠">' + KL_F_ICONS.minus + '</button>'
+    + '<button class="zb-f-btn" type="button" data-act="close" title="关闭" aria-label="关闭">' + KL_F_ICONS.close + '</button>'
     + '</div>'
     + '<div class="zb-f-tools">'
     + '<button class="zb-f-ink" type="button" data-ink="theme" role="switch" aria-checked="false" aria-label="一键切换深浅主题" title="一键切换深浅主题（曜石鎏金 ↔ 宣纸青瓷）"><span class="zb-f-ink-fill" aria-hidden="true"></span><span class="zb-f-ink-knob" aria-hidden="true"></span></button>'
@@ -1084,7 +1095,7 @@ async function openTerminal() {
     host.classList.remove('zb-min');
     // 折叠按钮的字形要跟着复位，否则展开后还显示「□」
     const minBtn = host.querySelector('[data-act="min"]');
-    if (minBtn) minBtn.innerHTML = '&#8211;';
+    if (minBtn) minBtn.innerHTML = KL_F_ICONS.minus;
   }
   applyGeom(host, loadGeom(W));
 

@@ -462,9 +462,9 @@ function renderGaiaWarWheel(s){
       + '<div class="note">' + esc(sel.desc || '') + '（仅对在役单位与自建单位生效，不改原单位库世界书）</div>'
       + '<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:2px">'
       + '<button type="button" class="btn pri" data-gawarup="' + esc(sel.id) + '" data-gawarsteps="1">'
-      + (test ? '🧪 测试 +1 级（0 耗）' : ('注能升 1 级（' + esc(gaiaNum(sel.nextCost)) + ' ' + resName + '）')) + '</button>'
+      + (test ? (klIcon('flask-conical') + '测试 +1 级（0 耗）') : ('注能升 1 级（' + esc(gaiaNum(sel.nextCost)) + ' ' + resName + '）')) + '</button>'
       + '<button type="button" class="btn" data-gawarup="' + esc(sel.id) + '" data-gawarsteps="5">'
-      + (test ? '🧪 测试 +5 级（0 耗）' : ('连升 5 级（' + esc(gaiaNum(sel.fiveCost)) + ' ' + resName + '）')) + '</button>'
+      + (test ? (klIcon('flask-conical') + '测试 +5 级（0 耗）') : ('连升 5 级（' + esc(gaiaNum(sel.fiveCost)) + ' ' + resName + '）')) + '</button>'
       + (test && (s.warTotalLv > 0) ? '<button type="button" class="btn dang" id="btn-ga-war-reset">清零星轮</button>' : '')
       + '</div>'
       + '<div class="ga-war-pills">' + pills + '</div>';
