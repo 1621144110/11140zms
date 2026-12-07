@@ -79,12 +79,12 @@ function normalizeImgUrl(raw) {
     if (!s || s.indexOf('/') < 0 || !IMG_EXT_RE.test(s)) return '';
     s = IMG_REL_BASE + s;
   }
-  if (/[ \t]/.test(s)) {
-    if (s.toLowerCase().indexOf(IMG_REL_BASE.toLowerCase()) === 0) {
-      s = s.replace(/[ \t]+/g, '_');
-    } else {
-      s = s.replace(/ /g, '%20').replace(/\t/g, '%09');
+  if (s.toLowerCase().indexOf(IMG_REL_BASE.toLowerCase()) === 0) {
+    if (/[ \t']/.test(s)) {
+      s = s.replace(/[ \t']+/g, '_');
     }
+  } else if (/[ \t]/.test(s)) {
+    s = s.replace(/ /g, '%20').replace(/\t/g, '%09');
   }
   return s;
 }
