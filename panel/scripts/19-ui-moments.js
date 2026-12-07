@@ -623,6 +623,7 @@
   function initTestModeRocker() {
     mountRockerSwitch('gaia-test-wrap', 'gaia-test-mode');
     mountRockerSwitch('skin-cycle-wrap', 'skin-cycle-mode');
+    mountRockerSwitch('skin-random-wrap', 'skin-random-mode');
   }
 
 
