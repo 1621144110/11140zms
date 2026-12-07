@@ -926,7 +926,7 @@ function showUnitTip(e, card){
     tip.classList.remove('bad');
     var n = Number(card.getAttribute('data-img-n') || 1) || 1;
     tip.innerHTML = '<div class="u-hd">' + esc(card.getAttribute('data-name') || '外观参考') + '</div>' +
-      '<img src="' + esc(url) + '" alt="外观参考" referrerpolicy="no-referrer">' +
+      '<img src="' + esc(url) + '" alt="外观参考" loading="lazy" decoding="async" referrerpolicy="no-referrer">' +
       (n > 1 ? '<div class="u-n">共 ' + n + ' 张 · 点开条目看全部</div>' : '');
     var im = tip.querySelector('img');
     if(im){

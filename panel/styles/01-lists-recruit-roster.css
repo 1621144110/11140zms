@@ -19,14 +19,14 @@
 .card:hover::before{background:var(--acc); box-shadow:0 0 12px var(--acc); top:0; bottom:0}
 .c-top{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
 .c-name{color:var(--ink-hi); font-size:12.5px; font-weight:700; letter-spacing:.02em}
-.c-meta{color:var(--ink3); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase}
+.c-meta{color:var(--ink3); font-size:11px; letter-spacing:.1em; text-transform:uppercase}
 .c-price{
   margin-left:auto; color:var(--warn); font-family:var(--font-num); font-size:12.5px; font-weight:700;
   font-variant-numeric:tabular-nums; white-space:nowrap; letter-spacing:.02em;
 }
-.c-bg{color:var(--ink2); font-size:10.5px; margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.c-bg{color:var(--ink2); font-size:11px; margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .c-imgmark{
-  flex:0 0 auto; color:var(--ink3); font-size:9px; line-height:15px; padding:0 5px; margin-left:6px;
+  flex:0 0 auto; color:var(--ink3); font-size:11px; line-height:15px; padding:0 5px; margin-left:6px;
   border:1px solid var(--card-bd, var(--line2)); border-radius:999px; letter-spacing:.06em;
 }
 /* 加入购物车：Grid 列布局，杜绝窄屏下数值区与文字重叠或被裁切 */
@@ -76,17 +76,17 @@
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
   padding-right:22px;
 }
-.rcard .rt{color:var(--ink3); font-size:9px; letter-spacing:.07em; text-transform:uppercase;
+.rcard .rt{color:var(--ink3); font-size:11px; letter-spacing:.07em; text-transform:uppercase;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .rcard .rp{color:var(--warn); font-family:var(--font-num); font-size:11px; font-weight:700;
   font-variant-numeric:tabular-nums; white-space:nowrap}
 /* 只借出一部分的行：留在这里，但标一句借走了多少 */
-.rcard .rl{font-size:9px; letter-spacing:.05em; color:var(--violet); white-space:nowrap; margin-top:1px}
+.rcard .rl{font-size:11px; letter-spacing:.05em; color:var(--violet); white-space:nowrap; margin-top:1px}
 .rcard.lent::before{background:var(--violet)}
 .rcard .rq{
   position:absolute; right:7px; top:7px; min-width:18px; height:14px; padding:0 4px;
   display:inline-flex; align-items:center; justify-content:center;
-  font-family:var(--font-num); font-size:9px; font-weight:700;
+  font-family:var(--font-num); font-size:11px; font-weight:700;
   color:var(--acc); border:1px solid rgba(var(--acc-rgb),.38); border-radius:999px;
   background:rgba(var(--acc-rgb),.10);
 }
@@ -103,9 +103,9 @@
 
 /* ---------- 军团 ---------- */
 .lg-hd{display:flex; align-items:center; gap:8px; margin-top:18px; padding-top:12px; border-top:1px solid var(--line); flex-wrap:wrap}
-.lg-hd .t{font-size:10.5px; letter-spacing:.2em; text-transform:uppercase; color:var(--ink2)}
+.lg-hd .t{font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--ink2)}
 .lg-hd .t b{color:var(--acc); font-family:var(--font-num); font-size:12px; margin-left:4px}
-.lg-hd .dim{font-size:9.5px; letter-spacing:.06em}
+.lg-hd .dim{font-size:11px; letter-spacing:.06em}
 .lg-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:8px; align-items:start}
 .lgcard{
   position:relative; overflow:hidden; padding:10px 11px 10px 14px;
@@ -130,7 +130,7 @@
 .lgcard .lh input:focus{border-color:rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.55); background:rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.85)}
 .lgcard .lh .prs-badge{order:2}
 .lgcard .lh .cnt{
-  order:4; flex:0 0 auto; font-family:var(--font-num); font-size:9px; letter-spacing:.02em;
+  order:4; flex:0 0 auto; font-family:var(--font-num); font-size:11px; letter-spacing:.02em;
   color:var(--ink2); border:1px solid var(--ctl-bd, var(--line2)); border-radius:999px; padding:2px 7px;
 }
 .lgcard .lh .cnt.ok{color:var(--ok); border-color:rgba(var(--ok-rgb),.42); background:rgba(var(--ok-rgb),.09)}
@@ -145,10 +145,10 @@
   background:rgba(var(--acc-rgb),.12);
   box-shadow:inset 0 0 24px -10px rgba(var(--acc-rgb),.95);
 }
-.lgdrop .hint{color:var(--ink3); font-size:9.5px; letter-spacing:.06em; padding:3px; align-self:center}
+.lgdrop .hint{color:var(--ink3); font-size:11px; letter-spacing:.06em; padding:3px; align-self:center}
 .lgchip{
   display:inline-flex; align-items:center; gap:3px; height:20px; padding:0 2px 0 7px;
-  font-size:9.5px; color:var(--ink); white-space:nowrap; cursor:pointer; transition:border-color .14s, background .14s;
+  font-size:11px; color:var(--ink); white-space:nowrap; cursor:pointer; transition:border-color .14s, background .14s;
   border:1px solid var(--ctl-bd, var(--line2)); border-radius:999px; background:rgba(var(--card-bg-rgb, var(--panel2-rgb)),.85);
 }
 .lgchip:hover{border-color:rgba(var(--acc-rgb),.55); background:rgba(var(--acc-rgb),.12)}
@@ -159,12 +159,12 @@
 .lgchip button{
   width:14px; height:14px; padding:0; display:inline-flex; align-items:center; justify-content:center;
   background:none; border:0; border-radius:50%; color:var(--ink3);
-  font:inherit; font-size:10px; line-height:1; cursor:pointer; transition:.12s;
+  font:inherit; font-size:11px; line-height:1; cursor:pointer; transition:.12s;
 }
 .lgchip button:hover{color:#fff; background:var(--red)}
 .lgcard .lr{display:flex; align-items:center; gap:7px; margin:8px 0 7px}
 .lgcard .lr .lbl{
-  flex:0 0 auto; font-size:10px; letter-spacing:.08em; color:var(--ink3);
+  flex:0 0 auto; font-size:11px; letter-spacing:.08em; color:var(--ink3);
 }
 .lgcard .lr .sel{
   flex:1 1 auto; min-width:0; max-width:none; height:27px; font-size:11px; padding:0 20px 0 8px;
@@ -172,7 +172,7 @@
 /* 未成建制的原因单独一行，不跟下拉抢宽度 */
 .lgcard .lgst{
   display:flex; align-items:center; gap:4px; margin:-4px 0 0 2px;
-  font-size:10px; letter-spacing:.02em; color:var(--warn);
+  font-size:11px; letter-spacing:.02em; color:var(--warn);
 }
 .lgcard .lgst::before{content:""; width:4px; height:4px; border-radius:50%; background:currentColor; opacity:.8}
 /* 指令：一句话的作战意图，改完直接写进聊天变量，摘要里原样给模型 */
@@ -183,7 +183,7 @@
 }
 .lgcard .lr .lcmd::placeholder{color:var(--ink3); letter-spacing:.02em}
 .lgcard .lr .lcmd:focus{border-color:rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.55); box-shadow:0 0 0 2px rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.12)}
-.lgcard .lh .lgx{order:3; flex:0 0 auto; height:20px; padding:0 6px; font-size:10px}
+.lgcard .lh .lgx{order:3; flex:0 0 auto; height:20px; padding:0 6px; font-size:11px}
 .lgcard .lh .lgx:hover{color:#fff; background:var(--red); border-color:var(--red)}
 /* 拖进军团先问数量：默认把编制里剩下的全给这支军团，要几个自己改。
    标题行故意不叫 .hd：悬浮窗形态有一条 html.zb-float .hd{height:0; padding:0; border:0; gap:0}
@@ -200,7 +200,7 @@
 .lgm .lh{display:flex; align-items:center; gap:9px; padding-bottom:11px; border-bottom:1px solid var(--line)}
 .lgm .lh .tag{
   flex:0 0 auto; padding:3px 8px; border:1px solid rgba(var(--pop-acc-rgb, var(--acc-rgb)),.42); border-radius:calc(var(--radius-sm) - 2px);
-  color:var(--pop-acc, var(--acc)); font-size:10px; letter-spacing:.14em; background:rgba(var(--pop-acc-rgb, var(--acc-rgb)),.10);
+  color:var(--pop-acc, var(--acc)); font-size:11px; letter-spacing:.14em; background:rgba(var(--pop-acc-rgb, var(--acc-rgb)),.10);
 }
 .lgm .lh b{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15px}
 .lgm .meta{margin:11px 0 3px; color:var(--ink3); font-size:11.5px; letter-spacing:.03em; line-height:1.55}
@@ -228,7 +228,7 @@
 .lgm .chips button:hover{color:var(--ctl-acc, var(--acc)); border-color:rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.5); background:rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.10)}
 .lgm .ft{display:flex; gap:8px}
 .lgm .ft .btn{flex:1; height:42px; font-size:13px}
-@media (max-width:520px){
+@media (max-width:560px){
   .roster-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .lg-grid{grid-template-columns:minmax(0,1fr)}
 }
@@ -250,14 +250,14 @@
 /* ---------- 购物车行 ---------- */
 .citem{
   display:flex; align-items:center; gap:10px; padding:8px 11px;
-  border:1px solid var(--card-bd, var(--line)); border-left:3px solid var(--acc);
+  border:1px solid rgba(var(--acc-rgb),.34); box-shadow:inset 0 1px 0 rgba(var(--acc-rgb),.22);
   border-radius:var(--radius-sm);
   background:linear-gradient(180deg, rgba(var(--card-bg-rgb, var(--panel2-rgb)),.64), rgba(var(--bg3-rgb),.58));
 }
-.citem.warn{border-left-color:var(--red)}
+.citem.warn{border-color:rgba(var(--red-rgb),.55); box-shadow:inset 0 1px 0 rgba(var(--red-rgb),.28)}
 .citem .ci-main{flex:1 1 auto; min-width:0}
 .citem .ci-name{color:var(--ink-hi); font-size:12.5px; font-weight:700}
-.citem .ci-meta{color:var(--ink2); font-size:10.5px; margin-top:2px}
+.citem .ci-meta{color:var(--ink2); font-size:11px; margin-top:2px}
 .citem .ci-qty{
   display:flex; align-items:center; height:26px; overflow:hidden;
   border:1px solid var(--ctl-bd, var(--line2)); border-radius:calc(var(--radius-sm) - 2px); background:var(--ctl-bg, var(--sunk));

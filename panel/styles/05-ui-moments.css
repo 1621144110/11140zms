@@ -180,7 +180,7 @@ html.zb-float .um-ink {
   text-align: center;
   font-variant-numeric: tabular-nums;
   -moz-appearance: textfield;
-  min-width: 44px;
+  min-width:44px;
   padding-left: 4px !important;
   padding-right: 4px !important;
 }
@@ -280,7 +280,7 @@ html.zb-float .um-ink {
   background: var(--pop-bg, var(--panel));
   border: 1px solid rgba(var(--red-rgb, 232, 99, 111), .48);
   color: var(--red);
-  font-size: 10.5px;
+  font-size:11px;
   letter-spacing: .04em;
   pointer-events: none;
   box-shadow: 0 10px 24px -12px rgba(var(--shade-rgb, 4, 5, 7), .7);
@@ -758,7 +758,7 @@ html.zb-float .um-ink {
   inset: 0 0 auto;
   display: flex;
   justify-content: space-between;
-  font-size: 10px;
+  font-size:11px;
   line-height: 13px;
   font-variant-numeric: tabular-nums;
   color: var(--dim);
