@@ -228,7 +228,7 @@ function attachSkinImages(units, skinCands) {
     while ((bm = _SKIN_BOUND_RE.exec(norm))) {
       if (bm.index > 0) bounds.push(bm.index);
     }
-    if (!bounds.length) continue;
+    if (!bounds.length && !cand.ownerHint) continue;
 
     let target = null;
     let cutAt = -1;
@@ -253,7 +253,27 @@ function attachSkinImages(units, skinCands) {
       const u = byName.get(ok) || byRaw.get(ok) || null;
       if (u) {
         target = u;
-        cutAt = bounds.length ? bounds[bounds.length - 1] : 0;
+        cutAt = 0;
+        if (ok) {
+          let searchFrom = 0;
+          while (searchFrom < norm.length) {
+            const pos = norm.indexOf(ok, searchFrom);
+            if (pos < 0) break;
+            const after = pos + ok.length;
+            if (after < norm.length && _SKIN_BOUND_RE.test(norm.charAt(after))) {
+              _SKIN_BOUND_RE.lastIndex = 0;
+              cutAt = after;
+              break;
+            }
+            _SKIN_BOUND_RE.lastIndex = 0;
+            searchFrom = pos + 1;
+          }
+        }
+        if (!cutAt) {
+          const lastDot = norm.lastIndexOf('·');
+          if (lastDot > 0) cutAt = lastDot;
+          else if (bounds.length) cutAt = bounds[bounds.length - 1];
+        }
       }
     }
     if (!target || cutAt < 0) continue;

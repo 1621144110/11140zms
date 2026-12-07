@@ -40,8 +40,9 @@ function isCurrencyMat(name) {
    面板只负责显示，判定和清洗都在引擎里做完。 */
 const IMG_REL_BASE = 'https://tu.you2c.cyou/file/';
 const IMG_URL_RE = /https?:\/\/[^\s"'<>，。；、！？）】」』》]+/gi;
-const IMG_URL_SPACE_RE = /https?:\/\/(?:(?!https?:\/\/)[^\r\n\u3000"'<>，。；、！？）】」』》])+?\.(?:png|jpe?g|gif|webp|bmp|avif|svg)(?:\?[^\s"'<>，。；、！？）】」』》]*)?(?:#[^\s"'<>，。；、！？）】」』》]*)?/gi;
-const IMG_REL_RE = /(?:^|[\s"'<>:：，。；、！？【】（）「」『』《》(\[])((?:\/?[^\s"'<>:：，。；、！？【】（）「」『』《》\/]+\/)+(?:(?!https?:\/\/)[^\r\n\u3000"'<>:：，。；、！？）】」』》])+?\.(?:png|jpe?g|gif|webp|bmp|avif|svg)(?:\?[^\s"'<>，。；、！？）】」』》]*)?(?:#[^\s"'<>，。；、！？）】」』》]*)?)/gi;
+const IMG_URL_SPACE_RE = /https?:\/\/(?:(?!https?:\/\/)[^\r\n\u3000"'<>，。；、）】」』》])+?\.(?:png|jpe?g|gif|webp|bmp|avif|svg)(?:\?[^\s"'<>，。；、！？）】」』》]*)?(?:#[^\s"'<>，。；、！？）】」』》]*)?/gi;
+const IMG_REL_RE = /(?:^|[\s"'<>:：，。；、！？【】（）「」『』《》(\[])((?:\/?[^\s"'<>:：，。；、！？【】（）「」『』《》\/]+\/)+(?:(?!https?:\/\/)[^\r\n\u3000"'<>:：，。；、）】」』》])+?\.(?:png|jpe?g|gif|webp|bmp|avif|svg)(?:\?[^\s"'<>，。；、！？）】」』》]*)?(?:#[^\s"'<>，。；、！？）】」』》]*)?)/gi;
+const IMG_LEGEND_LINE_RE = /(?:^|\n)\s*图例\s*[：:]\s*([^\r\n]+)/g;
 const IMG_MD_RE = /!\[[^\]]*\]\(\s*(?:<([^>\r\n]+)>|([^\r\n()]+(?:\([^)\r\n]*\)[^\r\n()]*)*))\s*\)/g;
 const IMG_HTML_RE = /<img\b[^>]*?\bsrc\s*=\s*(?:"([^"\r\n]+)"|'([^'\r\n]+)')/gi;
 const IMG_EXT_RE = /\.(?:png|jpe?g|gif|webp|bmp|avif|svg)(?:[?#]|$)/i;
@@ -115,7 +116,8 @@ function extractImages(text) {
   const hasMd = s.indexOf('![') >= 0;
   const hasHtml = s.indexOf('<img') >= 0 || s.indexOf('<IMG') >= 0;
   const hasRel = s.indexOf('/') >= 0 && IMG_HAS_EXT_RE.test(s);
-  if (!hasHttp && !hasMd && !hasHtml && !hasRel) return [];
+  const hasLegend = s.indexOf('图例') >= 0;
+  if (!hasHttp && !hasMd && !hasHtml && !hasRel && !hasLegend) return [];
   const hits = [];
   let rest = s;
   let m;
@@ -133,6 +135,19 @@ function extractImages(text) {
     while ((m = IMG_HTML_RE.exec(rest))) {
       hits.push({ idx: m.index, url: m[1] || m[2], force: true });
       rest = maskRange(rest, m.index, m[0].length);
+    }
+  }
+  // 2.5) 显式「图例：路径」整行提取：兼容文件名含空格、！、？、，、。等全角标点
+  if (hasLegend) {
+    IMG_LEGEND_LINE_RE.lastIndex = 0;
+    while ((m = IMG_LEGEND_LINE_RE.exec(rest))) {
+      let raw = String(m[1] || '').trim();
+      raw = raw.replace(/^\[图例\s*[：:]\s*/i, '').replace(/\]$/, '').trim();
+      if (raw && !/^(?:无|暂无|none|null|—|-)$/i.test(raw) && normalizeImgUrl(raw)) {
+        const off = m.index + m[0].indexOf(m[1]);
+        hits.push({ idx: off, url: raw, force: false });
+        rest = maskRange(rest, off, m[1].length);
+      }
     }
   }
   // 3) 带图片扩展名的完整裸链接：允许路径/文件名中含空格（如 Marie Rose 01.png）
