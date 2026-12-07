@@ -30,7 +30,7 @@
       <div class="stk-top-l toolbar-card" style="margin-bottom:0">
       <div class="row" style="margin-bottom:8px">
         <span class="dim" style="align-self:center;flex:none">市场模式</span>
-        <select class="sel" id="stk-mode" style="min-width:140px;flex:none" title="三档难度：只改波动、新闻真假与风控参数，不动行情和持仓"></select>
+        <select class="sel" id="stk-mode" aria-label="行情难度模式" style="min-width:140px;flex:none" title="三档难度：只改波动、新闻真假与风控参数，不动行情和持仓"></select>
         <span class="dim" id="stk-mode-blurb" style="align-self:center;min-width:0;flex:1 1 180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
       </div>
       <div class="stk-act-row">
@@ -73,7 +73,7 @@
       <div id="stk-trade" class="wcard" style="display:none;margin-top:8px">
         <div class="row">
           <select class="sel" id="tk-code" style="min-width:220px" aria-label="买卖标的"></select>
-          <input class="inp" id="tk-qty" type="number" min="1" step="1" value="100" style="width:110px" title="股数">
+          <input class="inp" id="tk-qty" aria-label="交易股数" type="number" min="1" step="1" value="100" style="width:110px" title="股数">
           <button class="btn" id="tk-buy">买</button>
           <button class="btn" id="tk-sell">卖</button>
           <button class="btn" id="tk-max" title="把现金花到买不满一股，零头会标出来">买满</button>

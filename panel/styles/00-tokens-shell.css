@@ -24,7 +24,7 @@
   --line:#252a36;  --line2:#343b4c;  --line3:#1b1f29;
 
   /* ── 文字阶梯（中性钛白） ────────────────────── */
-  --txt:#e6e9f0;   --txt2:#98a1b3;   --dim:#646e82;
+  --txt:#e6e9f0;   --txt2:#98a1b3;   --dim:#838ea3;
   --ph:#525b6e;
   --txt-hi:#f7f9fc; --on-acc:#141008;
   --ink:var(--txt);
@@ -481,3 +481,13 @@ html.zb-theme-switching *:not(.um-ink):not(.um-ink *)::after{
 .thm-btn .kl-ic{width:12px; height:12px}
 .state .st-ic .kl-ic{width:17px; height:17px}
 #ga-intro .gi-ricon .kl-ic{width:18px; height:18px}
+
+/* ── 键盘焦点环（防止表单控件 outline:none 吞掉 :focus-visible） ── */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible,
+.inp:focus-visible,
+.qty input:focus-visible,
+.c-qty input:focus-visible,
+.btn:focus-visible{
+  outline:2px solid var(--ctl-acc, var(--acc));
+  outline-offset:1px;
+}
