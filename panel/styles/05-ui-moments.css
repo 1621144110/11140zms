@@ -676,6 +676,11 @@ html.zb-float .um-ink {
   outline: 2px solid var(--acc);
   outline-offset: 2px;
 }
+.aug-test-sw.is-disabled {
+  opacity: .42;
+  cursor: not-allowed;
+  pointer-events: none;
+}
 .aug-test-sw .um-rocker {
   position: relative;
   display: inline-block;
