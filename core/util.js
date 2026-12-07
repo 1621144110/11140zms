@@ -43,6 +43,7 @@ const IMG_URL_RE = /https?:\/\/[^\s"'<>，。；、！？）】」』》]+/gi;
 const IMG_URL_SPACE_RE = /https?:\/\/(?:(?!https?:\/\/)[^\r\n\u3000"'<>，。；、）】」』》])+?\.(?:png|jpe?g|gif|webp|bmp|avif|svg)(?:\?[^\s"'<>，。；、！？）】」』》]*)?(?:#[^\s"'<>，。；、！？）】」』》]*)?/gi;
 const IMG_REL_RE = /(?:^|[\s"'<>:：，。；、！？【】（）「」『』《》(\[])((?:\/?[^\s"'<>:：，。；、！？【】（）「」『』《》\/]+\/)+(?:(?!https?:\/\/)[^\r\n\u3000"'<>:：，。；、）】」』》])+?\.(?:png|jpe?g|gif|webp|bmp|avif|svg)(?:\?[^\s"'<>，。；、！？）】」』》]*)?(?:#[^\s"'<>，。；、！？）】」』》]*)?)/gi;
 const IMG_LEGEND_LINE_RE = /(?:^|\n)\s*图例\s*[：:]\s*([^\r\n]+)/g;
+const IMG_LEGEND_SPLIT_RE = /(\.(?:png|jpe?g|gif|webp|bmp|avif|svg)(?:\?[^\s"'<>；;|、，,]*)?(?:#[^\s"'<>；;|、，,]*)?)(?:\s*[；;|、，,]\s*|\s+(?=(?:https?:\/\/|[^\s"'<>；;|、，,\/]+\/)))/gi;
 const IMG_MD_RE = /!\[[^\]]*\]\(\s*(?:<([^>\r\n]+)>|([^\r\n()]+(?:\([^)\r\n]*\)[^\r\n()]*)*))\s*\)/g;
 const IMG_HTML_RE = /<img\b[^>]*?\bsrc\s*=\s*(?:"([^"\r\n]+)"|'([^'\r\n]+)')/gi;
 const IMG_EXT_RE = /\.(?:png|jpe?g|gif|webp|bmp|avif|svg)(?:[?#]|$)/i;
@@ -141,15 +142,25 @@ function extractImages(text) {
       rest = maskRange(rest, m.index, m[0].length);
     }
   }
-  // 2.5) 显式「图例：路径」整行提取：兼容文件名含空格、！、？、，、。等全角标点
+  // 2.5) 显式「图例：路径」整行提取：兼容文件名含空格、！、？、，、。等全角标点，
+  //      并在图片扩展名后遇到 ；/; / | / 、 / ， / , 或新路径前空白时拆分为多张图
   if (hasLegend) {
     IMG_LEGEND_LINE_RE.lastIndex = 0;
     while ((m = IMG_LEGEND_LINE_RE.exec(rest))) {
       let raw = String(m[1] || '').trim();
       raw = raw.replace(/^\[图例\s*[：:]\s*/i, '').replace(/\]$/, '').trim();
-      if (raw && !/^(?:无|暂无|none|null|—|-)$/i.test(raw) && normalizeImgUrl(raw)) {
-        const off = m.index + m[0].indexOf(m[1]);
-        hits.push({ idx: off, url: raw, force: false });
+      if (!raw || /^(?:无|暂无|none|null|—|-)$/i.test(raw)) continue;
+      const parts = raw.replace(IMG_LEGEND_SPLIT_RE, '$1\n').split('\n');
+      const off = m.index + m[0].indexOf(m[1]);
+      let anyHit = false;
+      for (let pi = 0; pi < parts.length; pi += 1) {
+        const seg = String(parts[pi] || '').trim().replace(/^\[图例\s*[：:]\s*/i, '').replace(/\]$/, '').trim();
+        if (seg && normalizeImgUrl(seg)) {
+          hits.push({ idx: off + pi * 0.001, url: seg, force: false });
+          anyHit = true;
+        }
+      }
+      if (anyHit) {
         rest = maskRange(rest, off, m[1].length);
       }
     }
