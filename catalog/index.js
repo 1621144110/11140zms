@@ -193,6 +193,7 @@ const _SKIN_DOT_RE = /[·・•∙⋅﹒．.‧]/g;
 const _SKIN_BOUND_RE = /[·\-—–_/:：\s（(【\[]/g;
 const _SKIN_WRAP_RE = /^[（(【\[\s·・•∙⋅﹒．.‧＿_\-\u2014\u2013/:：]+|[）)】\]\s]+$/g;
 const _SKIN_TAIL_PRICE_RE = /[-—–_]{2,}\s*价格\s*[：:]?\s*[0-9][0-9,]*\s*$/;
+const _OUTFIT_ENTRY_TAIL_RE = /(?:[·•・\-—–_:：\s\/]|^)代表换装索引\s*$/;
 
 function _normSkinKey(s) {
   return clean(s).replace(_SKIN_DOT_RE, '·').toLowerCase();
@@ -293,10 +294,73 @@ function attachSkinImages(units, skinCands) {
   }
 }
 
+/** 将独立的「……·代表换装索引」条目归并到对应单位的 u.outfitIndex（兼容主条目内嵌与独立蓝灯关闭条目） */
+function attachOutfitIndexes(units, outfitCands) {
+  if (!outfitCands || !outfitCands.length) return;
+  const byRaw = new Map();
+  const byName = new Map();
+  for (let i = 0; i < units.length; i += 1) {
+    const u = units[i];
+    const rawBase = clean((u.rawName || '').replace(_SKIN_TAIL_PRICE_RE, ''));
+    if (rawBase) {
+      const rk = _normSkinKey(rawBase);
+      if (rk && !byRaw.has(rk)) byRaw.set(rk, u);
+    }
+    const nk = _normSkinKey(u.name || '');
+    if (nk) {
+      if (!byName.has(nk)) byName.set(nk, u);
+      else byName.set(nk, null);
+    }
+  }
+
+  for (let i = 0; i < outfitCands.length; i += 1) {
+    const cand = outfitCands[i];
+    if (!cand || !Array.isArray(cand.list) || !cand.list.length) continue;
+    let target = null;
+
+    if (cand.ownerHint) {
+      const ok = _normSkinKey(cand.ownerHint);
+      target = byName.get(ok) || byRaw.get(ok) || null;
+    }
+    if (!target && cand.name) {
+      const base = clean(cand.name.replace(_OUTFIT_ENTRY_TAIL_RE, ''));
+      const nb = _normSkinKey(base);
+      if (nb) {
+        target = byRaw.get(nb) || byName.get(nb) || null;
+        if (!target) {
+          const parts = nb.split('·').map(clean).filter(Boolean);
+          for (let pi = parts.length - 1; pi >= 0 && !target; pi -= 1) {
+            target = byName.get(parts[pi]) || byRaw.get(parts[pi]) || null;
+          }
+        }
+      }
+    }
+    if (!target) continue;
+
+    const existing = Array.isArray(target.outfitIndex) ? target.outfitIndex : [];
+    const seen = Object.create(null);
+    const merged = [];
+    for (let j = 0; j < existing.length; j += 1) {
+      const nm = clean(existing[j]);
+      if (!nm || seen[nm]) continue;
+      seen[nm] = 1;
+      merged.push(nm);
+    }
+    for (let j = 0; j < cand.list.length; j += 1) {
+      const nm = clean(cand.list[j]);
+      if (!nm || seen[nm]) continue;
+      seen[nm] = 1;
+      merged.push(nm);
+    }
+    target.outfitIndex = merged;
+  }
+}
+
 function buildIndex(entries, classMap) {
   const units = [];
   const rules = [];
   const skinCands = [];
+  const outfitCands = [];
   let curWork = '';
 
   for (const e of entries) {
@@ -307,6 +371,17 @@ function buildIndex(entries, classMap) {
       if (w) curWork = w;
       rules.push({ name: name, uid: e.uid });
       if (name && String(e.content || '').trim()) {
+        const outfitList = parseOutfitIndex(e.content);
+        if (outfitList.length || _OUTFIT_ENTRY_TAIL_RE.test(name)) {
+          if (outfitList.length) {
+            outfitCands.push({
+              name: name,
+              ownerHint: extractSkinOwner(e.content),
+              list: outfitList,
+            });
+          }
+          continue;
+        }
         const imgs = extractImages(e.content);
         const legend = extractRawLegend(e.content);
         const ownerHint = extractSkinOwner(e.content);
@@ -325,6 +400,17 @@ function buildIndex(entries, classMap) {
     const u = parseUnit(e.content, name, curWork);
     if (u.price == null) {
       if (name && String(e.content || '').trim()) {
+        const outfitList = Array.isArray(u.outfitIndex) && u.outfitIndex.length ? u.outfitIndex : parseOutfitIndex(e.content);
+        if (outfitList.length || _OUTFIT_ENTRY_TAIL_RE.test(name)) {
+          if (outfitList.length) {
+            outfitCands.push({
+              name: name,
+              ownerHint: extractSkinOwner(e.content),
+              list: outfitList,
+            });
+          }
+          continue;
+        }
         skinCands.push({
           name: name,
           uid: e.uid,
@@ -352,5 +438,6 @@ function buildIndex(entries, classMap) {
   }
 
   attachSkinImages(units, skinCands);
+  attachOutfitIndexes(units, outfitCands);
   return assemble(units, rules);
 }
