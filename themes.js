@@ -1,10 +1,11 @@
 /* ════════════════════════════════════════════════════════════════
-   主题注册表 · 三主题旗舰版（ZB_THEMES）
+   主题注册表 · 四主题旗舰版（ZB_THEMES）
    ----------------------------------------------------------------
-   · 3 套精选主题（2 深 + 1 浅）：
-       1. obsidian    — 曜石鎏金（默认深色：火山曜石 + 香槟鎏金）
-       2. porcelain   — 宣纸青瓷（清雅浅色：未漂白和纸 + 宋瓷青釉）
-       3. pixel-bloom — 像素绽放（潮玩波普：粉薄荷像素抖动外框 + 深石板大圆角暗核）
+   · 4 套精选主题（2 深 + 2 浅）：
+       1. obsidian     — 曜石鎏金（默认深色：火山曜石 + 香槟鎏金）
+       2. porcelain    — 宣纸青瓷（清雅浅色：未漂白和纸 + 宋瓷青釉）
+       3. pixel-bloom  — 像素绽放（潮玩波普：粉薄荷像素抖动外框 + 深石板大圆角暗核）
+       4. butter-hatch — 奶油手账（印刷手账：奶油黄纸面 + 胖衬线标题数字 + 墨线波浪与错位黄斑）
    · 材质系统已完全取消，所有层次、描边与光影均由基础视觉系统统一承载。
    · token 名直接对应 CSS 变量 --<name>；6 位 hex 自动派生 --<name>-rgb。
    ════════════════════════════════════════════════════════════════ */
@@ -24,6 +25,9 @@ var ZB_THEME_COMMON_CSS = [
 ].join('\n');
 
 var ZB_PB_DITHER = 'url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22216%22%20height=%22432%22%20viewBox=%220%200%2012%2024%22%20shape-rendering=%22crispEdges%22%3E%3Crect%20width=%2212%22%20height=%2224%22%20fill=%22%23FFA8D8%22/%3E%3Cpath%20fill=%22%239FF3E6%22%20d=%22M5%205h1v1h-1zM11%205h1v1h-1zM0%206h1v1h-1zM2%206h1v1h-1zM4%206h1v1h-1zM8%206h1v1h-1zM1%207h1v1h-1zM3%207h1v1h-1zM5%207h1v1h-1zM7%207h1v1h-1zM9%207h1v1h-1zM11%207h1v1h-1zM0%208h1v1h-1zM2%208h1v1h-1zM4%208h1v1h-1zM6%208h1v1h-1zM8%208h1v1h-1zM10%208h1v1h-1zM1%209h1v1h-1zM3%209h1v1h-1zM5%209h1v1h-1zM7%209h1v1h-1zM9%209h1v1h-1zM11%209h1v1h-1zM0%2010h1v1h-1zM2%2010h1v1h-1zM4%2010h1v1h-1zM6%2010h1v1h-1zM8%2010h1v1h-1zM10%2010h1v1h-1zM1%2011h1v1h-1zM3%2011h1v1h-1zM5%2011h1v1h-1zM7%2011h1v1h-1zM9%2011h1v1h-1zM11%2011h1v1h-1zM0%2012h1v1h-1zM2%2012h1v1h-1zM4%2012h1v1h-1zM6%2012h1v1h-1zM8%2012h1v1h-1zM10%2012h1v1h-1zM1%2013h1v1h-1zM3%2013h1v1h-1zM5%2013h1v1h-1zM7%2013h1v1h-1zM9%2013h1v1h-1zM11%2013h1v1h-1zM0%2014h1v1h-1zM2%2014h1v1h-1zM4%2014h1v1h-1zM6%2014h1v1h-1zM8%2014h1v1h-1zM10%2014h2v1h-2zM0%2015h6v1h-6zM7%2015h5v1h-5zM0%2016h12v8h-12z%22/%3E%3C/svg%3E")';
+
+var ZB_BH_SQUIGGLE = 'url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2212%22%20height=%226%22%20viewBox=%220%200%2012%206%22%3E%3Cpath%20d=%22M0%203.5%20Q3%201%206%203.5%20T12%203.5%22%20fill=%22none%22%20stroke=%22%23222322%22%20stroke-width=%221.5%22%20stroke-linecap=%22round%22/%3E%3C/svg%3E")';
+var ZB_BH_CHECK = 'url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2212%22%20height=%2212%22%20viewBox=%220%200%2012%2012%22%3E%3Cpath%20d=%22M2.5%206.3%20L5.0%208.8%20L9.6%203.4%22%20fill=%22none%22%20stroke=%22%23F0EAD8%22%20stroke-width=%221.9%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3C/svg%3E")';
 
 var ZB_THEMES = [
   /* ── 1. 曜石鎏金（默认深色） ───────────────────────────────── */
@@ -391,6 +395,197 @@ var ZB_THEMES = [
       'html[data-theme="pixel-bloom"] .tab[aria-selected="true"]{border-color:#ffa8d8;background:rgba(255,168,216,.16);color:#ffa8d8}',
       'html[data-theme="pixel-bloom"] .tbadge,html[data-theme="pixel-bloom"] .nbadge{background:#9ff3e6;color:#0e1114;border-color:transparent;font-weight:700}'
     ].join('\n')
+  },
+
+  /* ── 4. 奶油手账（Butter Hatch：奶油黄纸面 + 胖衬线 + 墨线波浪） ── */
+  {
+    id: 'butter-hatch',
+    name: '奶油手账',
+    en: 'Butter Hatch',
+    scheme: 'light',
+    note: '奶油黄纸面 + 胖衬线标题数字 + 墨线波浪选中态与错位奶油黄点缀，手账印刷质感',
+    tokens: {
+      'font-display': 'Georgia,"Songti SC","Noto Serif SC","STSong",serif',
+      'font-num': 'Georgia,"Songti SC","Noto Serif SC","STSong",serif',
+      // 纸面与表面阶梯（Paper / Sheet / Sticker White）
+      bg: '#F0EAD8',
+      bg2: '#F7F5EC',
+      bg3: '#EAE3CE',
+      panel: '#F7F5EC',
+      panel2: '#EFE8D4',
+      sunk: '#E7E0CA',
+      hover: '#EFE8D4',
+      'glow-bg': '#F8E098',
+      shade: '#38332C',
+      // 细线描边阶梯
+      line: '#D9D2BD',
+      line2: '#C2B99F',
+      line3: '#E3DCC8',
+      'sf-line': '#D9D2BD',
+      'sf-line2': '#C2B99F',
+      // 墨色文字阶梯
+      txt: '#222322',
+      txt2: '#696457',
+      dim: '#696457',
+      ph: '#ABA38C',
+      'txt-hi': '#222322',
+      'on-acc': '#FDFCF7',
+      // 强调与语义色（瓶绿限流、砖红仅描边/文字、高对比深琥珀替代浅奶油黄文字）
+      acc: '#218871',
+      acc2: '#9A6B16',
+      'acc-bd': '#196957',
+      butter: '#F8E098',
+      cool: '#566B7A',
+      warn: '#9A6B16',
+      'warn-fg': '#6E4B0C',
+      red: '#B4533C',
+      'red-bd': '#D8A396',
+      'red-fg': '#9A3F2B',
+      'red-fg3': '#C97A68',
+      ok: '#218871',
+      'ok-bd': '#97A59A',
+      'ok-fg': '#196957',
+      'mkt-up': '#B4533C',
+      'mkt-dn': '#218871',
+      violet: '#7C5E6D',
+      // 形状比例（Sheet 18px / Sticker 14px / Plate 8px）
+      radius: '18px',
+      'radius-md': '14px',
+      'radius-sm': '8px',
+      // 区域槽位
+      'canvas-bg': '#F0EAD8',
+      'canvas-bg2': '#F0EAD8',
+      'canvas-glow': '#F8E098',
+      'canvas-glow-a': '0',
+      'canvas-glow2': '#F8E098',
+      'canvas-glow2-a': '0',
+      'canvas-glow3': '#F8E098',
+      'canvas-glow3-a': '0',
+      'canvas-grid': '#D9D2BD',
+      'canvas-grid-a': '0',
+      'shell-bg': '#F0EAD8',
+      'shell-bg2': '#F0EAD8',
+      'shell-bd': '#D9D2BD',
+      'shell-line': '#222322',
+      'hd-bg': '#F0EAD8',
+      'hd-bg2': '#F0EAD8',
+      'hd-bg2-a': '0',
+      'hd-bd': '#D9D2BD',
+      'hd-txt': '#222322',
+      'hd-acc': '#218871',
+      'hd-acc2': '#9A6B16',
+      'hd-glow-a': '0',
+      'hd-glow2-a': '0',
+      'rail-bg': '#F0EAD8',
+      'rail-bd': '#D9D2BD',
+      'rail-txt': '#696457',
+      'rail-acc': '#222322',
+      'rail-hover-txt': '#222322',
+      'rail-act-txt': '#222322',
+      'tab-bg': '#F0EAD8',
+      'tab-bg-a': '0',
+      'tab-bd': '#D9D2BD',
+      'tab-txt': '#696457',
+      'tab-acc': '#222322',
+      'tab-act-txt': '#222322',
+      'tab-badge-bg': '#218871',
+      'tab-badge-txt': '#FDFCF7',
+      'stat-bg': '#F7F5EC',
+      'stat-bg2': '#F7F5EC',
+      'stat-bd': '#D9D2BD',
+      'stat-lbl': '#696457',
+      'stat-num': '#222322',
+      'card-bg': '#F7F5EC',
+      'card-hover': '#FDFCF7',
+      'card-bd': '#D9D2BD',
+      'ctl-bg': '#FDFCF7',
+      'ctl-bd': '#C2B99F',
+      'ctl-acc': '#222322',
+      'ctl-focus': '#222322',
+      'ctl-btn-bg': '#FDFCF7',
+      'ctl-btn-a': '1',
+      'ctl-btn-txt': '#222322',
+      'pri-bg': '#222322',
+      'pri-bg2': '#222322',
+      'pri-txt': '#F0EAD8',
+      'pop-bg': '#FDFCF7',
+      'pop-bg2': '#FDFCF7',
+      'pop-bd': '#D9D2BD',
+      'pop-acc': '#218871',
+      'viz-bg': '#F7F5EC',
+      'viz-acc': '#222322',
+      'viz-acc2': '#218871'
+    },
+    extra: ZB_THEME_COMMON_CSS + '\n' + [
+      /* 基础浅色与纯平奶油纸画布（禁渐变、禁点阵、禁纯白纯黑） */
+      'html[data-theme="butter-hatch"]{color-scheme:light;--ink:#222322;--ink-hi:#222322;--ink2:#696457;--ink3:#696457}',
+      'html[data-theme="butter-hatch"] select,html[data-theme="butter-hatch"] input[type="checkbox"],html[data-theme="butter-hatch"] input[type="radio"]{color-scheme:light}',
+      'html[data-theme="butter-hatch"] body{background:#F0EAD8}',
+      'html[data-theme="butter-hatch"] body::before,html[data-theme="butter-hatch"] .term::after{display:none}',
+      'html[data-theme="butter-hatch"] .term{background:#F0EAD8;border:1px solid #D9D2BD;border-radius:20px;box-shadow:0 10px 24px rgba(56,51,44,.14),0 1px 2px rgba(56,51,44,.06)}',
+      'html[data-theme="butter-hatch"] .hd{background:#F0EAD8;background-image:none;border-bottom:1.5px solid #222322}',
+      'html[data-theme="butter-hatch"] .dot{background:#218871;box-shadow:2.5px 1.5px 0 #F8E098}',
+
+      /* 字体三声部：粗衬线标题与数字 / 斜体副文 / 极小拉宽大写标签 */
+      'html[data-theme="butter-hatch"] .brand b,html[data-theme="butter-hatch"] .c-name,html[data-theme="butter-hatch"] .rcard .rn,html[data-theme="butter-hatch"] .lg-hd,html[data-theme="butter-hatch"] .dlg-hd,html[data-theme="butter-hatch"] .thm-item .tx b,html[data-theme="butter-hatch"] .sec,html[data-theme="butter-hatch"] .ph h2{font-family:var(--font-display);font-weight:700;letter-spacing:.01em;text-shadow:none}',
+      'html[data-theme="butter-hatch"] .c-bg,html[data-theme="butter-hatch"] .note{font-family:var(--font-display);font-style:italic;color:#696457}',
+      'html[data-theme="butter-hatch"] .statbar span,html[data-theme="butter-hatch"] .c-meta,html[data-theme="butter-hatch"] .rcard .rt,html[data-theme="butter-hatch"] .cash span{text-transform:uppercase;letter-spacing:.13em;font-weight:600;color:#696457}',
+      'html[data-theme="butter-hatch"] .cash{background:#FDFCF7;border:1.5px solid #222322;box-shadow:2.5px 2px 0 #F8E098}',
+      'html[data-theme="butter-hatch"] .cash b{font-family:var(--font-num);color:#222322;text-shadow:none}',
+      'html[data-theme="butter-hatch"] .cash.warn{border-color:#B4533C;background:#FDFCF7;box-shadow:none}',
+      'html[data-theme="butter-hatch"] .cash.warn b{color:#B4533C}',
+
+      /* 主按钮（纯墨黑胶囊 + 纸色粗衬线）与圆键风格次级按钮 */
+      'html[data-theme="butter-hatch"] .btn{background:#FDFCF7;border:1.5px solid #222322;border-radius:999px;color:#222322;font-weight:600;box-shadow:none}',
+      'html[data-theme="butter-hatch"] .btn:hover{background:#F8E098;border-color:#222322;color:#222322;box-shadow:none}',
+      'html[data-theme="butter-hatch"] .btn.caret{border-radius:50%}',
+      'html[data-theme="butter-hatch"] .btn.pri{background:#222322;border:1.5px solid #222322;border-radius:999px;color:#F0EAD8;font-family:var(--font-display);font-weight:700;box-shadow:none}',
+      'html[data-theme="butter-hatch"] .btn.pri:hover{background:#38332C;border-color:#222322;color:#F0EAD8;filter:none;box-shadow:2.5px 2px 0 #F8E098}',
+      'html[data-theme="butter-hatch"] .btn.dang,html[data-theme="butter-hatch"] .btn.danger{background:#FDFCF7;color:#B4533C;border:1.5px solid #B4533C}',
+      'html[data-theme="butter-hatch"] .btn.dang:hover,html[data-theme="butter-hatch"] .btn.danger:hover{background:#F7F5EC;color:#9A3F2B;border-color:#9A3F2B}',
+      'html[data-theme="butter-hatch"] .btn.sel{background:#F8E098;border-color:#222322;color:#222322}',
+
+      /* 墨线波浪选中态（Squiggle）：隐藏填充滑块，Tab 与侧轨均以波浪线和错位黄斑标识选中 */
+      'html[data-theme="butter-hatch"] .subnav .subg .um-tab-leaf{display:none !important;opacity:0 !important}',
+      'html[data-theme="butter-hatch"] .tab{background:transparent;border:0;border-radius:0;padding:5px 4px 8px;margin-right:10px;font-family:var(--font-display);font-style:italic;font-size:13px;color:#696457;box-shadow:none}',
+      'html[data-theme="butter-hatch"] .tab:hover{background:transparent;color:#222322}',
+      'html[data-theme="butter-hatch"] .tab[aria-selected="true"]{background:transparent;border:0;box-shadow:none;color:#222322;font-style:normal;font-weight:700;background-image:' + ZB_BH_SQUIGGLE + ';background-repeat:repeat-x;background-position:left bottom;background-size:12px 6px}',
+      'html[data-theme="butter-hatch"] .tbadge.has,html[data-theme="butter-hatch"] .btn.pill .nbadge{background:#218871;color:#FDFCF7;border-color:transparent}',
+      'html[data-theme="butter-hatch"] .tabs{background:#F0EAD8;border-right:1px solid #D9D2BD}',
+      'html[data-theme="butter-hatch"] .tabs#cts .um-rail-ind{display:none !important}',
+      'html[data-theme="butter-hatch"] .ctr{border:0;border-radius:12px;color:#696457}',
+      'html[data-theme="butter-hatch"] .ctr:hover{background:rgba(56,51,44,.05);border-color:transparent;color:#222322}',
+      'html[data-theme="butter-hatch"] .ctr[aria-selected="true"]{background:transparent;border-color:transparent;box-shadow:none;color:#222322;font-family:var(--font-display);font-weight:700;padding-bottom:13px;background-image:' + ZB_BH_SQUIGGLE + ';background-repeat:no-repeat;background-position:center calc(100% - 3px);background-size:24px 6px}',
+      'html[data-theme="butter-hatch"] .ctr[aria-selected="true"] i{position:relative;z-index:1}',
+      'html[data-theme="butter-hatch"] .ctr[aria-selected="true"] i::before{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:#F8E098;left:calc(50% - 9px);top:calc(50% - 9px);z-index:-1}',
+
+      /* 指标条（Figure Strip）：上下细线 + 列间细线，纯平纸面居中粗衬线大数字 */
+      'html[data-theme="butter-hatch"] .statbar{background:#D9D2BD;border:0;border-top:1px solid #D9D2BD;border-bottom:1px solid #D9D2BD;border-radius:0;box-shadow:none}',
+      'html[data-theme="butter-hatch"] .statbar div{background:#F7F5EC;text-align:center}',
+      'html[data-theme="butter-hatch"] .statbar div:hover{background:#FDFCF7}',
+      'html[data-theme="butter-hatch"] .statbar b{font-family:var(--font-num);font-size:17px;color:#222322;text-shadow:none}',
+
+      /* 卡片与列表（Sheet 平铺 + 悬停贴纸白暖棕短投影） */
+      'html[data-theme="butter-hatch"] .card,html[data-theme="butter-hatch"] .rcard{background:#F7F5EC;border:1px solid #D9D2BD;box-shadow:none}',
+      'html[data-theme="butter-hatch"] .card::before,html[data-theme="butter-hatch"] .rcard::before{background:#D9D2BD;width:3px}',
+      'html[data-theme="butter-hatch"] .card:hover,html[data-theme="butter-hatch"] .rcard:hover{background:#FDFCF7;border-color:rgba(34,35,34,.22);box-shadow:0 7px 12px rgba(56,51,44,.14),0 1px 1.5px rgba(56,51,44,.06)}',
+      'html[data-theme="butter-hatch"] .card:hover::before,html[data-theme="butter-hatch"] .rcard:hover::before{background:#F8E098;box-shadow:none}',
+      'html[data-theme="butter-hatch"] .thm-pop,html[data-theme="butter-hatch"] .sheet,html[data-theme="butter-hatch"] .dlg-bd,html[data-theme="butter-hatch"] #mq-pick .mqpk-box,html[data-theme="butter-hatch"] #bt-pick .bpk-box,html[data-theme="butter-hatch"] #ga-charge .ga-pop,html[data-theme="butter-hatch"] .tst{background:#FDFCF7;border:1px solid rgba(34,35,34,.14);box-shadow:0 7px 14px rgba(56,51,44,.16),0 1px 2px rgba(56,51,44,.06)}',
+
+      /* 主题专属部件造型：圆形手账勾选框（区别于默认方形）+ 墨线圆角翘板开关 + 底线风输入 */
+      'html[data-theme="butter-hatch"] input[type="checkbox"]{-webkit-appearance:none;appearance:none;width:16px;height:16px;min-width:16px;border-radius:50%;border:1.5px solid #222322;background:#F0EAD8;cursor:pointer;vertical-align:middle;transition:background .14s,border-color .14s}',
+      'html[data-theme="butter-hatch"] input[type="checkbox"]:checked{background-color:#222322;border-color:#222322;background-image:' + ZB_BH_CHECK + ';background-repeat:no-repeat;background-position:center;background-size:11px 11px}',
+      'html[data-theme="butter-hatch"] input[type="checkbox"]:disabled{border-color:#ABA38C;opacity:.55;cursor:not-allowed}',
+      'html[data-theme="butter-hatch"] .aug-test-sw.um-has-rocker > input[type="checkbox"]{width:1px;height:1px;min-width:0;border:0;background:none}',
+      'html[data-theme="butter-hatch"] .aug-test-sw{background:#FDFCF7;border:1.5px solid #222322;border-radius:999px}',
+      'html[data-theme="butter-hatch"] .aug-test-sw.on{background:#F8E098;border-color:#222322}',
+      'html[data-theme="butter-hatch"] .aug-test-sw .um-rocker{border-radius:999px;border:1.5px solid #222322;background:#F0EAD8}',
+      'html[data-theme="butter-hatch"] .inp,html[data-theme="butter-hatch"] .sel{background:#FDFCF7;border:1px solid #D9D2BD;border-bottom:1.5px solid #222322;border-radius:8px}',
+      'html[data-theme="butter-hatch"] .inp:focus,html[data-theme="butter-hatch"] .sel:focus{border-color:#222322;box-shadow:0 3px 0 -1px #F8E098}',
+      'html[data-theme="butter-hatch"] .chip{background:#F7F5EC;border:1px solid #D9D2BD;color:#38332C}',
+      'html[data-theme="butter-hatch"] .chip.acc{background:#218871;border-color:#218871;color:#FDFCF7}',
+      'html[data-theme="butter-hatch"] .chip.red{background:#FDFCF7;border:1.5px solid #B4533C;color:#B4533C}'
+    ].join('\n')
   }
 ];
 
@@ -434,9 +629,10 @@ function zbThemeById(id) {
 }
 
 var ZB_SWATCH = {
-  obsidian:      ['#151821', '#8fa3bf', '#e2b974'],
-  porcelain:     ['#f4f1ea', '#bf5e39', '#297866'],
-  'pixel-bloom': ['#ffa8d8', '#9ff3e6', '#1e2a33']
+  obsidian:       ['#151821', '#8fa3bf', '#e2b974'],
+  porcelain:      ['#f4f1ea', '#bf5e39', '#297866'],
+  'pixel-bloom':  ['#ffa8d8', '#9ff3e6', '#1e2a33'],
+  'butter-hatch': ['#F0EAD8', '#F8E098', '#222322']
 };
 
 function zbThemeSwatch(theme) {
