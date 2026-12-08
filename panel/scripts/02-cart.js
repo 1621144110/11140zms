@@ -24,8 +24,8 @@ function syncCartBadge(){
 function addToCart(name, n, opt){
   var o = opt || {};
   var r = ZB.cart.add(name, n || 1);
-  if(!r.ok){ toast(r.msg || '加入购物车失败', 'err'); return r; }
-  toast('已加入购物车：' + (n||1) + ' × ' + name, 'ok');
+  if(!r.ok){ toast(r.msg || '加入待命序列失败', 'err'); return r; }
+  toast('已加入待命序列：' + (n||1) + ' × ' + name, 'ok');
   syncCartBadge();
   if(state.pane === 'p-cart') renderCart();
   try{ renderBrief(); }catch(e){ swallow('noisy', '刷新界面', e); }
@@ -164,7 +164,7 @@ function renderCart(rollFrom){
     row.querySelector('[data-a="del"]').addEventListener('click', function(){
       if(isCus){ try{ ZB.cart.removeUnit(name); }catch(e){ ZB.cart.remove(name); } }
       else ZB.cart.remove(name);
-      toast('已移出购物车', 'ok');
+      toast('已移出待命序列', 'ok');
       syncCartBadge();
       renderCart();
       try{ renderBrief(); }catch(e){ swallow('noisy', '刷新界面', e); }
@@ -183,7 +183,7 @@ function renderCart(rollFrom){
 
 function copyCartText(){
   var r = cartSafe();
-  if(!r.items.length){ toast('购物车是空的', 'err'); return; }
+  if(!r.items.length){ toast('待命序列为空', 'err'); return; }
   var txt = ZB.cart.text(r.items, r.total, r.money - r.total);
   try{
     if(navigator.clipboard && navigator.clipboard.writeText){
@@ -210,7 +210,7 @@ function cartTplPreview(){
   }catch(e){
     txt = '预览失败：' + (e && e.message ? e.message : e);
   }
-  pre.textContent = txt || '（购物车是空的，先往车里放几个单位再看效果）';
+  pre.textContent = txt || '（待命序列为空，先添加目标单位再预览效果）';
 }
 
 function cartTplOpen(open){
@@ -240,7 +240,7 @@ if($('btn-cart-pay')) $('btn-cart-pay').addEventListener('click', function(){
   renderCart();
   try{ renderRoster(); }catch(e){}
   try{ renderBrief(); }catch(e){}
-  toast('已付款 ' + fmt(r.count) + ' 件（−' + fmt(r.total) + ' CR）', 'ok');
+  toast('已完成整编 ' + fmt(r.count) + ' 单位（−' + fmt(r.total) + ' CR）', 'ok');
 });
 if($('btn-cart-edit')) $('btn-cart-edit').addEventListener('click', function(){
   cartTplOpen(!cartTplVisible());
@@ -272,14 +272,14 @@ if($('btn-cart-tpl-close')) $('btn-cart-tpl-close').addEventListener('click', fu
 
 if($('btn-cart-copy')) $('btn-cart-copy').addEventListener('click', copyCartText);
 if($('btn-cart-clear')) $('btn-cart-clear').addEventListener('click', function(){
-  if(!cartSafe().count) { toast('购物车已经是空的', 'err'); return; }
+  if(!cartSafe().count) { toast('待命序列已清空', 'err'); return; }
   dlgConfirm('车里 ' + fmt(cartSafe().count) + ' 件、合计 ' + fmt(cartSafe().total)
-    + ' CR，清空后要重新挑一遍。', { title: '清空购物车？', okText: '清空',
+    + ' CR，清空后要重新挑一遍。', { title: '清空待命序列？', okText: '清空',
     cancelText: '算了', danger: true }).then(function(ok){
     if(!ok) return;
     ZB.cart.clear();
     state.lastCheckout = null;
-    toast('购物车已清空', 'ok');
+    toast('待命序列已清空', 'ok');
     syncCartBadge();
     renderCart();
     try{ renderBrief(); }catch(e){ swallow('noisy', '刷新界面', e); }

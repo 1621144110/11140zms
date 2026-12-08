@@ -405,8 +405,8 @@ function renderLucky(r){
   }
   if(!r.ok){
     box.innerHTML = '<div class="luck err">'
-      + '<span class="lk-tag">未抽</span>'
-      + '<span class="lk-meta">' + esc(r.msg || r.error || '抽奖失败') + '</span>'
+      + '<span class="lk-tag">未响应</span>'
+      + '<span class="lk-meta">' + esc(r.msg || r.error || '信标投放失败') + '</span>'
       + '</div>';
     return;
   }
@@ -415,9 +415,9 @@ function renderLucky(r){
   var meta = [u.work, u.type].filter(Boolean).join(' · ');
   var sent = (r.sent && r.sent.ok)
     ? '已填入输入框（不自动发送）'
-    : '已抽到并入账（未自动发送）';
+    : '已锁定并入账（未自动发送）';
   box.innerHTML = '<div class="luck">'
-    + '<span class="lk-tag">抽到</span>'
+    + '<span class="lk-tag">信标锁定</span>'
     + '<span class="lk-name">' + esc(u.name || '') + form + '</span>'
     + '<span class="lk-meta">' + esc(meta) + (u.price != null ? ' · 标价 ' + fmt(u.price) + ' CR' : '') + '</span>'
     + '<span class="lk-sent">' + esc(sent) + '</span>'
@@ -429,7 +429,7 @@ async function doLucky(){
   if(!btn || btn.disabled) return;
   var old = btn.innerHTML;
   btn.disabled = true;
-  btn.innerHTML = (window.ZBMoments ? window.ZBMoments.loaderHtml('orbit-pair', 15) + ' ' : '') + '抽奖中…';
+  btn.innerHTML = (window.ZBMoments ? window.ZBMoments.loaderHtml('orbit-pair', 15) + ' ' : '') + '信标校准中…';
   var r;
   try{ r = await ZB.luckySend(); }
   catch(e){ r = { ok:false, msg:String(e && e.message ? e.message : e) }; }
@@ -437,11 +437,11 @@ async function doLucky(){
   btn.innerHTML = old;
   renderLucky(r);
   if(!r || !r.ok){
-    toast((r && (r.msg || r.error)) || '抽奖失败', 'err');
+    toast((r && (r.msg || r.error)) || '信标投放失败', 'err');
     return;
   }
   try{ refreshCash(); }catch(e){ swallow('noisy', '刷新界面', e); }
-  toast('抽到「' + r.unit.name + '」' + (r.sent && r.sent.ok ? '（已填入输入框）' : ''), 'ok');
+  toast('信标锁定「' + r.unit.name + '」' + (r.sent && r.sent.ok ? '（已填入输入框）' : ''), 'ok');
   try{ if(state.pane === 'p-roster') renderRoster(); }catch(e){ swallow('noisy', '刷新界面', e); }
 }
 

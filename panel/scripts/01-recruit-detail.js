@@ -2,22 +2,60 @@
    4. 检索（事件委托，零单卡闭包分配）
    ======================================================== */
 var searchTimer = null;
+function rankChipCls(rank){
+  if(!rank) return '';
+  return ({ '终焉':'red', '禁忌':'red', '灾厄':'red', '神话':'vio', '史诗':'vio', '王牌':'amber', '精锐':'ok' }[rank] || 'sec');
+}
+
+function applyRecruitCols(cols){
+  var c = (Number(cols) === 2) ? 2 : 1;
+  var listEl = $('list');
+  if(listEl) listEl.classList.toggle('cols-2', c === 2);
+  var sw = $('rec-layout-sw');
+  if(sw){
+    sw.querySelectorAll('.rec-lbtn').forEach(function(b){
+      var on = Number(b.getAttribute('data-cols')) === c;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  try{ localStorage.setItem('zb_rec_cols', String(c)); }catch(e){}
+}
+
 function _resetSearchFilters(){
-  $('q').value=''; $('f-work').value=''; $('f-type').value='';
+  $('q').value=''; $('f-work').value='';
+  if(typeof syncWorkFilterOptions === 'function') syncWorkFilterOptions();
+  $('f-type').value=''; if($('f-rank')) $('f-rank').value='';
   $('f-min').value=''; $('f-max').value=''; $('f-sort').value='price-asc'; $('f-afford').checked=false;
   state.page=0; search();
 }
 
 function bindSearch(){
-  ['q','f-work','f-type','f-min','f-max','f-sort','f-afford'].forEach(function(id){
+  ['q','f-work','f-type','f-rank','f-min','f-max','f-sort','f-afford'].forEach(function(id){
     var el = $(id);
+    if(!el) return;
     var ev = (el.tagName==='INPUT' && el.type==='text') ? 'input' : 'change';
     el.addEventListener(ev, function(){
       if(id==='q'){ clearTimeout(searchTimer); searchTimer = setTimeout(function(){ state.page=0; search(); }, 180); }
-      else { state.page=0; search(); }
+      else {
+        if(id==='f-work' && typeof syncWorkFilterOptions === 'function') syncWorkFilterOptions();
+        state.page=0; search();
+      }
     });
   });
   $('btn-reset').addEventListener('click', _resetSearchFilters);
+
+  var sw = $('rec-layout-sw');
+  if(sw){
+    var savedCols = 1;
+    try{ savedCols = Number(localStorage.getItem('zb_rec_cols')) === 2 ? 2 : 1; }catch(e){}
+    applyRecruitCols(savedCols);
+    sw.addEventListener('click', function(ev){
+      var b = ev.target && ev.target.closest ? ev.target.closest('.rec-lbtn[data-cols]') : null;
+      if(!b) return;
+      applyRecruitCols(Number(b.getAttribute('data-cols')) || 1);
+    });
+  }
 
   /* 事件委托：#list 与 #pager 各只挂 1 个监听，翻页/输入零重复绑定 */
   var listEl = $('list');
@@ -55,6 +93,7 @@ function currentQuery(){
     q: $('q').value.trim(),
     work: $('f-work').value,
     type: $('f-type').value,
+    rank: $('f-rank') ? $('f-rank').value : '',
     min: $('f-min').value ? Number($('f-min').value) : null,
     max: $('f-max').value ? Number($('f-max').value) : null,
     sort: $('f-sort').value,
@@ -81,7 +120,7 @@ function search(){
   $('s-match').textContent = fmt(res.total);
   var list = $('list');
   if(!res.total){
-    var narrowed = !!(qObj.q || qObj.work || qObj.type || qObj.min != null || qObj.max != null || qObj.afford);
+    var narrowed = !!(qObj.q || qObj.work || qObj.type || qObj.rank || qObj.min != null || qObj.max != null || qObj.afford);
     list.innerHTML = narrowed
       ? stateBlock('filtered', '没有符合条件的单位',
           '当前条件筛掉了全部单位，放宽一点再看。',
@@ -109,6 +148,7 @@ function search(){
             (u.img ? '<span class="c-imgmark" title="鼠标停在条目上看外观图">图</span>' : '')+
             (u.formN>1 ? '<span class="chip vio" title="同家族还有别的形制，点开这条看在 FORMS 里换">'+u.formN+' 形制</span>' : '')+
             '<span class="chip acc2">'+esc(u.type)+'</span>'+
+            (u.rank ? '<span class="chip '+rankChipCls(u.rank)+'" title="兵种层级">'+esc(u.rank)+'</span>' : '')+
           '</div>'+
           '<div class="c-meta">'+esc(u.work)+' · '+esc(u.family)+'</div>'+
           (u.bg ? '<div class="c-bg">'+esc(u.bg)+'</div>' : '')+
@@ -118,7 +158,7 @@ function search(){
           '<span class="c-price">'+fmt(u.price)+' CR</span>'+
         '</div>'+
       '</div>'+
-      '<span class="c-add'+(inCart?' in':'')+'" data-add="'+esc(u.name)+'" title="加入购物车'+(inCart?'（已在车内 '+inCart+'）':'')+'">'+(inCart?'✓':'＋')+'</span>'+
+      '<span class="c-add'+(inCart?' in':'')+'" data-add="'+esc(u.name)+'" title="加入待命序列'+(inCart?'（已在序列 '+inCart+'）':'')+'">'+(inCart?'✓':'＋')+'</span>'+
     '</div>';
   }).join('');
 
@@ -248,7 +288,7 @@ function openDetail(target, anchor){
   $('sh-form').textContent = ipName || '未知IP';
   $('sh-form').className = 'chip ' + (ipName ? 'acc' : 'sec');
 
-  var rankCls = d.rank ? ({ '终焉':'red', '禁忌':'red', '灾厄':'red', '神话':'vio', '史诗':'vio', '王牌':'amber', '精锐':'acc2' }[d.rank] || 'sec') : '';
+  var rankCls = rankChipCls(d.rank);
   var pTip = d.powerBreakdown ? ('进攻分 ' + d.powerBreakdown.off + ' × 生存分 ' + d.powerBreakdown.def
     + (d.powerBreakdown.mainDpmStat ? ('（主DPM：' + d.powerBreakdown.mainDpmStat + ' ' + fmt(d.powerBreakdown.mainDpm) + '）') : '')) : '';
 
@@ -368,7 +408,7 @@ function openDetail(target, anchor){
       ? '<div class="qty"><button id="q-dn" aria-label="减少数量">−</button><input id="q-n" value="1" aria-label="招募数量"><button id="q-up" aria-label="增加数量">+</button></div>'+
         '<button class="btn pri" id="btn-buy">'+(i!=null?'招募':'增招')+' · <span id="buy-pr">'+fmt(d.price)+'</span> CR</button>'+
         '<span id="rec-cp-meta"></span>'+
-        (i!=null ? '<button class="btn" id="btn-cart-add" title="加入购物车，稍后统一结算">＋ 购物车</button>' : '')
+        (i!=null ? '<button class="btn" id="btn-cart-add" title="加入待命序列，稍后统一整编">＋ 待命</button>' : '')
       : '<span class="chip sec">仅查看已收录摘要</span>')+
     '<span class="spacer" style="flex:1"></span>'+
     '<span class="chip">余额 '+fmt(L.money)+' CR</span>'+
