@@ -1,12 +1,19 @@
 /* ====================== 折扣券系统与抽奖池 ======================
    - 仅通过「经济 → 折扣券」抽奖获取：
      单抽 100 CR（每新 AI 回复楼层首次单抽半价 50 CR）、10 连抽 800 CR（8折）、100 连抽 6,000 CR（6折）。
-   - 概率：谢谢参与 55% / 9折 30% / 7折 12% / 5折 2.5% / 1折 0.5%。
-   - 保底：100 连抽若未抽到 1 折券，额外赠送 1 张 4 折券。
+   - 概率：谢谢参与 55% / 9折 30% / 7折 12% / 5折 2.5% / 1折 0.5%（4折仅由 100 连保底或合成产出）。
+   - 保底：
+     1) 单次 100 连抽若未抽到 1 折券，额外赠送 1 张 4 折券；
+     2) 跨抽累计大保底：每满 150 抽必出 1 张 1 折券（中途抽到 1 折券时计数归零）。
+   - 熔炼工坊：统一 5 张低阶合成 1 张高一阶（9折→7折→5折→4折→1折），支持单档合成与一键级联合成。
+   - 自动预选策略：消费入口打开时按规则自动预选合适折扣券，支持随时手动取消。
    - 全插件通用（排除股市/合约与抽奖本身），1 张券仅限单次付费核销。 */
 const VAR_COUPONS = 'zb_coupons';
 const COUPON_PULL_COST = 100;
+const COUPON_PITY_MAX = 150;
+const COUPON_SYNTH_COST = 5;
 const COUPON_RATES = [10, 40, 50, 70, 90];
+const COUPON_SYNTH_CHAIN = [90, 70, 50, 40, 10];
 const COUPON_META = {
   10: { rate: 10, label: '1折', off: '90%', tier: 'mythic', code: 'OFF90' },
   40: { rate: 40, label: '4折', off: '60%', tier: 'epic',   code: 'OFF60' },
@@ -14,10 +21,32 @@ const COUPON_META = {
   70: { rate: 70, label: '7折', off: '30%', tier: 'fine',   code: 'OFF30' },
   90: { rate: 90, label: '9折', off: '10%', tier: 'common', code: 'OFF10' },
 };
+const COUPON_POOL = [
+  { rate: 10, pct: 0.5, label: '1折', tier: 'mythic', note: '150抽大保底必出' },
+  { rate: 40, pct: 0,   label: '4折', tier: 'epic',   note: '100连未出1折赠1张' },
+  { rate: 50, pct: 2.5, label: '5折', tier: 'rare',   note: '' },
+  { rate: 70, pct: 12,  label: '7折', tier: 'fine',   note: '' },
+  { rate: 90, pct: 30,  label: '9折', tier: 'common', note: '' },
+  { rate: 0,  pct: 55,  label: '谢谢参与', tier: 'miss', note: '' },
+];
 
 function couponNormRate(rate) {
   const n = Math.floor(Number(rate) || 0);
   return COUPON_META[n] ? n : 0;
+}
+
+function couponNormAutoRule(raw) {
+  const o = raw && typeof raw === 'object' ? raw : {};
+  const th = Math.floor(Number(o.threshold));
+  const threshold = (isFinite(th) && th >= 0) ? Math.min(10000000, th) : 10000;
+  const highPref = o.highPref === 'keep1' ? 'keep1' : 'best';
+  const lowPref = o.lowPref === 'none' ? 'none' : 'low';
+  return {
+    enabled: !!o.enabled,
+    threshold: threshold,
+    highPref: highPref,
+    lowPref: lowPref,
+  };
 }
 
 function couponRead() {
@@ -31,6 +60,7 @@ function couponRead() {
     if (v > 0) counts[r] = v;
   }
   const armedCart = couponNormRate(o.armedCart);
+  const pity = Math.max(0, Math.min(COUPON_PITY_MAX - 1, Math.floor(Number(o.pity) || 0)));
   return {
     ver: 1,
     counts: counts,
@@ -38,6 +68,8 @@ function couponRead() {
     armedCart: (armedCart && counts[armedCart] > 0) ? armedCart : 0,
     pulls: Math.max(0, Math.floor(Number(o.pulls) || 0)),
     saved: Math.max(0, Math.floor(Number(o.saved) || 0)),
+    pity: pity,
+    autoRule: couponNormAutoRule(o.autoRule),
   };
 }
 
@@ -50,6 +82,7 @@ function couponWrite(bag) {
     if (v > 0) counts[r] = v;
   }
   const armedCart = couponNormRate(bag && bag.armedCart);
+  const pity = Math.max(0, Math.min(COUPON_PITY_MAX - 1, Math.floor(Number(bag && bag.pity) || 0)));
   const out = {
     ver: 1,
     counts: counts,
@@ -57,6 +90,8 @@ function couponWrite(bag) {
     armedCart: (armedCart && counts[armedCart] > 0) ? armedCart : 0,
     pulls: Math.max(0, Math.floor(Number(bag && bag.pulls) || 0)),
     saved: Math.max(0, Math.floor(Number(bag && bag.saved) || 0)),
+    pity: pity,
+    autoRule: couponNormAutoRule(bag && bag.autoRule),
   };
   try { setVar('chat', VAR_COUPONS, out); } catch (e) { swallow('invariant', '写入折扣券存储', e); }
   return out;
@@ -167,8 +202,19 @@ function couponPull(count) {
 
   const hits = { 10: 0, 40: 0, 50: 0, 70: 0, 90: 0 };
   let miss = 0;
+  let pity = b.pity;
+  let hardPityHits = 0;
   for (let i = 0; i < n; i += 1) {
-    const r = couponRollOne();
+    pity += 1;
+    let r = 0;
+    if (pity >= COUPON_PITY_MAX) {
+      r = 10;
+      pity = 0;
+      hardPityHits += 1;
+    } else {
+      r = couponRollOne();
+      if (r === 10) pity = 0;
+    }
     if (r) hits[r] += 1;
     else miss += 1;
   }
@@ -188,6 +234,7 @@ function couponPull(count) {
     }
     if (isHalf) b.halfFloor = aiFloor;
     b.pulls += n;
+    b.pity = pity;
     couponWrite(b);
   };
 
@@ -204,9 +251,104 @@ function couponPull(count) {
     hits: hits,
     miss: miss,
     pityBonus: pityBonus,
+    hardPityHits: hardPityHits,
+    pityAfter: pity,
     money: L.money,
     state: couponState(),
   };
+}
+
+/** 熔炼工坊：统一 5 张低阶合成 1 张高一阶（9折→7折→5折→4折→1折）。 */
+function couponSynth(fromRate, times) {
+  const from = couponNormRate(fromRate);
+  const idx = COUPON_SYNTH_CHAIN.indexOf(from);
+  if (idx < 0 || idx >= COUPON_SYNTH_CHAIN.length - 1) {
+    return { ok: false, msg: '该档位无法继续向上合成' };
+  }
+  const to = COUPON_SYNTH_CHAIN[idx + 1];
+  const b = couponRead();
+  const have = b.counts[from] || 0;
+  const maxTimes = Math.floor(have / COUPON_SYNTH_COST);
+  if (maxTimes <= 0) {
+    return { ok: false, msg: COUPON_META[from].label + ' 券不足 ' + COUPON_SYNTH_COST + ' 张' };
+  }
+  const k = times === 'all'
+    ? maxTimes
+    : Math.min(maxTimes, Math.max(1, Math.floor(Number(times) || 1)));
+  const consumed = k * COUPON_SYNTH_COST;
+  b.counts[from] = have - consumed;
+  if (b.counts[from] <= 0) delete b.counts[from];
+  b.counts[to] = (b.counts[to] || 0) + k;
+  if (b.armedCart === from && !(b.counts[from] > 0)) b.armedCart = 0;
+  couponWrite(b);
+  try { syncFab(); } catch (e) { swallow('noisy', '摆放浮窗', e); }
+  return {
+    ok: true,
+    from: from,
+    to: to,
+    consumed: consumed,
+    gained: k,
+    state: couponState(),
+  };
+}
+
+/** 一键级联合成：按 9折→7折→5折→4折→1折 顺序将所有满 5 张的低阶券全部向上升级。 */
+function couponSynthAll() {
+  const b = couponRead();
+  const steps = [];
+  let totalGained = 0;
+  for (let i = 0; i < COUPON_SYNTH_CHAIN.length - 1; i += 1) {
+    const from = COUPON_SYNTH_CHAIN[i];
+    const to = COUPON_SYNTH_CHAIN[i + 1];
+    const have = b.counts[from] || 0;
+    const k = Math.floor(have / COUPON_SYNTH_COST);
+    if (k <= 0) continue;
+    const consumed = k * COUPON_SYNTH_COST;
+    b.counts[from] = have - consumed;
+    if (b.counts[from] <= 0) delete b.counts[from];
+    b.counts[to] = (b.counts[to] || 0) + k;
+    totalGained += k;
+    steps.push({ from: from, to: to, consumed: consumed, gained: k });
+  }
+  if (!steps.length) {
+    return { ok: false, msg: '暂无可合成的低阶折扣券（需同档 ≥ ' + COUPON_SYNTH_COST + ' 张）' };
+  }
+  if (b.armedCart && !(b.counts[b.armedCart] > 0)) b.armedCart = 0;
+  couponWrite(b);
+  try { syncFab(); } catch (e) { swallow('noisy', '摆放浮窗', e); }
+  return {
+    ok: true,
+    steps: steps,
+    totalGained: totalGained,
+    state: couponState(),
+  };
+}
+
+/** 保存自动预选策略。 */
+function couponSetAutoRule(patch) {
+  const b = couponRead();
+  b.autoRule = couponNormAutoRule(Object.assign({}, b.autoRule, patch || {}));
+  couponWrite(b);
+  return { ok: true, autoRule: Object.assign({}, b.autoRule), state: couponState() };
+}
+
+/** 按当前自动预选策略与消费金额，返回推荐预选的折扣档位（0 表示不自动预选）。 */
+function couponPickAuto(rawPrice, scene) {
+  const b = couponRead();
+  if (!b.autoRule || !b.autoRule.enabled) return 0;
+  const price = Math.max(0, Number(rawPrice) || 0);
+  const isLow = (scene === 'augment') || (price < b.autoRule.threshold);
+  let order;
+  if (isLow) {
+    if (b.autoRule.lowPref === 'none') return 0;
+    order = [90, 70];
+  } else {
+    order = b.autoRule.highPref === 'keep1' ? [40, 50, 70, 90] : [10, 40, 50, 70, 90];
+  }
+  for (let i = 0; i < order.length; i += 1) {
+    if (b.counts[order[i]] > 0) return order[i];
+  }
+  return 0;
 }
 
 function couponState() {
@@ -231,6 +373,11 @@ function couponState() {
     armedCart: b.armedCart,
     pulls: b.pulls,
     saved: b.saved,
+    pity: b.pity,
+    pityMax: COUPON_PITY_MAX,
+    synthCost: COUPON_SYNTH_COST,
+    pool: COUPON_POOL.map(function (p) { return Object.assign({}, p); }),
+    autoRule: Object.assign({}, b.autoRule),
   };
 }
 
@@ -241,4 +388,8 @@ const couponsApi = {
   armCart: couponArmCart,
   armedCart: couponArmedCart,
   rates: function () { return COUPON_RATES.slice(); },
+  synth: couponSynth,
+  synthAll: couponSynthAll,
+  setAutoRule: couponSetAutoRule,
+  pickAuto: couponPickAuto,
 };

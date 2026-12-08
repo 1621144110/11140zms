@@ -1,4 +1,4 @@
-/* ====================== 折扣券：齿孔票券 + 粒子流 + 极简抽卡 ====================== */
+/* ====================== 折扣券：齿孔票券 + 粒子流 + 控制台 ====================== */
 #cp-fx-canvas{
   position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483000;
 }
@@ -11,7 +11,7 @@
 .cp-strip::-webkit-scrollbar{display:none}
 .cp-strip.empty{display:none}
 
-/* 齿孔票券芯片（参考视频质感：左右半圆缺口 + 虚线撕口 + 高对比数字） */
+/* 齿孔票券芯片（左右半圆缺口 + 虚线撕口 + 高对比数字） */
 .cp-ticket{
   position:relative;flex:none;display:inline-flex;align-items:center;gap:8px;
   height:36px;padding:0 13px;border-radius:10px;border:1px solid var(--cp-bd,rgba(226,185,116,.42));
@@ -45,21 +45,28 @@
   transition:opacity .15s ease,transform .15s ease;
 }
 
-/* 5 档稀有度色阶 */
+/* 5 档稀有度色阶（9折固定冷灰，避免受主题副色 --acc2 串色） */
 .cp-t-mythic{--cp-bd:rgba(var(--warn-rgb),.72);--cp-bg:linear-gradient(135deg,rgba(var(--warn-rgb),.28),rgba(var(--acc-rgb),.12));--cp-fg:var(--warn-fg,var(--warn));--cp-glow:rgba(var(--warn-rgb),.82);--cp-pt:var(--warn)}
-.cp-t-epic  {--cp-bd:rgba(var(--violet-rgb),.62);--cp-bg:linear-gradient(135deg,rgba(var(--violet-rgb),.26),rgba(var(--violet-rgb),.10));--cp-fg:var(--violet);--cp-glow:rgba(var(--violet-rgb),.78);--cp-pt:var(--violet)}
-.cp-t-rare  {--cp-bd:rgba(var(--cool-rgb),.56);--cp-bg:linear-gradient(135deg,rgba(var(--cool-rgb),.22),rgba(var(--cool-rgb),.08));--cp-fg:var(--cool);--cp-glow:rgba(var(--cool-rgb),.72);--cp-pt:var(--cool)}
-.cp-t-fine  {--cp-bd:rgba(var(--ok-rgb),.52);--cp-bg:linear-gradient(135deg,rgba(var(--ok-rgb),.20),rgba(var(--ok-rgb),.07));--cp-fg:var(--ok-fg,var(--ok));--cp-glow:rgba(var(--ok-rgb),.68);--cp-pt:var(--ok)}
-.cp-t-common{--cp-bd:rgba(var(--acc2-rgb),.42);--cp-bg:linear-gradient(135deg,rgba(var(--acc2-rgb),.16),rgba(var(--acc2-rgb),.06));--cp-fg:var(--ink);--cp-glow:rgba(var(--acc2-rgb),.55);--cp-pt:var(--ink2)}
+.cp-t-epic  {--cp-bd:rgba(var(--violet-rgb),.64);--cp-bg:linear-gradient(135deg,rgba(var(--violet-rgb),.26),rgba(var(--violet-rgb),.10));--cp-fg:var(--violet);--cp-glow:rgba(var(--violet-rgb),.78);--cp-pt:var(--violet)}
+.cp-t-rare  {--cp-bd:rgba(var(--cool-rgb),.58);--cp-bg:linear-gradient(135deg,rgba(var(--cool-rgb),.24),rgba(var(--cool-rgb),.08));--cp-fg:var(--cool);--cp-glow:rgba(var(--cool-rgb),.72);--cp-pt:var(--cool)}
+.cp-t-fine  {--cp-bd:rgba(var(--ok-rgb),.54);--cp-bg:linear-gradient(135deg,rgba(var(--ok-rgb),.20),rgba(var(--ok-rgb),.07));--cp-fg:var(--ok-fg,var(--ok));--cp-glow:rgba(var(--ok-rgb),.68);--cp-pt:var(--ok)}
+.cp-t-common{--cp-bd:rgba(148,163,184,.42);--cp-bg:linear-gradient(135deg,rgba(148,163,184,.16),rgba(148,163,184,.05));--cp-fg:var(--ink);--cp-glow:rgba(148,163,184,.52);--cp-pt:#94a3b8}
 
 /* 浅色主题（宣纸青瓷）自适应高对比 */
 [data-scheme="light"] .cp-t-mythic{--cp-fg:var(--warn);--cp-bg:linear-gradient(135deg,rgba(var(--warn-rgb),.24),rgba(var(--acc-rgb),.10))}
 [data-scheme="light"] .cp-t-epic  {--cp-fg:var(--violet);--cp-bg:linear-gradient(135deg,rgba(var(--violet-rgb),.20),rgba(var(--violet-rgb),.07))}
 [data-scheme="light"] .cp-t-rare  {--cp-fg:var(--cool);--cp-bg:linear-gradient(135deg,rgba(var(--cool-rgb),.20),rgba(var(--cool-rgb),.07))}
 [data-scheme="light"] .cp-t-fine  {--cp-fg:var(--ok);--cp-bg:linear-gradient(135deg,rgba(var(--ok-rgb),.20),rgba(var(--ok-rgb),.07))}
-[data-scheme="light"] .cp-t-common{--cp-fg:var(--ink)}
+[data-scheme="light"] .cp-t-common{--cp-bd:rgba(100,116,139,.38);--cp-bg:linear-gradient(135deg,rgba(100,116,139,.14),rgba(100,116,139,.04));--cp-fg:var(--ink);--cp-pt:#64748b}
 
-/* 价格落点处的迷你券标 + 节省金额（参考视频 00:02 布局） */
+/* 像素绽放（Pixel Bloom）专用五阶色差分离：金 / 薰衣草紫 / 晴空蓝 / 薄荷绿 / 银灰 */
+[data-theme="pixel-bloom"] .cp-t-mythic{--cp-bd:rgba(245,207,118,.78);--cp-bg:linear-gradient(135deg,rgba(245,207,118,.26),rgba(255,168,216,.10));--cp-fg:#ffe29a;--cp-glow:rgba(245,207,118,.75);--cp-pt:#f5cf76}
+[data-theme="pixel-bloom"] .cp-t-epic  {--cp-bd:rgba(212,168,255,.72);--cp-bg:linear-gradient(135deg,rgba(212,168,255,.25),rgba(186,144,255,.09));--cp-fg:#e4c7ff;--cp-glow:rgba(212,168,255,.72);--cp-pt:#d4a8ff}
+[data-theme="pixel-bloom"] .cp-t-rare  {--cp-bd:rgba(116,199,255,.72);--cp-bg:linear-gradient(135deg,rgba(116,199,255,.26),rgba(78,158,236,.09));--cp-fg:#9bd8ff;--cp-glow:rgba(116,199,255,.72);--cp-pt:#74c7ff}
+[data-theme="pixel-bloom"] .cp-t-fine  {--cp-bd:rgba(106,232,176,.66);--cp-bg:linear-gradient(135deg,rgba(106,232,176,.24),rgba(64,196,138,.08));--cp-fg:#95f5ca;--cp-glow:rgba(106,232,176,.68);--cp-pt:#6ae8b0}
+[data-theme="pixel-bloom"] .cp-t-common{--cp-bd:rgba(152,170,184,.46);--cp-bg:linear-gradient(135deg,rgba(152,170,184,.16),rgba(106,122,136,.06));--cp-fg:#c9d5df;--cp-glow:rgba(152,170,184,.48);--cp-pt:#98aab8}
+
+/* 价格落点处的迷你券标 + 节省金额 */
 .cp-mini-pill{
   display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;margin-right:6px;
   border-radius:6px;border:1px solid var(--cp-bd);background:var(--cp-bg);color:var(--cp-fg);
@@ -79,14 +86,14 @@
   100%{opacity:1;transform:scale(1)}
 }
 
-/* ====================== 经济 → 折扣券专属页（极简无废话） ====================== */
+/* ====================== 经济 → 折扣券专属页 ====================== */
 .cp-vault{
-  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:10px 0 14px;
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:10px 0 12px;
 }
 @media (max-width:560px){.cp-vault{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .cp-vcard{
   position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:4px;padding:14px 8px;border-radius:12px;border:1px solid var(--cp-bd);
+  gap:4px;padding:14px 10px 14px 14px;border-radius:12px;border:1px solid var(--cp-bd);
   background:var(--cp-bg);color:var(--cp-fg);
   -webkit-mask-image:
     radial-gradient(circle 5.5px at 0 50%, transparent 5.5px, #000 6px),
@@ -96,19 +103,26 @@
     radial-gradient(circle 5.5px at 0 50%, transparent 5.5px, #000 6px),
     radial-gradient(circle 5.5px at 100% 50%, transparent 5.5px, #000 6px);
   mask-composite:intersect;
-  transition:transform .18s ease,opacity .18s ease;
+  transition:transform .18s ease,opacity .18s ease,box-shadow .18s ease;
 }
-.cp-vcard.zero{opacity:.30;filter:saturate(.25)}
+.cp-vcard::before{
+  content:"";position:absolute;left:8px;top:10px;bottom:10px;width:3px;border-radius:99px;
+  background:var(--cp-pt);opacity:.92;pointer-events:none;
+}
+.cp-vcard:not(.zero){
+  box-shadow:0 8px 20px -14px var(--cp-glow),inset 0 1px 0 rgba(255,255,255,.08);
+}
+.cp-vcard.zero{opacity:.54;filter:saturate(.52)}
 .cp-vcard .v-rate{font-size:20px;font-weight:800;line-height:1;letter-spacing:-.01em}
-.cp-vcard .v-qty{font-size:12px;font-family:var(--font-mono,monospace);opacity:.86;font-variant-numeric:tabular-nums}
+.cp-vcard .v-qty{font-size:12px;font-family:var(--font-mono,monospace);opacity:.88;font-variant-numeric:tabular-nums}
 
 .cp-draws{
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px;
 }
 @media (max-width:560px){.cp-draws{grid-template-columns:1fr}}
 .cp-draw-btn{
   position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:6px;padding:16px 12px;border-radius:12px;border:1px solid var(--line2);
+  gap:6px;padding:14px 12px;border-radius:12px;border:1px solid var(--line2);
   background:var(--panel);color:var(--ink-hi);cursor:pointer;
   transition:transform .16s cubic-bezier(.2,.9,.3,1),border-color .16s,box-shadow .16s;
 }
@@ -129,20 +143,210 @@
 .cp-tag.pity{background:rgba(var(--violet-rgb),.18);color:var(--violet);border-color:rgba(var(--violet-rgb),.42)}
 [data-scheme="light"] .cp-tag.pity{color:var(--violet)}
 
-.cp-result{
-  display:flex;flex-wrap:wrap;align-items:center;gap:8px;
-  padding:12px 14px;border-radius:12px;border:1px solid var(--line2);background:var(--sunk);
-  animation:cp-pop .22s ease;
+/* 1折神券大保底进度条 */
+.cp-pity-bar{
+  padding:10px 14px;margin-bottom:12px;border-radius:12px;
+  border:1px solid var(--line2);background:var(--panel);
 }
-.cp-result.empty{display:none}
+.cp-pity-hd{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:12px;margin-bottom:7px;
+}
+.cp-pity-title{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--ink-hi)}
+.cp-pity-title i{font-style:normal;color:var(--warn)}
+.cp-pity-num{font-family:var(--font-mono,monospace);font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.cp-pity-num b{color:var(--warn);font-weight:700}
+.cp-pity-track{
+  position:relative;height:7px;border-radius:999px;overflow:hidden;
+  background:var(--sunk);border:1px solid var(--line);
+}
+.cp-pity-fill{
+  height:100%;border-radius:999px;
+  background:linear-gradient(90deg,var(--acc),var(--warn));
+  transition:width .32s cubic-bezier(.2,.9,.3,1);
+}
+
+/* 下半区 6:4 控制台布局 */
+.cp-console{
+  display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;align-items:start;
+}
+@media (max-width:720px){.cp-console{grid-template-columns:1fr}}
+.cp-side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.cp-card{
+  border-radius:12px;border:1px solid var(--line2);background:var(--panel);
+  padding:12px 14px;min-width:0;
+}
+.cp-card-hd{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:12.5px;font-weight:700;color:var(--ink-hi);margin-bottom:10px;
+}
+
+/* 左栏 Tabs：实时出票台 | 熔炼工坊 */
+.cp-tabs{
+  display:flex;align-items:center;gap:6px;
+  border-bottom:1px solid var(--line);padding-bottom:9px;margin-bottom:10px;
+}
+.cp-tab{
+  display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:8px;
+  border:1px solid transparent;background:transparent;color:var(--ink2);
+  font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;
+  transition:background .15s,color .15s,border-color .15s;
+}
+.cp-tab:hover{color:var(--ink-hi);background:var(--sunk)}
+.cp-tab.on{
+  color:var(--acc);border-color:rgba(var(--acc-rgb,226,185,116),.45);
+  background:rgba(var(--acc-rgb,226,185,116),.12);
+}
+.cp-tab-cnt{
+  display:none;min-width:16px;height:16px;padding:0 5px;border-radius:999px;
+  background:var(--acc);color:var(--on-acc,#141008);
+  font-size:10px;font-family:var(--font-mono,monospace);line-height:16px;text-align:center;
+}
+.cp-tab-cnt.has{display:inline-block}
+.cp-log-clr{
+  margin-left:auto;padding:3px 9px;border-radius:6px;border:1px solid var(--line2);
+  background:transparent;color:var(--ink2);font-family:inherit;font-size:11px;cursor:pointer;
+  transition:color .15s,border-color .15s;
+}
+.cp-log-clr:hover{color:var(--ink-hi);border-color:var(--acc)}
+.cp-tab-pane{display:none}
+.cp-tab-pane.on{display:block}
+
+/* 实时出票台（热敏纸终端日志风） */
+.cp-log-list{
+  display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;padding-right:2px;
+}
+.cp-log-empty{
+  padding:28px 12px;text-align:center;border:1px dashed var(--line2);border-radius:10px;
+  background:var(--sunk);color:var(--ink2);font-family:var(--font-mono,monospace);font-size:12px;line-height:1.7;
+}
+.cp-log-item{
+  padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--sunk);
+  animation:cp-pop .2s ease;
+}
+.cp-log-item.synth{border-left:3px solid var(--acc)}
+.cp-log-meta{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  font-family:var(--font-mono,monospace);font-size:11px;color:var(--ink2);
+  padding-bottom:6px;margin-bottom:7px;border-bottom:1px dashed var(--line2);
+}
+.cp-log-meta b{color:var(--ink-hi)}
+.cp-log-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.cp-log-foot{
+  margin-top:6px;font-family:var(--font-mono,monospace);font-size:11px;color:var(--ink2);
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+}
 .cp-res-chip{
-  display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:8px;
+  display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:7px;
   border:1px solid var(--cp-bd,var(--line2));background:var(--cp-bg,var(--panel));color:var(--cp-fg,var(--ink2));
   font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;
 }
-.cp-res-chip.miss{opacity:.5;border-style:dashed}
-.cp-res-chip.bonus{box-shadow:0 0 12px -2px rgba(192,132,252,.6)}
+.cp-res-chip.miss{opacity:.52;border-style:dashed}
+.cp-res-chip.bonus{box-shadow:0 0 10px -2px var(--cp-glow,rgba(192,132,252,.6))}
+
+/* 熔炼工坊 */
+.cp-synth-top{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:8px 10px;margin-bottom:10px;border-radius:10px;
+  background:var(--sunk);border:1px solid var(--line);
+}
+.cp-synth-hint{font-size:11.5px;color:var(--ink2)}
+.cp-synth-hint b{color:var(--ink-hi)}
+.cp-synth-all{
+  flex:none;padding:6px 12px;border-radius:8px;border:1px solid rgba(var(--acc-rgb,226,185,116),.55);
+  background:rgba(var(--acc-rgb,226,185,116),.16);color:var(--acc);
+  font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;
+  transition:transform .14s,background .15s,opacity .15s;
+}
+.cp-synth-all:hover:not(:disabled){background:rgba(var(--acc-rgb,226,185,116),.24);transform:translateY(-1px)}
+.cp-synth-all:disabled{opacity:.4;cursor:not-allowed}
+.cp-synth-list{display:flex;flex-direction:column;gap:8px}
+.cp-synth-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--sunk);
+}
+.cp-synth-eq{display:flex;align-items:center;gap:8px;min-width:0}
+.cp-synth-arrow{color:var(--ink2);font-family:var(--font-mono,monospace);font-size:12px}
+.cp-synth-stock{
+  font-family:var(--font-mono,monospace);font-size:11px;color:var(--ink2);margin-left:2px;
+  font-variant-numeric:tabular-nums;
+}
+.cp-synth-stock b{color:var(--ink-hi)}
+.cp-synth-acts{display:flex;align-items:center;gap:6px;margin-left:auto}
+.cp-sbtn{
+  padding:5px 10px;border-radius:7px;border:1px solid var(--line2);
+  background:var(--panel);color:var(--ink-hi);font-family:inherit;font-size:11.5px;font-weight:700;
+  cursor:pointer;transition:border-color .15s,color .15s,opacity .15s;
+}
+.cp-sbtn:hover:not(:disabled){border-color:var(--acc);color:var(--acc)}
+.cp-sbtn.all{border-color:rgba(var(--acc-rgb,226,185,116),.45);color:var(--acc)}
+.cp-sbtn:disabled{opacity:.36;cursor:not-allowed}
+
+/* 右栏：终端数据 + 概率公示 */
+.cp-rank-pill{
+  font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;
+  background:rgba(var(--acc-rgb,226,185,116),.14);color:var(--acc);
+  border:1px solid rgba(var(--acc-rgb,226,185,116),.36);
+}
+.cp-kpi-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px;
+}
+.cp-kpi{
+  padding:9px 10px;border-radius:9px;background:var(--sunk);border:1px solid var(--line);
+  display:flex;flex-direction:column;gap:3px;
+}
+.cp-kpi.wide{grid-column:1 / -1}
+.cp-kpi-k{font-size:11px;color:var(--ink2)}
+.cp-kpi-v{font-family:var(--font-mono,monospace);font-size:15px;font-weight:800;color:var(--ink-hi);font-variant-numeric:tabular-nums}
+.cp-kpi-v.acc{font-size:18px;color:var(--ok)}
+.cp-pool-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
+  padding-top:8px;border-top:1px dashed var(--line2);
+}
+.cp-pool-row{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  font-size:11.5px;padding:4px 7px;border-radius:7px;background:var(--sunk);
+}
+.cp-pool-lbl{display:inline-flex;align-items:center;gap:5px;font-weight:700;color:var(--ink)}
+.cp-pool-dot{width:7px;height:7px;border-radius:50%;background:var(--cp-pt,var(--ink2));flex:none}
+.cp-pool-pct{font-family:var(--font-mono,monospace);font-size:11px;color:var(--ink2);font-variant-numeric:tabular-nums}
+
+/* 右栏：自动预选策略 */
+.cp-sw{position:relative;display:inline-flex;align-items:center;cursor:pointer}
+.cp-sw input{position:absolute;opacity:0;width:0;height:0}
+.cp-sw-track{
+  width:34px;height:19px;border-radius:999px;background:var(--sunk);border:1px solid var(--line2);
+  position:relative;transition:background .18s,border-color .18s;
+}
+.cp-sw-track::after{
+  content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;
+  background:var(--ink2);transition:transform .18s,background .18s;
+}
+.cp-sw input:checked + .cp-sw-track{
+  background:rgba(var(--acc-rgb,226,185,116),.24);border-color:var(--acc);
+}
+.cp-sw input:checked + .cp-sw-track::after{
+  transform:translateX(15px);background:var(--acc);
+}
+.cp-auto-body{display:flex;flex-direction:column;gap:8px;transition:opacity .18s}
+.cp-auto-body.off{opacity:.48}
+.cp-auto-row{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--ink2);
+}
+.cp-auto-row select{
+  max-width:66%;height:28px;padding:0 8px;border-radius:7px;
+  border:1px solid var(--line2);background:var(--sunk);color:var(--ink-hi);
+  font-family:inherit;font-size:11.5px;cursor:pointer;
+}
+.cp-auto-note{
+  font-size:11px;color:var(--ink2);line-height:1.5;
+  padding-top:6px;border-top:1px dashed var(--line);
+}
 
 /* 详情弹层 / 充能 / 升级区内的紧凑挂槽 */
 .cp-inline-slot{margin-bottom:8px}
 .cp-inline-slot:empty{display:none;margin:0}
+
+@media (prefers-reduced-motion:reduce){
+  .cp-pity-fill,.cp-log-item,.cp-vcard,.cp-draw-btn{transition:none;animation:none}
+}
