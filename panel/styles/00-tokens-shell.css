@@ -453,10 +453,10 @@ select option:disabled{color:var(--ink3)}
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
 
-/* 主题切换瞬时抑制过渡，避免多元素错位闪烁（保留墨滴开关自身动效） */
-html.zb-theme-switching *:not(.um-ink):not(.um-ink *),
-html.zb-theme-switching *:not(.um-ink):not(.um-ink *)::before,
-html.zb-theme-switching *:not(.um-ink):not(.um-ink *)::after{
+/* 主题切换瞬时抑制过渡，避免多元素错位闪烁 */
+html.zb-theme-switching *,
+html.zb-theme-switching *::before,
+html.zb-theme-switching *::after{
   transition:none!important;
 }
 

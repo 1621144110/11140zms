@@ -66,6 +66,13 @@
 [data-theme="pixel-bloom"] .cp-t-fine  {--cp-bd:rgba(106,232,176,.66);--cp-bg:linear-gradient(135deg,rgba(106,232,176,.24),rgba(64,196,138,.08));--cp-fg:#95f5ca;--cp-glow:rgba(106,232,176,.68);--cp-pt:#6ae8b0}
 [data-theme="pixel-bloom"] .cp-t-common{--cp-bd:rgba(152,170,184,.46);--cp-bg:linear-gradient(135deg,rgba(152,170,184,.16),rgba(106,122,136,.06));--cp-fg:#c9d5df;--cp-glow:rgba(152,170,184,.48);--cp-pt:#98aab8}
 
+/* 奶油手账（Butter Hatch）专用五阶哑光版画底色（Plate Grounds）：麦秆金 / 梅紫 / 暮蓝 / 鼠尾草 / 细线纸灰 */
+[data-theme="butter-hatch"] .cp-t-mythic{--cp-bd:#222322;--cp-bg:#E9D08A;--cp-fg:#222322;--cp-glow:rgba(56,51,44,.16);--cp-pt:#9A6B16}
+[data-theme="butter-hatch"] .cp-t-epic  {--cp-bd:#222322;--cp-bg:#B7A0AB;--cp-fg:#222322;--cp-glow:rgba(56,51,44,.16);--cp-pt:#7C5E6D}
+[data-theme="butter-hatch"] .cp-t-rare  {--cp-bd:#222322;--cp-bg:#9DAAB4;--cp-fg:#222322;--cp-glow:rgba(56,51,44,.16);--cp-pt:#566B7A}
+[data-theme="butter-hatch"] .cp-t-fine  {--cp-bd:#222322;--cp-bg:#97A59A;--cp-fg:#222322;--cp-glow:rgba(56,51,44,.16);--cp-pt:#218871}
+[data-theme="butter-hatch"] .cp-t-common{--cp-bd:#C2B99F;--cp-bg:#E7E0CA;--cp-fg:#38332C;--cp-glow:rgba(56,51,44,.12);--cp-pt:#696457}
+
 /* 价格落点处的迷你券标 + 节省金额 */
 .cp-mini-pill{
   display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;margin-right:6px;
