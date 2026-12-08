@@ -1,9 +1,10 @@
 /* ════════════════════════════════════════════════════════════════
-   主题注册表 · 极简双主题重制版（ZB_THEMES）
+   主题注册表 · 三主题旗舰版（ZB_THEMES）
    ----------------------------------------------------------------
-   · 彻底重置旧版全部配色，精简为 2 套旗舰主题（1 深 + 1 浅）：
-       1. obsidian   — 曜石鎏金（默认深色：火山曜石 + 香槟鎏金）
-       2. porcelain  — 宣纸青瓷（清雅浅色：未漂白和纸 + 宋瓷青釉）
+   · 3 套精选主题（2 深 + 1 浅）：
+       1. obsidian    — 曜石鎏金（默认深色：火山曜石 + 香槟鎏金）
+       2. porcelain   — 宣纸青瓷（清雅浅色：未漂白和纸 + 宋瓷青釉）
+       3. pixel-bloom — 像素绽放（潮玩波普：粉薄荷像素抖动外框 + 深石板大圆角暗核）
    · 材质系统已完全取消，所有层次、描边与光影均由基础视觉系统统一承载。
    · token 名直接对应 CSS 变量 --<name>；6 位 hex 自动派生 --<name>-rgb。
    ════════════════════════════════════════════════════════════════ */
@@ -21,6 +22,8 @@ var ZB_THEME_COMMON_CSS = [
   '.stk-macro .mc.gre .mbar i{background:var(--violet)}',
   '.stk-macro .mc.har .mbar i{background:var(--ok)}'
 ].join('\n');
+
+var ZB_PB_DITHER = 'url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22216%22%20height=%22432%22%20viewBox=%220%200%2012%2024%22%20shape-rendering=%22crispEdges%22%3E%3Crect%20width=%2212%22%20height=%2224%22%20fill=%22%23FFA8D8%22/%3E%3Cpath%20fill=%22%239FF3E6%22%20d=%22M5%205h1v1h-1zM11%205h1v1h-1zM0%206h1v1h-1zM2%206h1v1h-1zM4%206h1v1h-1zM8%206h1v1h-1zM1%207h1v1h-1zM3%207h1v1h-1zM5%207h1v1h-1zM7%207h1v1h-1zM9%207h1v1h-1zM11%207h1v1h-1zM0%208h1v1h-1zM2%208h1v1h-1zM4%208h1v1h-1zM6%208h1v1h-1zM8%208h1v1h-1zM10%208h1v1h-1zM1%209h1v1h-1zM3%209h1v1h-1zM5%209h1v1h-1zM7%209h1v1h-1zM9%209h1v1h-1zM11%209h1v1h-1zM0%2010h1v1h-1zM2%2010h1v1h-1zM4%2010h1v1h-1zM6%2010h1v1h-1zM8%2010h1v1h-1zM10%2010h1v1h-1zM1%2011h1v1h-1zM3%2011h1v1h-1zM5%2011h1v1h-1zM7%2011h1v1h-1zM9%2011h1v1h-1zM11%2011h1v1h-1zM0%2012h1v1h-1zM2%2012h1v1h-1zM4%2012h1v1h-1zM6%2012h1v1h-1zM8%2012h1v1h-1zM10%2012h1v1h-1zM1%2013h1v1h-1zM3%2013h1v1h-1zM5%2013h1v1h-1zM7%2013h1v1h-1zM9%2013h1v1h-1zM11%2013h1v1h-1zM0%2014h1v1h-1zM2%2014h1v1h-1zM4%2014h1v1h-1zM6%2014h1v1h-1zM8%2014h1v1h-1zM10%2014h2v1h-2zM0%2015h6v1h-6zM7%2015h5v1h-5zM0%2016h12v8h-12z%22/%3E%3C/svg%3E")';
 
 var ZB_THEMES = [
   /* ── 1. 曜石鎏金（默认深色） ───────────────────────────────── */
@@ -261,6 +264,133 @@ var ZB_THEMES = [
       'html[data-scheme="light"] .chip.acc2{color:var(--acc2);background:rgba(var(--acc2-rgb),.10);border-color:rgba(var(--acc2-rgb),.32)}',
       'html[data-scheme="light"] .term{box-shadow:0 24px 60px -28px rgba(var(--shade-rgb),.22),0 0 0 1px rgba(var(--acc-rgb),.08)}'
     ].join('\n')
+  },
+
+  /* ── 3. 像素绽放（潮玩波普：粉薄荷像素抖动外框 + 深石板暗核） ── */
+  {
+    id: 'pixel-bloom',
+    name: '像素绽放',
+    en: 'Pixel Bloom',
+    scheme: 'dark',
+    note: '粉薄荷棋盘格像素抖动外框 + 深石板大圆角暗卡 + 泡泡糖粉与薄荷青点缀',
+    tokens: {
+      'font-display': '"SF Pro Rounded","PingFang SC","Hiragino Sans GB","Noto Sans SC",ui-rounded,system-ui,sans-serif',
+      bg: '#141c22',
+      bg2: '#1a242c',
+      bg3: '#11181d',
+      panel: '#1e2a33',
+      panel2: '#26343f',
+      sunk: '#12191f',
+      hover: '#2e3e4b',
+      'glow-bg': '#24202c',
+      shade: '#070a0d',
+      line: '#2d3c47',
+      line2: '#3d4f5c',
+      line3: '#222f39',
+      'sf-line': '#2d3c47',
+      'sf-line2': '#3e505e',
+      txt: '#f2f5f7',
+      txt2: '#a7b3bc',
+      dim: '#8897a3',
+      ph: '#6e7c87',
+      'txt-hi': '#ffffff',
+      'on-acc': '#0e1114',
+      acc: '#ffa8d8',
+      acc2: '#9ff3e6',
+      'acc-bd': '#8c4e73',
+      cool: '#9ff3e6',
+      warn: '#f5c469',
+      'warn-fg': '#fbe4b4',
+      red: '#ff7a9c',
+      'red-bd': '#6e2a42',
+      'red-fg': '#ffb8ca',
+      'red-fg3': '#9e405d',
+      ok: '#6be6c7',
+      'ok-bd': '#1f6655',
+      'ok-fg': '#b8f7e7',
+      'mkt-up': '#ff7ba8',
+      'mkt-dn': '#6debd2',
+      violet: '#c4a8ff',
+      radius: '20px',
+      'radius-md': '14px',
+      'radius-sm': '10px',
+      'canvas-bg': '#ffa8d8',
+      'canvas-bg2': '#9ff3e6',
+      'canvas-glow': '#ffa8d8',
+      'canvas-glow-a': '0',
+      'canvas-glow2': '#9ff3e6',
+      'canvas-glow2-a': '0',
+      'canvas-glow3': '#ffa8d8',
+      'canvas-glow3-a': '0',
+      'canvas-grid': '#ffa8d8',
+      'canvas-grid-a': '0',
+      'shell-bg': '#1e2a33',
+      'shell-bg2': '#172128',
+      'shell-bd': '#2d3c47',
+      'shell-line': '#ffa8d8',
+      'hd-bg': '#18222a',
+      'hd-bg2': '#1e2a33',
+      'hd-bg2-a': '0.92',
+      'hd-bd': '#2d3c47',
+      'hd-txt': '#f2f5f7',
+      'hd-acc': '#ffa8d8',
+      'hd-acc2': '#9ff3e6',
+      'hd-glow-a': '0.06',
+      'hd-glow2-a': '0.04',
+      'rail-bg': '#162027',
+      'rail-bd': '#283640',
+      'rail-txt': '#8c9ba6',
+      'rail-acc': '#ffa8d8',
+      'rail-hover-txt': '#ffffff',
+      'rail-act-txt': '#ffa8d8',
+      'tab-bg': '#26343f',
+      'tab-bg-a': '0.88',
+      'tab-bd': '#384a57',
+      'tab-txt': '#a7b3bc',
+      'tab-acc': '#ffa8d8',
+      'tab-act-txt': '#ffa8d8',
+      'tab-badge-bg': '#9ff3e6',
+      'tab-badge-txt': '#0e1114',
+      'stat-bg': '#26343f',
+      'stat-bg2': '#1e2a33',
+      'stat-bd': '#354654',
+      'stat-lbl': '#8897a3',
+      'stat-num': '#ffa8d8',
+      'card-bg': '#23303a',
+      'card-hover': '#2b3b47',
+      'card-bd': '#334552',
+      'ctl-bg': '#1a252d',
+      'ctl-bd': '#354754',
+      'ctl-acc': '#ffa8d8',
+      'ctl-focus': '#ffa8d8',
+      'ctl-btn-bg': '#26343f',
+      'ctl-btn-a': '0.92',
+      'ctl-btn-txt': '#f2f5f7',
+      'pri-bg': '#0e1114',
+      'pri-bg2': '#1a2128',
+      'pri-txt': '#ffffff',
+      'pop-bg': '#1e2a33',
+      'pop-bg2': '#162027',
+      'pop-bd': '#3b4e5c',
+      'pop-acc': '#ffa8d8',
+      'viz-bg': '#141c22',
+      'viz-acc': '#ffa8d8',
+      'viz-acc2': '#9ff3e6'
+    },
+    extra: ZB_THEME_COMMON_CSS + '\n' + [
+      'html[data-theme="pixel-bloom"] body{background-color:#9ff3e6;background-image:' + ZB_PB_DITHER + ';background-size:216px 432px;background-repeat:repeat-x;background-position:top left}',
+      'html[data-theme="pixel-bloom"] body::before{display:none}',
+      'html[data-theme="pixel-bloom"] .term{border:none;border-radius:24px;background:#1e2a33;box-shadow:0 20px 44px -12px rgba(14,17,20,.46);overflow:hidden}',
+      'html[data-theme="pixel-bloom"] .term::after{display:none}',
+      'html.zb-float[data-theme="pixel-bloom"] body{padding:10px !important;background-color:#9ff3e6 !important;background-image:' + ZB_PB_DITHER + ' !important;background-size:216px 432px !important;background-repeat:repeat-x !important;background-position:top left !important}',
+      'html.zb-float[data-theme="pixel-bloom"] .term{border:none !important;border-radius:20px !important;background:#1e2a33 !important;box-shadow:0 12px 28px -8px rgba(14,17,20,.42) !important;overflow:hidden}',
+      '@media (max-width:599px){html.zb-float[data-theme="pixel-bloom"] body{padding:6px !important}html.zb-float[data-theme="pixel-bloom"] .term{border-radius:16px !important}}',
+      'html[data-theme="pixel-bloom"] .btn.pri{border-radius:999px;background:#0e1114;border-color:#0e1114;color:#ffffff;font-weight:700}',
+      'html[data-theme="pixel-bloom"] .btn.pri:hover{background:#1b2229;border-color:#ffa8d8;box-shadow:0 0 0 2px rgba(255,168,216,.28)}',
+      'html[data-theme="pixel-bloom"] .ctr[aria-selected="true"]{border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--acc);background:rgba(255,168,216,.14)}',
+      'html[data-theme="pixel-bloom"] .tab[aria-selected="true"]{border-color:#ffa8d8;background:rgba(255,168,216,.16);color:#ffa8d8}',
+      'html[data-theme="pixel-bloom"] .tbadge,html[data-theme="pixel-bloom"] .nbadge{background:#9ff3e6;color:#0e1114;border-color:transparent;font-weight:700}'
+    ].join('\n')
   }
 ];
 
@@ -304,8 +434,9 @@ function zbThemeById(id) {
 }
 
 var ZB_SWATCH = {
-  obsidian:  ['#151821', '#8fa3bf', '#e2b974'],
-  porcelain: ['#f4f1ea', '#bf5e39', '#297866']
+  obsidian:      ['#151821', '#8fa3bf', '#e2b974'],
+  porcelain:     ['#f4f1ea', '#bf5e39', '#297866'],
+  'pixel-bloom': ['#ffa8d8', '#9ff3e6', '#1e2a33']
 };
 
 function zbThemeSwatch(theme) {
