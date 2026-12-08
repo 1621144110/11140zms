@@ -24,67 +24,6 @@
   transition: transform var(--um-press-dur) var(--um-ease), opacity var(--um-press-dur) var(--um-ease);
 }
 
-/* 2. 墨滴双主题开关 (Ink Switch — 仅非悬浮模式下显示在主题胶囊左侧) */
-html.zb-float .um-ink {
-  display: none !important;
-}
-.um-ink {
-  position: relative;
-  flex: 0 0 auto;
-  width: 44px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--ctl-bd, var(--line2));
-  border-radius: 999px;
-  background: var(--sunk);
-  overflow: hidden;
-  isolation: isolate;
-  vertical-align: middle;
-  transition: border-color .28s var(--um-ease), box-shadow .28s var(--um-ease);
-}
-.um-ink:hover {
-  border-color: rgba(var(--acc-rgb), .55);
-  box-shadow: 0 0 0 3px rgba(var(--acc-rgb), .12);
-}
-.um-ink-fill {
-  position: absolute;
-  inset: 0;
-  background: var(--acc);
-  clip-path: circle(0px at 12px 50%);
-  transition: clip-path .48s var(--um-ease);
-}
-.um-ink[aria-checked="true"] .um-ink-fill {
-  clip-path: circle(42px at 32px 50%);
-}
-.um-ink-knob {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--panel);
-  box-shadow: 0 2px 6px rgba(var(--shade-rgb, 4, 5, 7), .36);
-  transform: translateX(0);
-  transition: transform .46s var(--um-spring), background .28s var(--um-ease);
-}
-.um-ink[aria-checked="true"] .um-ink-knob {
-  transform: translateX(20px);
-  background: #ffffff;
-}
-.um-ink-knob::after {
-  content: "";
-  position: absolute;
-  inset: 5px;
-  border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%;
-  background: var(--acc);
-  transform: scale(1);
-  transition: transform .36s var(--um-spring), opacity .28s var(--um-ease);
-}
-.um-ink[aria-checked="true"] .um-ink-knob::after {
-  transform: scale(.72);
-}
-
 /* 3. 翻页滑块标签 (Leaf Tabs — 胶囊单层滑移，消除原 UI 重叠边框) */
 .subnav .subg {
   position: relative;
@@ -857,9 +796,6 @@ html.zb-float .um-ink {
 /* 减弱动效无障碍适配 */
 @media (prefers-reduced-motion: reduce) {
   :root { --um-press-dur: 0s; }
-  .um-ink-fill,
-  .um-ink-knob,
-  .um-ink-knob::after,
   .subnav .subg .um-tab-leaf,
   .tabs#cts .um-rail-ind,
   .btn.um-hold,
