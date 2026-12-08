@@ -425,26 +425,83 @@ function resetSkinCycle() {
   return skinCycleState();
 }
 
+/** 读取当前聊天尾楼号及尾楼是否为用户消息（用于按一问一答 +2 楼/回合推算下两次换装楼数） */
+function skinCycleTipInfo() {
+  const tip = typeof cpChatTip === 'function' ? cpChatTip() : -1;
+  if (!(tip >= 0)) return { tip: -1, tailIsUser: false };
+  let tailIsUser = false;
+  try {
+    if (typeof getChatMessages === 'function') {
+      const msgs = getChatMessages(String(tip) + '-' + String(tip), { include_swipes: false });
+      const m = Array.isArray(msgs) && msgs.length ? msgs[msgs.length - 1] : null;
+      if (m) tailIsUser = (m.is_user === true || m.role === 'user');
+    }
+  } catch (e) { swallow('invariant', '读取尾楼角色', e); }
+  return { tip: tip, tailIsUser: tailIsUser };
+}
+
 function skinCycleState() {
   const enabled = skinCycleEnabled();
   const lastInterval = skinCycleLastInterval();
   const interval = enabled ? lastInterval : 0;
   const list = skinCyclePresentUnits();
   const S = readSkinCycle();
+  const tipInfo = (enabled && interval > 0 && list.length > 0)
+    ? skinCycleTipInfo()
+    : { tip: -1, tailIsUser: false };
   const items = list.map(function (it) {
     const rec = S.units[it.unit.name];
-    const idx = rec && rec.met ? Math.min(rec.idx, it.skins.length) : 0;
-    const stay = rec && rec.met ? Math.max(1, Math.floor(Number(rec.stay) || 1)) : 0;
-    const curName = (!rec || !rec.met) ? '待初见' : (idx === 0 ? '默认立绘' : it.skins[idx - 1].name);
+    const met = !!(rec && rec.met);
+    const idx = met ? Math.min(rec.idx, it.skins.length) : 0;
+    const stay = met ? Math.max(1, Math.floor(Number(rec.stay) || 1)) : 0;
+    const curName = !met ? '待初见' : (idx === 0 ? '默认立绘' : it.skins[idx - 1].name);
+    let remainTurns = 0;
+    let nextFloors = [];
+    if (enabled && interval > 0) {
+      remainTurns = met ? Math.max(1, interval - stay + 1) : (interval + 1);
+      if (tipInfo.tip >= 0) {
+        const f1 = tipInfo.tip + (remainTurns * 2) - (tipInfo.tailIsUser ? 1 : 0);
+        const f2 = f1 + (interval * 2);
+        nextFloors = [f1, f2];
+      }
+    }
     return {
       name: it.unit.name,
-      met: !!(rec && rec.met),
+      met: met,
       idx: idx,
       stay: stay,
       total: it.skins.length,
       current: curName,
+      remainTurns: remainTurns,
+      nextFloors: nextFloors,
     };
   });
+  let countdown = null;
+  if (enabled && interval > 0 && items.length > 0) {
+    let minRemain = items[0].remainTurns;
+    let synced = true;
+    const floorSet = Object.create(null);
+    const allFloors = [];
+    for (let i = 0; i < items.length; i += 1) {
+      const r = items[i].remainTurns;
+      if (r < minRemain) minRemain = r;
+      if (r !== items[0].remainTurns) synced = false;
+      const nfs = items[i].nextFloors;
+      for (let j = 0; j < nfs.length; j += 1) {
+        const f = nfs[j];
+        if (!floorSet[f]) {
+          floorSet[f] = 1;
+          allFloors.push(f);
+        }
+      }
+    }
+    allFloors.sort(function (a, b) { return a - b; });
+    countdown = {
+      remainTurns: minRemain,
+      synced: synced,
+      nextFloors: allFloors.slice(0, 2),
+    };
+  }
   return {
     enabled: enabled,
     random: skinCycleRandomEnabled(),
@@ -452,6 +509,8 @@ function skinCycleState() {
     lastInterval: lastInterval,
     stops: SKIN_CYCLE_STOPS.slice(),
     presentCount: list.length,
+    tip: tipInfo.tip,
+    countdown: countdown,
     items: items,
   };
 }

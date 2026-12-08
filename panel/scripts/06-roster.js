@@ -473,7 +473,42 @@ function renderSkinCycleSwitch(){
     if(isOn && st.interval > 0) bits.push('每 ' + st.interval + ' 回合');
     if(isRand) bits.push('随机');
     if(st.presentCount > 0) bits.push('随行可换装 ' + st.presentCount + ' 人');
+    var cd = (isOn && st.interval > 0) ? st.countdown : null;
+    if(cd && cd.remainTurns > 0){
+      var cdText = cd.synced
+        ? (cd.remainTurns === 1 ? '下回合换装' : (cd.remainTurns + ' 回合后换装'))
+        : (cd.remainTurns === 1 ? '最近下回合换装' : ('最近 ' + cd.remainTurns + ' 回合后换装'));
+      if(cd.nextFloors && cd.nextFloors.length){
+        var fls = [];
+        for(var fi = 0; fi < cd.nextFloors.length; fi++) fls.push('#' + cd.nextFloors[fi]);
+        cdText += '（预计 ' + fls.join(' / ') + '）';
+      }
+      bits.push(cdText);
+    }
     info.textContent = bits.join(' · ');
+    if(isOn && st.interval > 0 && st.items && st.items.length){
+      var sorted = st.items.slice().sort(function(a, b){ return (a.remainTurns || 999) - (b.remainTurns || 999); });
+      var lines = [(cd && !cd.synced)
+        ? '随行角色换装进度不同步（按一问一答每回合 +2 楼估算）：'
+        : '随行角色换装进度（按一问一答每回合 +2 楼估算）：'];
+      for(var si = 0; si < sorted.length; si++){
+        var it = sorted[si];
+        var rem = it.remainTurns || 0;
+        var act = !it.met
+          ? (rem + ' 回合后首次换装')
+          : (rem === 1 ? '下回合换装' : (rem + ' 回合后换装'));
+        var flTxt = '';
+        if(it.nextFloors && it.nextFloors.length){
+          var ifls = [];
+          for(var fj = 0; fj < it.nextFloors.length; fj++) ifls.push('#' + it.nextFloors[fj]);
+          flTxt = ' · 预计 ' + ifls.join(' / ');
+        }
+        lines.push('• ' + it.name + '（' + (it.current || '默认立绘') + '）：' + act + flTxt);
+      }
+      info.title = lines.join('\n');
+    }else{
+      info.removeAttribute('title');
+    }
   }
 }
 
