@@ -15,6 +15,7 @@ function searchIndex(d, opt) {
   const pyq = (kw && _PY_QUERY_RE.test(kw)) ? kw.replace(/\s+/g, '') : '';
   const work = o.work || '';
   const type = o.type || '';
+  const rank = o.rank || '';
   const form = o.form || '';
   const allForms = !!o.allForms;
   const min = (o.min != null && o.min !== '') ? Number(o.min) : null;
@@ -40,7 +41,7 @@ function searchIndex(d, opt) {
 
   const wantStart = page * pageSize;
   const wantEnd = wantStart + pageSize;
-  const hasFilter = !!(kw || type || form || min != null || max != null || afford
+  const hasFilter = !!(kw || type || rank || form || min != null || max != null || afford
     || (!hasPre && !allForms) || ((allForms || !hasPre) && work));
   let total = 0;
   let pageUnits;
@@ -60,6 +61,7 @@ function searchIndex(d, opt) {
       if (!hasPre && !allForms && u.form !== '原版') continue;
       if (work && u.work !== work) continue;
       if (type && u.type !== type) continue;
+      if (rank && (u.rank || '') !== rank) continue;
       if (form && u.form !== form) continue;
       if (min != null && !(u.price >= min)) continue;
       if (max != null && !(u.price <= max)) continue;

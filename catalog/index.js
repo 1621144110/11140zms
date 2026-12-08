@@ -61,6 +61,9 @@ function assemble(units, rules) {
 
   const workSet = new Set();
   const typeSet = new Set();
+  const rankSet = new Set();
+  const workTypeSets = Object.create(null);
+  const workRankSets = Object.create(null);
   const famMap = new Map();
   const byName = new Map();
   const byUid = new Map();
@@ -80,7 +83,16 @@ function assemble(units, rules) {
     u.i = i;
     workSet.add(u.work);
     typeSet.add(u.type);
-    if (u.form === '原版') baseUnits.push(u);
+    if (u.rank) rankSet.add(u.rank);
+    if (u.form === '原版') {
+      baseUnits.push(u);
+      if (!workTypeSets[u.work]) workTypeSets[u.work] = new Set();
+      workTypeSets[u.work].add(u.type);
+      if (u.rank) {
+        if (!workRankSets[u.work]) workRankSets[u.work] = new Set();
+        workRankSets[u.work].add(u.rank);
+      }
+    }
     else formUnitCount++;
 
     const key = u.work + '|' + u.family;
@@ -107,6 +119,24 @@ function assemble(units, rules) {
 
   const works = Array.from(workSet).sort(ZH_COLLATOR.compare);
   const types = Array.from(typeSet).sort(ZH_COLLATOR.compare);
+  const sortRanks = arr => {
+    const order = (typeof ELITE_RANKS !== 'undefined' && Array.isArray(ELITE_RANKS)) ? ELITE_RANKS : [];
+    return arr.slice().sort((a, b) => {
+      const ia = order.indexOf(a), ib = order.indexOf(b);
+      if (ia >= 0 && ib >= 0) return ia - ib;
+      if (ia >= 0) return -1;
+      if (ib >= 0) return 1;
+      return ZH_COLLATOR.compare(a, b);
+    });
+  };
+  const ranks = sortRanks(Array.from(rankSet));
+  const typesByWork = Object.create(null);
+  const ranksByWork = Object.create(null);
+  for (let wi = 0; wi < works.length; wi++) {
+    const wk = works[wi];
+    typesByWork[wk] = workTypeSets[wk] ? Array.from(workTypeSets[wk]).sort(ZH_COLLATOR.compare) : [];
+    ranksByWork[wk] = workRankSets[wk] ? sortRanks(Array.from(workRankSets[wk])) : [];
+  }
   const families = Array.from(famMap.values());
   const famN = Object.create(null);
   const multiFamilies = [];
@@ -164,7 +194,7 @@ function assemble(units, rules) {
   }
 
   return {
-    units: units, families: families, works: works, types: types, forms: forms, rules: rules,
+    units: units, families: families, works: works, types: types, ranks: ranks, typesByWork: typesByWork, ranksByWork: ranksByWork, forms: forms, rules: rules,
     hay: hay, py: py, byName: byName, byUid: byUid,
     byFamilyKey: famMap, famN: famN, multiFamilies: multiFamilies,
     sortedBase: sortedBase, sortedAll: sortedAll, byWorkBase: byWorkBase,

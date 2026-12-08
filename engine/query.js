@@ -216,6 +216,9 @@
       ruleCount: d.rules.length,
       works: d.works,
       types: d.types,
+      ranks: d.ranks || [],
+      typesByWork: d.typesByWork || {},
+      ranksByWork: d.ranksByWork || {},
       forms: d.forms,
     };
   }
