@@ -185,6 +185,10 @@ const FLOAT_CSS = [
   '#zb-term-float[data-scheme="light"] .zb-f-bar{background-image:linear-gradient(120deg,rgba(var(--hd-bg-rgb,247,244,236),.96) 0%,rgba(var(--hd-bg2-rgb,239,234,224),.92) 60%,rgba(var(--hd-acc-rgb,41,120,102),.07) 100%)}',
   '#zb-term-float[data-scheme="light"] .zb-f-chip{background:rgba(var(--ctl-bg-rgb,255,255,255),.90);border-color:var(--ctl-bd,#cfc7b7);color:var(--txt2,#55615d)}',
   '#zb-term-float[data-scheme="light"] .zb-f-btn{color:var(--txt2,#55615d)}',
+  /* Pixel Bloom 主题外壳适配 */
+  '#zb-term-float[data-theme="pixel-bloom"]{border-color:#2d3c47;border-radius:22px;box-shadow:0 28px 64px -20px rgba(14,17,20,.65),0 0 0 1px rgba(255,168,216,.24)}',
+  '#zb-term-float[data-theme="pixel-bloom"] .zb-f-bar{background-color:#18222a;background-image:linear-gradient(90deg,rgba(255,168,216,.14) 0%,rgba(24,34,42,.96) 45%,rgba(159,243,230,.12) 100%)}',
+  '#zb-term-float[data-theme="pixel-bloom"] .zb-f-bar::after{background:linear-gradient(90deg,#ffa8d8,#9ff3e6);opacity:.65}',
   '@media (pointer: coarse){#zb-term-float .zb-f-btns{gap:6px}#zb-term-float .zb-f-btn{width:34px;height:34px}#zb-term-float .zb-f-btn svg{width:15px;height:15px}#zb-term-float .zb-f-grip{width:28px;height:28px}}',
   '@media (prefers-reduced-motion: reduce){#zb-term-float .zb-f-ink-fill,#zb-term-float .zb-f-ink-knob,#zb-term-float .zb-f-ink-knob::after,#zb-term-float .zb-f-toast{transition:none}}',
 ].join('');
@@ -662,7 +666,7 @@ function ensureFloat(W) {
     + '<button class="zb-f-btn" type="button" data-act="close" title="关闭" aria-label="关闭">' + KL_F_ICONS.close + '</button>'
     + '</div>'
     + '<div class="zb-f-tools">'
-    + '<button class="zb-f-ink" type="button" data-ink="theme" role="switch" aria-checked="false" aria-label="一键切换深浅主题" title="一键切换深浅主题（曜石鎏金 ↔ 宣纸青瓷）"><span class="zb-f-ink-fill" aria-hidden="true"></span><span class="zb-f-ink-knob" aria-hidden="true"></span></button>'
+    + '<button class="zb-f-ink" type="button" data-ink="theme" role="switch" aria-checked="false" aria-label="一键切换深浅主题" title="一键切换深浅主题（浅色 ↔ 上次深色）"><span class="zb-f-ink-fill" aria-hidden="true"></span><span class="zb-f-ink-knob" aria-hidden="true"></span></button>'
     + '<button class="zb-f-chip" type="button" data-chip="theme" aria-label="切换视觉主题" title="切换视觉主题"><i>&#9670;</i>'
     + '<span class="zb-f-chip-t">曜石鎏金</span></button>'
     + '<span class="zb-f-cash"><span>CREDITS</span><b>--</b></span>'
