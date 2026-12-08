@@ -655,8 +655,6 @@ html.zb-float .thm-pop{position:fixed; right:8px; top:6px; z-index:90; width:270
 }
 .thm-item:hover{background:rgba(var(--pop-acc-rgb, var(--acc-rgb)),.08); border-color:rgba(var(--pop-acc-rgb, var(--acc-rgb)),.3)}
 .thm-item.on{background:rgba(var(--pop-acc-rgb, var(--acc-rgb)),.16); border-color:rgba(var(--pop-acc-rgb, var(--acc-rgb)),.55)}
-/* 主色只做光、不做面（v3.14.3）：赛博把主色压在 1px 描边和一层极淡的文字光上，面积控制住了才不会廉价 */
-[data-theme="cyber"] .brand b{text-shadow:0 0 10px rgba(var(--hd-acc-rgb, var(--acc-rgb)),.42)}
 .thm-item .sw{
   display:flex; align-items:center; gap:5px; flex:0 0 auto;
   padding:0 2px; border:0; background:none; overflow:visible;
