@@ -1091,8 +1091,37 @@ function showIndexError(st, fatal, noRetry){
 
 function messageTargets(){ return [$('list')]; }
 
+function syncWorkFilterOptions(){
+  var meta = window._zbMeta || (ZB && ZB.meta ? ZB.meta() : null);
+  if(!meta) return;
+  var work = $('f-work') ? $('f-work').value : '';
+  var typeEl = $('f-type');
+  if(typeEl){
+    var prevT = typeEl.value;
+    var tList = (work && meta.typesByWork && Array.isArray(meta.typesByWork[work]))
+      ? meta.typesByWork[work]
+      : (meta.types || []);
+    typeEl.innerHTML = '<option value="">全部类型</option>' + tList.map(function(x){
+      return '<option value="'+esc(x)+'">'+esc(x)+'</option>';
+    }).join('');
+    typeEl.value = (prevT && tList.indexOf(prevT) >= 0) ? prevT : '';
+  }
+  var rankEl = $('f-rank');
+  if(rankEl){
+    var prevR = rankEl.value;
+    var rList = (work && meta.ranksByWork && Array.isArray(meta.ranksByWork[work]))
+      ? meta.ranksByWork[work]
+      : (meta.ranks || []);
+    rankEl.innerHTML = '<option value="">全部层级</option>' + rList.map(function(x){
+      return '<option value="'+esc(x)+'">'+esc(x)+'</option>';
+    }).join('');
+    rankEl.value = (prevR && rList.indexOf(prevR) >= 0) ? prevR : '';
+  }
+}
+
 function fillOptions(){
   var meta = ZB.meta();
+  window._zbMeta = meta;
   $('s-all').textContent = fmt(meta.unitCount);
   $('s-fam').textContent = fmt(meta.familyCount);
   $('s-work').textContent = fmt(meta.works.length);
@@ -1101,9 +1130,7 @@ function fillOptions(){
   w.innerHTML = '<option value="">全部作品</option>' + meta.works.map(function(x){
     return '<option value="'+esc(x)+'">'+esc(x)+'</option>';
   }).join('');
-  $('f-type').innerHTML = '<option value="">全部类型</option>' + meta.types.map(function(x){
-    return '<option value="'+esc(x)+'">'+esc(x)+'</option>';
-  }).join('');
+  syncWorkFilterOptions();
 }
 
 function refreshCash(){
