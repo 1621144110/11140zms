@@ -30,30 +30,36 @@
     sw.id = 'umInkTheme';
     sw.className = 'um-ink';
     sw.setAttribute('role', 'switch');
-    sw.setAttribute('aria-label', '快速切换曜石鎏金与宣纸青瓷主题');
-    sw.setAttribute('title', '一键切换深浅主题（曜石鎏金 ↔ 宣纸青瓷）');
+    sw.setAttribute('aria-label', '一键切换深浅主题');
+    sw.setAttribute('title', '一键切换深浅主题（浅色 ↔ 上次深色）');
     sw.innerHTML = '<span class="um-ink-fill" aria-hidden="true"></span>'
       + '<span class="um-ink-knob" aria-hidden="true"></span>';
 
     thmBox.parentNode.insertBefore(sw, thmBox);
 
     function syncInk() {
+      var sch = document.documentElement.getAttribute('data-scheme');
       var cur = document.documentElement.getAttribute('data-theme') || 'obsidian';
-      sw.setAttribute('aria-checked', cur === 'porcelain' ? 'true' : 'false');
+      var isLight = sch ? (sch === 'light') : (cur === 'porcelain');
+      sw.setAttribute('aria-checked', isLight ? 'true' : 'false');
     }
 
     sw.addEventListener('click', function () {
-      var cur = document.documentElement.getAttribute('data-theme') || 'obsidian';
-      var next = (cur === 'porcelain') ? 'obsidian' : 'porcelain';
-      if (typeof applyTheme === 'function') applyTheme(next, true);
-      else document.documentElement.setAttribute('data-theme', next);
+      if (typeof toggleLightDarkTheme === 'function') {
+        toggleLightDarkTheme();
+      } else {
+        var cur = document.documentElement.getAttribute('data-theme') || 'obsidian';
+        var next = (cur === 'porcelain') ? 'obsidian' : 'porcelain';
+        if (typeof applyTheme === 'function') applyTheme(next, true);
+        else document.documentElement.setAttribute('data-theme', next);
+      }
       syncInk();
     });
 
     try {
       new MutationObserver(syncInk).observe(document.documentElement, {
         attributes: true,
-        attributeFilter: ['data-theme'],
+        attributeFilter: ['data-theme', 'data-scheme'],
       });
     } catch (e) { swallow('cap', '监听主题切换', e); }
 
