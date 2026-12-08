@@ -283,3 +283,34 @@
   transition:.14s;
 }
 .citem .ci-del:hover{color:var(--red); border-color:var(--red); background:rgba(var(--red-rgb),.12)}
+
+/* ---------- 招募档案：筛选栏换行、1列/2列切换与双列网格 ---------- */
+#p-recruit .toolbar-card .row{flex-wrap:wrap}
+#p-recruit #q{min-width:170px}
+#p-recruit .sel{max-width:150px}
+.rec-layout-sw{
+  margin-left:auto; display:inline-flex; align-items:center; padding:2px; gap:2px;
+  border:1px solid var(--ctl-bd, var(--line2)); border-radius:var(--radius-sm);
+  background:rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.65);
+}
+.rec-lbtn{
+  border:0; background:transparent; color:var(--ink2); font:inherit; font-size:11px; font-weight:700;
+  padding:4px 9px; border-radius:calc(var(--radius-sm) - 2px); cursor:pointer; line-height:1;
+  transition:background .14s, color .14s;
+}
+.rec-lbtn:hover{color:var(--ink-hi)}
+.rec-lbtn.on{background:rgba(var(--acc-rgb),.18); color:var(--acc)}
+
+#list.cols-2{
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--sp2); align-items:stretch;
+}
+#list.cols-2 .empty, #list.cols-2 .st-box{grid-column:1 / -1}
+#list.cols-2 .card.has-cart{grid-template-columns:minmax(0,1fr) 38px}
+#list.cols-2 .card.has-cart .c-add{width:38px}
+#list.cols-2 .card.has-cart .c-body{column-gap:10px; padding:var(--sp2) var(--sp2) var(--sp2) calc(var(--sp2) + 4px)}
+#list.cols-2 .c-top{gap:5px}
+#list.cols-2 .c-price{font-size:12px}
+@media (max-width:760px){
+  #list.cols-2{grid-template-columns:1fr}
+  .rec-layout-sw{display:none}
+}

@@ -10,6 +10,7 @@
           <input class="inp grow" id="q" aria-label="检索单位：名称、关键词、背景或拼音" placeholder="检索：名称 / 关键词 / 背景 / 拼音">
           <select class="sel" id="f-work" aria-label="作品筛选"><option value="">全部作品</option></select>
           <select class="sel" id="f-type" aria-label="类型筛选"><option value="">全部类型</option></select>
+          <select class="sel" id="f-rank" aria-label="兵种层级筛选"><option value="">全部层级</option></select>
         </div>
         <div class="row">
           <input class="inp" id="f-min" type="number" aria-label="价格下限" placeholder="价格下限" style="width:104px">
@@ -20,8 +21,12 @@
             <option value="name">名称</option>
             <option value="power-desc">战力 ↓</option>
           </select>
-          <label class="chip" style="cursor:pointer"><input type="checkbox" id="f-afford" aria-label="仅显示当前余额可负担单位" style="margin:0 3px 0 0">仅显示买得起</label>
+          <label class="chip" style="cursor:pointer"><input type="checkbox" id="f-afford" aria-label="过滤超出当前预算的目标单位" style="margin:0 3px 0 0">过滤超额目标</label>
           <button class="btn" id="btn-reset">重置</button>
+          <div class="rec-layout-sw" id="rec-layout-sw" role="group" aria-label="列表布局切换">
+            <button type="button" class="rec-lbtn on" data-cols="1" title="单列排布（1行1列）" aria-pressed="true">1列</button>
+            <button type="button" class="rec-lbtn" data-cols="2" title="双列排布（1行2列）" aria-pressed="false">2列</button>
+          </div>
         </div>
       </div>
       <div id="luckyout"></div>
