@@ -19,53 +19,6 @@
     });
   }
 
-  /* ---------- 1. 墨滴双主题开关（非悬浮模式放在主题胶囊左侧） ---------- */
-  function initInkSwitch() {
-    if (window.__ZB_FLOAT__) return;
-    var thmBox = document.querySelector('.hd .thm');
-    if (!thmBox || document.getElementById('umInkTheme')) return;
-
-    var sw = document.createElement('button');
-    sw.type = 'button';
-    sw.id = 'umInkTheme';
-    sw.className = 'um-ink';
-    sw.setAttribute('role', 'switch');
-    sw.setAttribute('aria-label', '一键切换深浅主题');
-    sw.setAttribute('title', '一键切换深浅主题（浅色 ↔ 上次深色）');
-    sw.innerHTML = '<span class="um-ink-fill" aria-hidden="true"></span>'
-      + '<span class="um-ink-knob" aria-hidden="true"></span>';
-
-    thmBox.parentNode.insertBefore(sw, thmBox);
-
-    function syncInk() {
-      var sch = document.documentElement.getAttribute('data-scheme');
-      var cur = document.documentElement.getAttribute('data-theme') || 'obsidian';
-      var isLight = sch ? (sch === 'light') : (cur === 'porcelain');
-      sw.setAttribute('aria-checked', isLight ? 'true' : 'false');
-    }
-
-    sw.addEventListener('click', function () {
-      if (typeof toggleLightDarkTheme === 'function') {
-        toggleLightDarkTheme();
-      } else {
-        var cur = document.documentElement.getAttribute('data-theme') || 'obsidian';
-        var next = (cur === 'porcelain') ? 'obsidian' : 'porcelain';
-        if (typeof applyTheme === 'function') applyTheme(next, true);
-        else document.documentElement.setAttribute('data-theme', next);
-      }
-      syncInk();
-    });
-
-    try {
-      new MutationObserver(syncInk).observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ['data-theme', 'data-scheme'],
-      });
-    } catch (e) { swallow('cap', '监听主题切换', e); }
-
-    syncInk();
-  }
-
   /* ---------- 2. 翻页滑块标签 (Leaf Tabs — 单层胶囊，零重叠) ---------- */
   function syncSubgLeaf(subg, animate) {
     if (!subg) return;
@@ -689,7 +642,6 @@
   }
 
   function bootMoments() {
-    initInkSwitch();
     initLeafTabs();
     initRailIndicator();
     initDetentSliders();
