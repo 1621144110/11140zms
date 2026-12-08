@@ -526,6 +526,7 @@ function showPane(paneId, opt){
    记住选择。
    ======================================================== */
 var curThemeId = 'obsidian';   // 默认外观：曜石鎏金
+var lastDarkThemeId = 'obsidian';
 
 function themeStyleEl(){
   var el = document.getElementById('zb-theme');
@@ -611,6 +612,7 @@ function applyTheme(id, notify){
   if(switching) document.documentElement.classList.add('zb-theme-switching');
   curThemeId = t.id;
   var scheme = (t.scheme === 'light') ? 'light' : 'dark';
+  if(scheme === 'dark') lastDarkThemeId = t.id;
   var tokens = zbThemeTokens(t, ':root');
   themeStyleEl().textContent = tokens + (t.extra ? '\n' + t.extra : '');
   document.documentElement.setAttribute('data-theme', t.id);
@@ -626,6 +628,12 @@ function applyTheme(id, notify){
     try{ ZB.applyTheme(t.id, tokens, scheme); }catch(e){ swallow('noisy', '应用外观', e); }
   }
   barPush();
+}
+
+function toggleLightDarkTheme(){
+  var cur = zbThemeById(curThemeId);
+  var nextId = (cur && cur.scheme === 'light') ? (lastDarkThemeId || 'obsidian') : 'porcelain';
+  applyTheme(nextId, true);
 }
 
 function renderThemeMenu(){
@@ -838,8 +846,7 @@ window.addEventListener('message', function(ev){
      这里点的是隐藏的原按钮，绑在上面的逻辑照常跑。 */
   if(p.cmd === 'theme'){
     if(p.toggle){
-      var nextId = (curThemeId === 'porcelain') ? 'obsidian' : 'porcelain';
-      applyTheme(nextId, true);
+      toggleLightDarkTheme();
     }else{
       var tb = document.getElementById('thmBtn');
       if(tb){ tb.click(); }
