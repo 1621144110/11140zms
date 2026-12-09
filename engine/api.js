@@ -224,6 +224,8 @@
       set: setSkinCycleEnabled,
       setRandom: setSkinCycleRandom,
       setInterval: setSkinCycleInterval,
+      pick: setUnitSkinPick,
+      getPick: skinCycleEffectiveSkin,
       reset: resetSkinCycle,
       onGeneration: skinCycleOnGeneration,
     },

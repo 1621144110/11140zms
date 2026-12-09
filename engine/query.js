@@ -261,8 +261,9 @@
       keysNeeded: activationKeys(u),
       content: u.content,
       imgs: u.imgs || [],
-      imgItems: Array.isArray(u.imgItems) ? u.imgItems : (u.imgs || []).map(url => ({ url: url, label: '' })),
+      imgItems: Array.isArray(u.imgItems) ? u.imgItems : (u.imgs || []).map(url => ({ url: url, label: '', kind: 'base', skinName: '' })),
       skins: Array.isArray(u.skins) ? u.skins : [],
+      selectedSkin: typeof skinCycleEffectiveSkin === 'function' ? skinCycleEffectiveSkin(u.name) : '',
       forms: forms,
     };
   }

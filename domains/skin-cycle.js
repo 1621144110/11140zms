@@ -1,11 +1,14 @@
-/* ====================== 随行角色皮肤循环（代表换装索引） ======================
-   开启后，按设定间隔（1 / 3 / 5 / 10 回合，0 为关闭）自动为编制中标识为「随行在场」且世界书本体含「代表换装索引」的招募书角色轮换服装：
-   - 初见回合（第 1 回合）：登记初见，保持默认立绘 / 默认服饰，不注入换装指令，所有皮肤条目蓝灯关闭；
-   - 每套服装（含初见起穿的默认立绘）连续穿着 N 回合后按「代表换装索引」顺序切换下一套，轮完后再换回默认立绘；
-     例：N=3 时，第 1~3 回合默认立绘（第 2~3 回合保持期照常要求输出默认图例），第 4~6 回合第 1 套，第 7~9 回合第 2 套……
-   - 穿着独立皮肤期间（含切换回合与保持期），仅开启对应皮肤世界书蓝灯条目，其余皮肤条目保持蓝灯关闭；
-   - 同楼层重生成 / Swipe 幂等保序不跳号；删楼 / 分支随时光快照（zb_skin_cycle）自动回溯；
-   - 提示词指令要求主模型按世界书内「图例：」原始写法输出 [图例：路径]（无图例链接时免输出）。 */
+/* ====================== 随行角色皮肤循环（代表换装索引 + 手动指定出场服装） ======================
+   支持两套协作机制：
+   1. 详情页手动单选出场服装（picks）：
+      - 无论是否开启自动换装循环，均可为角色单选「默认形象」或任意独立皮肤作为出场服装；
+      - 仅当角色已入编且处于「随行在场」时才点亮对应皮肤世界书蓝灯并注入出场指令；
+   2. 自动换装循环（开启后按 1 / 3 / 5 / 10 回合轮换，0 为关闭）：
+      - 初见回合（第 1 回合）：若未指定皮肤则保持默认立绘不注入指令；若已指定皮肤则直接穿所选皮肤出场并注入指令；
+      - 每套服装连续穿着 N 回合后按「代表换装索引」顺序（或洗牌随机）切换下一套，轮完后再换回默认立绘；
+      - 穿着独立皮肤期间，仅开启对应皮肤世界书蓝灯条目，其余皮肤条目保持蓝灯关闭；
+      - 同楼层重生成 / Swipe 幂等保序不跳号；删楼 / 分支随时光快照（zb_skin_cycle）自动回溯；
+      - 提示词指令要求主模型按世界书内「图例：」原始写法输出 [图例：路径]（无图例链接时免输出）。 */
 const VAR_SKIN_CYCLE = 'zb_skin_cycle';
 const SKIN_CYCLE_PROMPT_ID = 'zb-skin-cycle';
 const SKIN_CYCLE_STOPS = [0, 1, 3, 5, 10];
@@ -63,12 +66,19 @@ function readSkinCycle() {
         const bag = Array.isArray(r.bag)
           ? r.bag.map(function (v) { return Math.floor(Number(v) || 0); }).filter(function (v, p, arr) { return v > 0 && arr.indexOf(v) === p; })
           : [];
-        units[nm] = { met: !!r.met, idx: idx, stay: stay, firstFloor: firstFloor, lastFloor: lastFloor, bag: bag };
+        units[nm] = { met: !!r.met, idx: idx, stay: stay, firstFloor: firstFloor, lastFloor: lastFloor, bag: bag, picked: !!r.picked };
       });
-      return { ver: 1, units: units };
+      const rawPicks = raw.picks && typeof raw.picks === 'object' ? raw.picks : {};
+      const picks = Object.create(null);
+      Object.keys(rawPicks).forEach(function (k) {
+        const nm = clean(k);
+        const sk = clean(rawPicks[k]);
+        if (nm && sk) picks[nm] = sk;
+      });
+      return { ver: 1, units: units, picks: picks };
     }
   } catch (e) { swallow('invariant', '读取皮肤循环状态', e); }
-  return { ver: 1, units: Object.create(null) };
+  return { ver: 1, units: Object.create(null), picks: Object.create(null) };
 }
 
 function writeSkinCycle(S) {
@@ -87,11 +97,78 @@ function writeSkinCycle(S) {
       bag: Array.isArray(r.bag)
         ? r.bag.map(function (v) { return Math.floor(Number(v) || 0); }).filter(function (v, p, arr) { return v > 0 && arr.indexOf(v) === p; })
         : [],
+      picked: !!r.picked,
     };
   });
-  const out = { ver: 1, units: units };
+  const srcPicks = (S && S.picks && typeof S.picks === 'object') ? S.picks : {};
+  const picks = {};
+  Object.keys(srcPicks).forEach(function (k) {
+    const nm = clean(k);
+    const sk = clean(srcPicks[k]);
+    if (nm && sk) picks[nm] = sk;
+  });
+  const out = { ver: 1, units: units, picks: picks };
   try { setVar('chat', VAR_SKIN_CYCLE, out); } catch (e) { swallow('invariant', '写入皮肤循环状态', e); }
   return out;
+}
+
+function skinCycleHasPicks() {
+  try {
+    const S = readSkinCycle();
+    return Object.keys(S.picks || {}).length > 0;
+  } catch (e) { return false; }
+}
+
+/** 在单位的独立皮肤条目中按名称匹配具体皮肤对象 */
+function skinCycleFindSkin(u, skinName) {
+  const want = clean(skinName);
+  if (!u || !want) return null;
+  const skins = Array.isArray(u.skins) ? u.skins : [];
+  if (!skins.length) return null;
+  const nk = _normSkinKey(want);
+  for (let i = 0; i < skins.length; i += 1) {
+    const sk = skins[i];
+    if (sk && sk.name && _normSkinKey(sk.name) === nk) {
+      return {
+        name: clean(sk.name),
+        uid: sk.uid != null ? sk.uid : null,
+        book: clean(sk.book || u.book || ''),
+        legend: clean(sk.legend || ''),
+        entryName: clean(sk.entryName || ''),
+      };
+    }
+  }
+  for (let i = 0; i < skins.length; i += 1) {
+    const sk = skins[i];
+    const skn = _normSkinKey(sk && sk.name);
+    if (skn && (skn.indexOf(nk) >= 0 || nk.indexOf(skn) >= 0)) {
+      return {
+        name: clean(sk.name),
+        uid: sk.uid != null ? sk.uid : null,
+        book: clean(sk.book || u.book || ''),
+        legend: clean(sk.legend || ''),
+        entryName: clean(sk.entryName || ''),
+      };
+    }
+  }
+  return null;
+}
+
+/** 在「代表换装索引」解析列表中查找指定皮肤的 1-based 序号（未命中返回 0） */
+function skinCycleFindSkinIdx(skins, skinName) {
+  const want = clean(skinName);
+  if (!want || !Array.isArray(skins) || !skins.length) return 0;
+  const nk = _normSkinKey(want);
+  for (let i = 0; i < skins.length; i += 1) {
+    const sk = skins[i];
+    if (sk && sk.name && _normSkinKey(sk.name) === nk) return i + 1;
+  }
+  for (let i = 0; i < skins.length; i += 1) {
+    const sk = skins[i];
+    const skn = _normSkinKey(sk && sk.name);
+    if (skn && (skn.indexOf(nk) >= 0 || nk.indexOf(skn) >= 0)) return i + 1;
+  }
+  return 0;
 }
 
 /** 将单位本体的「代表换装索引」依次匹配到其独立皮肤世界书条目 */
@@ -132,8 +209,8 @@ function skinCycleResolveEntries(u) {
   return out;
 }
 
-/** 当前编制中标识为「随行在场」且具备「代表换装索引」的单位列表 */
-function skinCyclePresentUnits() {
+/** 当前编制中标识为「随行在场」的全部非建筑单位 */
+function skinCycleRosterPresentAll() {
   let L = null;
   try { L = Engine.ledger(); } catch (e) { L = null; }
   if (!L || !Array.isArray(L.roster) || !L.roster.length) return [];
@@ -149,6 +226,17 @@ function skinCyclePresentUnits() {
     if (!u) continue;
     if (typeof isBuilding === 'function' && isBuilding(u)) continue;
     if (typeof presenceOfUnit === 'function' && presenceOfUnit(r.name, P) !== 'present') continue;
+    out.push(u);
+  }
+  return out;
+}
+
+/** 当前编制中标识为「随行在场」且具备「代表换装索引」的单位列表 */
+function skinCyclePresentUnits() {
+  const all = skinCycleRosterPresentAll();
+  const out = [];
+  for (let i = 0; i < all.length; i += 1) {
+    const u = all[i];
     const skins = skinCycleResolveEntries(u);
     if (!skins.length) continue;
     out.push({ unit: u, skins: skins });
@@ -156,24 +244,120 @@ function skinCyclePresentUnits() {
   return out;
 }
 
+/** 查询某个单位当前生效的出场皮肤名（'' 表示默认形象） */
+function skinCycleEffectiveSkin(unitName) {
+  const nm = clean(unitName);
+  if (!nm) return '';
+  const S = readSkinCycle();
+  const pick = clean((S.picks && S.picks[nm]) || '');
+  const rec = S.units && S.units[nm];
+  if (skinCycleEnabled() && rec && rec.met) {
+    let u = null;
+    try {
+      const d = Engine.index();
+      u = d ? unitInIndex(d, nm) : null;
+    } catch (e) { u = null; }
+    if (u) {
+      const skins = skinCycleResolveEntries(u);
+      if (skins.length) {
+        if (rec.idx > 0 && rec.idx <= skins.length) return skins[rec.idx - 1].name;
+        if (rec.idx === 0 && pick && !skinCycleFindSkinIdx(skins, pick)) return pick;
+        return '';
+      }
+    }
+  }
+  return pick;
+}
+
+/** 手动指定角色出场服装（空字符串表示默认形象）；开启自动换装时同步切到该套并重计停留回合 */
+function setUnitSkinPick(unitName, skinName) {
+  const nm = clean(unitName);
+  if (!nm) return { ok: false, unit: '', skin: '' };
+  let want = clean(skinName);
+  let u = null;
+  try {
+    const d = Engine.index();
+    u = d ? unitInIndex(d, nm) : null;
+  } catch (e) { u = null; }
+  if (want && u) {
+    const hit = skinCycleFindSkin(u, want);
+    if (hit && hit.name) want = hit.name;
+  }
+
+  const S = readSkinCycle();
+  if (!S.picks) S.picks = Object.create(null);
+  if (want) S.picks[nm] = want;
+  else delete S.picks[nm];
+
+  const rec = S.units && S.units[nm];
+  if (rec && rec.met) {
+    const skins = u ? skinCycleResolveEntries(u) : [];
+    if (!want) {
+      rec.idx = 0;
+      rec.stay = 1;
+      rec.picked = true;
+    } else {
+      const hitIdx = skinCycleFindSkinIdx(skins, want);
+      if (hitIdx > 0) {
+        rec.idx = hitIdx;
+        rec.stay = 1;
+        rec.picked = true;
+        if (!Array.isArray(rec.bag)) rec.bag = [];
+        if (rec.bag.indexOf(hitIdx) < 0) rec.bag.push(hitIdx);
+      } else {
+        rec.idx = 0;
+        rec.stay = 1;
+        rec.picked = true;
+      }
+    }
+  }
+
+  writeSkinCycle(S);
+  skinCycleSyncWbSoon({ immediate: true });
+  try { emitPanelRefresh(); } catch (e) { swallow('noisy', '刷新界面', e); }
+  return { ok: true, unit: nm, skin: want };
+}
+
 /** 收集当前需要保持蓝灯开启的皮肤条目 { [book]: { [uid]: 1 } } */
 function skinCycleActiveUids() {
   const out = Object.create(null);
-  if (!skinCycleEnabled()) return out;
+  const enabled = skinCycleEnabled();
   const S = readSkinCycle();
-  const list = skinCyclePresentUnits();
-  for (let i = 0; i < list.length; i += 1) {
-    const item = list[i];
-    const u = item.unit;
-    const rec = S.units[u.name];
-    if (!rec || !rec.met) continue;
-    if (rec.idx <= 0 || rec.idx > item.skins.length) continue;
-    const sk = item.skins[rec.idx - 1];
-    if (!sk || sk.uid == null) continue;
-    const b = clean(sk.book || u.book || '');
-    if (!b) continue;
+  const hasPicks = Object.keys(S.picks || {}).length > 0;
+  if (!enabled && !hasPicks) return out;
+
+  const addUid = function (sk, fallbackBook) {
+    if (!sk || sk.uid == null) return;
+    const b = clean(sk.book || fallbackBook || '');
+    if (!b) return;
     if (!out[b]) out[b] = Object.create(null);
     out[b][sk.uid] = 1;
+  };
+
+  const all = skinCycleRosterPresentAll();
+  for (let i = 0; i < all.length; i += 1) {
+    const u = all[i];
+    const pick = clean((S.picks && S.picks[u.name]) || '');
+    if (enabled) {
+      const skins = skinCycleResolveEntries(u);
+      if (skins.length) {
+        const rec = S.units[u.name];
+        if (rec && rec.met) {
+          if (rec.idx > 0 && rec.idx <= skins.length) {
+            addUid(skins[rec.idx - 1], u.book);
+          } else if (rec.idx === 0 && pick && !skinCycleFindSkinIdx(skins, pick)) {
+            addUid(skinCycleFindSkin(u, pick), u.book);
+          }
+        } else if (pick) {
+          const hitIdx = skinCycleFindSkinIdx(skins, pick);
+          addUid(hitIdx > 0 ? skins[hitIdx - 1] : skinCycleFindSkin(u, pick), u.book);
+        }
+        continue;
+      }
+    }
+    if (pick) {
+      addUid(skinCycleFindSkin(u, pick), u.book);
+    }
   }
   return out;
 }
@@ -227,7 +411,6 @@ function skinCycleSyncWbSoon(opts) {
   } catch (e) { swallow('noisy', '同步皮肤世界书开关', e); }
 }
 
-/** 回合推进与注入拼装（同一目标楼层重生成/Swipe 幂等不跳号） */
 /** 洗牌袋随机抽取下一套皮肤索引（1..skinCount，不放回防连抽，轮完自动重置） */
 function pickNextRandomSkinIdx(rec, skinCount) {
   if (!(skinCount > 0)) return 0;
@@ -267,87 +450,159 @@ function pickNextRandomSkinIdx(rec, skinCount) {
   return next;
 }
 
+/** 回合推进与注入拼装（同一目标楼层重生成/Swipe 幂等不跳号；兼顾自动换装与手动指定出场服装） */
 function skinCycleAdvanceForTurn() {
   const interval = skinCycleInterval();
-  if (!(interval > 0)) return { text: '', items: [] };
-  const tip = typeof cpChatTip === 'function' ? cpChatTip() : -1;
-  const targetFloor = tip >= 0 ? (tip + 1) : 1;
   const S = readSkinCycle();
-  const list = skinCyclePresentUnits();
+  const allPresent = skinCycleRosterPresentAll();
   const lines = [];
   const items = [];
+  const handled = Object.create(null);
   let dirty = false;
 
-  for (let i = 0; i < list.length; i += 1) {
-    const u = list[i].unit;
-    const skins = list[i].skins;
-    const cycleLen = skins.length + 1; // 0 = 默认立绘，1..N = 代表换装索引顺序
-    let rec = S.units[u.name];
+  const pushPickedLine = function (u, pickName) {
+    const sk = skinCycleFindSkin(u, pickName);
+    const label = (sk && sk.name) ? sk.name : pickName;
+    const lg = clean(sk && sk.legend || '');
+    lines.push(
+      '- ' + u.name + '：身着指定服装「' + label + '」｜'
+      + (lg ? ('必出图例：[图例：' + lg + ']') : '设定中无图例链接，本回合无需输出图例')
+    );
+    items.push({ name: u.name, skin: label, idx: -1, stay: 1, interval: interval, switched: false, total: (u.skins && u.skins.length) || 0, legend: lg });
+  };
 
-    if (!rec || !rec.met) {
-      // 初见回合：登记初见并计作默认立绘第 1 回合，本回合不注入换装指令
-      rec = { met: true, idx: 0, stay: 1, firstFloor: targetFloor, lastFloor: targetFloor };
-      S.units[u.name] = rec;
-      dirty = true;
-      continue;
-    }
+  if (interval > 0) {
+    const tip = typeof cpChatTip === 'function' ? cpChatTip() : -1;
+    const targetFloor = tip >= 0 ? (tip + 1) : 1;
 
-    if (rec.idx >= cycleLen) {
-      rec.idx = rec.idx % cycleLen;
-      dirty = true;
-    }
+    for (let i = 0; i < allPresent.length; i += 1) {
+      const u = allPresent[i];
+      const skins = skinCycleResolveEntries(u);
+      if (!skins.length) continue;
+      handled[u.name] = 1;
 
-    if (rec.firstFloor === targetFloor) {
-      // 初见回合内重新生成/Swipe：仍保持初见不换装
-      continue;
-    }
+      const cycleLen = skins.length + 1; // 0 = 默认立绘，1..N = 代表换装索引顺序
+      const pick = clean((S.picks && S.picks[u.name]) || '');
+      let rec = S.units[u.name];
 
-    let switched = false;
-    const curStay = Math.max(1, Math.floor(Number(rec.stay) || 1));
-    if (targetFloor > rec.lastFloor) {
-      const nextStay = curStay + 1;
-      if (nextStay > interval) {
-        rec.idx = skinCycleRandomEnabled()
-          ? pickNextRandomSkinIdx(rec, skins.length)
-          : ((rec.idx + 1) % cycleLen);
-        rec.stay = 1;
-        switched = true;
-      } else {
-        rec.stay = nextStay;
+      if (!rec || !rec.met) {
+        if (pick) {
+          const pickIdx = skinCycleFindSkinIdx(skins, pick);
+          if (pickIdx > 0) {
+            rec = { met: true, idx: pickIdx, stay: 1, firstFloor: targetFloor, lastFloor: targetFloor, bag: [pickIdx], picked: false };
+            S.units[u.name] = rec;
+            dirty = true;
+            const sk0 = skins[pickIdx - 1];
+            const lg0 = clean(sk0 && sk0.legend || '');
+            lines.push(
+              '- ' + u.name + '：初次登场身着指定服装「' + sk0.name + '」（第 ' + pickIdx + '/' + skins.length + ' 套）｜'
+              + (lg0 ? ('必出图例：[图例：' + lg0 + ']') : '设定中无图例链接，本回合无需输出图例')
+            );
+            items.push({ name: u.name, skin: sk0.name, idx: pickIdx, stay: 1, interval: interval, switched: true, total: skins.length, legend: lg0 });
+          } else {
+            rec = { met: true, idx: 0, stay: 1, firstFloor: targetFloor, lastFloor: targetFloor, bag: [], picked: false };
+            S.units[u.name] = rec;
+            dirty = true;
+            pushPickedLine(u, pick);
+          }
+          continue;
+        }
+        // 初见回合未指定皮肤：登记初见并计作默认立绘第 1 回合，本回合不注入换装指令
+        rec = { met: true, idx: 0, stay: 1, firstFloor: targetFloor, lastFloor: targetFloor, bag: [], picked: false };
+        S.units[u.name] = rec;
+        dirty = true;
+        continue;
       }
-      rec.lastFloor = targetFloor;
-      dirty = true;
-    } else {
-      if (targetFloor < rec.lastFloor) {
-        rec.lastFloor = targetFloor;
+
+      if (rec.idx >= cycleLen) {
+        rec.idx = rec.idx % cycleLen;
         dirty = true;
       }
-      switched = (curStay === 1);
-    }
 
-    const stayNow = Math.max(1, Math.floor(Number(rec.stay) || 1));
-    if (rec.idx === 0) {
-      const lg = clean(u.baseLegend || '');
-      const act = switched
-        ? '换回「默认立绘（默认服饰）」'
-        : ('当前仍身着「默认立绘（默认服饰）」（第 ' + stayNow + '/' + interval + ' 回合）');
-      lines.push(
-        '- ' + u.name + '：' + act + '｜'
-        + (lg ? ('必出图例：[图例：' + lg + ']') : '设定中无图例链接，本回合无需输出图例')
-      );
-      items.push({ name: u.name, skin: '默认立绘', idx: 0, stay: stayNow, interval: interval, switched: switched, total: skins.length, legend: lg });
-    } else {
-      const sk = skins[rec.idx - 1];
-      const lg = clean(sk && sk.legend || '');
-      const act = switched
-        ? ('切换为「' + sk.name + '」（第 ' + rec.idx + '/' + skins.length + ' 套）')
-        : ('当前仍身着「' + sk.name + '」（第 ' + rec.idx + '/' + skins.length + ' 套，保持第 ' + stayNow + '/' + interval + ' 回合）');
-      lines.push(
-        '- ' + u.name + '：' + act + '｜'
-        + (lg ? ('必出图例：[图例：' + lg + ']') : '设定中无图例链接，本回合无需输出图例')
-      );
-      items.push({ name: u.name, skin: sk.name, idx: rec.idx, stay: stayNow, interval: interval, switched: switched, total: skins.length, legend: lg });
+      if (rec.firstFloor === targetFloor && !rec.picked) {
+        // 初见回合内重新生成/Swipe：若初见穿指定皮肤则幂等重发，若穿默认立绘则保持不注入
+        if (rec.idx > 0 && rec.idx <= skins.length) {
+          const skF = skins[rec.idx - 1];
+          const lgF = clean(skF && skF.legend || '');
+          lines.push(
+            '- ' + u.name + '：初次登场身着指定服装「' + skF.name + '」（第 ' + rec.idx + '/' + skins.length + ' 套）｜'
+            + (lgF ? ('必出图例：[图例：' + lgF + ']') : '设定中无图例链接，本回合无需输出图例')
+          );
+          items.push({ name: u.name, skin: skF.name, idx: rec.idx, stay: 1, interval: interval, switched: true, total: skins.length, legend: lgF });
+        } else if (rec.idx === 0 && pick && !skinCycleFindSkinIdx(skins, pick)) {
+          pushPickedLine(u, pick);
+        }
+        continue;
+      }
+
+      let switched = false;
+      const curStay = Math.max(1, Math.floor(Number(rec.stay) || 1));
+      if (rec.picked) {
+        rec.picked = false;
+        rec.stay = 1;
+        rec.lastFloor = targetFloor;
+        switched = true;
+        dirty = true;
+      } else if (targetFloor > rec.lastFloor) {
+        const nextStay = curStay + 1;
+        if (nextStay > interval) {
+          rec.idx = skinCycleRandomEnabled()
+            ? pickNextRandomSkinIdx(rec, skins.length)
+            : ((rec.idx + 1) % cycleLen);
+          rec.stay = 1;
+          switched = true;
+          if (S.picks && S.picks[u.name]) delete S.picks[u.name];
+        } else {
+          rec.stay = nextStay;
+        }
+        rec.lastFloor = targetFloor;
+        dirty = true;
+      } else {
+        if (targetFloor < rec.lastFloor) {
+          rec.lastFloor = targetFloor;
+          dirty = true;
+        }
+        switched = (curStay === 1);
+      }
+
+      const stayNow = Math.max(1, Math.floor(Number(rec.stay) || 1));
+      const curPick = clean((S.picks && S.picks[u.name]) || '');
+      if (rec.idx === 0) {
+        if (curPick && !skinCycleFindSkinIdx(skins, curPick)) {
+          pushPickedLine(u, curPick);
+        } else {
+          const lg = clean(u.baseLegend || '');
+          const act = switched
+            ? '换回「默认立绘（默认服饰）」'
+            : ('当前仍身着「默认立绘（默认服饰）」（第 ' + stayNow + '/' + interval + ' 回合）');
+          lines.push(
+            '- ' + u.name + '：' + act + '｜'
+            + (lg ? ('必出图例：[图例：' + lg + ']') : '设定中无图例链接，本回合无需输出图例')
+          );
+          items.push({ name: u.name, skin: '默认立绘', idx: 0, stay: stayNow, interval: interval, switched: switched, total: skins.length, legend: lg });
+        }
+      } else {
+        const sk = skins[rec.idx - 1];
+        const lg = clean(sk && sk.legend || '');
+        const act = switched
+          ? ('切换为「' + sk.name + '」（第 ' + rec.idx + '/' + skins.length + ' 套）')
+          : ('当前仍身着「' + sk.name + '」（第 ' + rec.idx + '/' + skins.length + ' 套，保持第 ' + stayNow + '/' + interval + ' 回合）');
+        lines.push(
+          '- ' + u.name + '：' + act + '｜'
+          + (lg ? ('必出图例：[图例：' + lg + ']') : '设定中无图例链接，本回合无需输出图例')
+        );
+        items.push({ name: u.name, skin: sk.name, idx: rec.idx, stay: stayNow, interval: interval, switched: switched, total: skins.length, legend: lg });
+      }
     }
+  }
+
+  // 未开启自动换装，或无「代表换装索引」但手动指定了出场服装的随行角色
+  for (let i = 0; i < allPresent.length; i += 1) {
+    const u = allPresent[i];
+    if (handled[u.name]) continue;
+    const pick = clean((S.picks && S.picks[u.name]) || '');
+    if (!pick) continue;
+    pushPickedLine(u, pick);
   }
 
   if (dirty) writeSkinCycle(S);
@@ -363,14 +618,16 @@ function skinCycleAdvanceForTurn() {
 
 /** GENERATION_AFTER_COMMANDS 入口：推进皮肤索引、同步蓝灯条目、注入本回合换装指令 */
 function skinCycleOnGeneration() {
-  if (!skinCycleEnabled()) {
+  const enabled = skinCycleEnabled();
+  const hasPicks = skinCycleHasPicks();
+  if (!enabled && !hasPicks) {
     withdrawSkinCyclePrompt();
-    return { ok: true, enabled: false };
+    return { ok: true, enabled: false, count: 0 };
   }
   const res = skinCycleAdvanceForTurn();
   injectSkinCyclePrompt(res.text);
   skinCycleSyncWbSoon({ immediate: true });
-  return { ok: true, enabled: true, count: res.items.length };
+  return { ok: true, enabled: enabled, count: res.items.length };
 }
 
 function setSkinCycleEnabled(on) {
@@ -382,7 +639,7 @@ function setSkinCycleEnabled(on) {
     S.skinCycleInterval = normSkinCycleStop(S.skinCycleInterval, false);
     writeSettings(S);
   } catch (e) { swallow('invariant', '保存皮肤循环开关', e); }
-  if (!next) {
+  if (!next && !skinCycleHasPicks()) {
     withdrawSkinCyclePrompt();
   }
   skinCycleSyncWbSoon({ immediate: true });
@@ -418,8 +675,9 @@ function setSkinCycleRandom(on) {
 }
 
 function resetSkinCycle() {
-  writeSkinCycle({ ver: 1, units: {} });
-  withdrawSkinCyclePrompt();
+  const prev = readSkinCycle();
+  writeSkinCycle({ ver: 1, units: {}, picks: prev.picks || {} });
+  if (!skinCycleHasPicks()) withdrawSkinCyclePrompt();
   skinCycleSyncWbSoon({ immediate: true });
   try { emitPanelRefresh(); } catch (e) { swallow('noisy', '刷新界面', e); }
   return skinCycleState();
@@ -451,14 +709,17 @@ function skinCycleState() {
     : { tip: -1, tailIsUser: false };
   const items = list.map(function (it) {
     const rec = S.units[it.unit.name];
+    const pick = clean((S.picks && S.picks[it.unit.name]) || '');
     const met = !!(rec && rec.met);
     const idx = met ? Math.min(rec.idx, it.skins.length) : 0;
     const stay = met ? Math.max(1, Math.floor(Number(rec.stay) || 1)) : 0;
-    const curName = !met ? '待初见' : (idx === 0 ? '默认立绘' : it.skins[idx - 1].name);
+    const curName = !met
+      ? (pick ? ('初见：' + pick) : '待初见')
+      : (idx === 0 ? (pick && !skinCycleFindSkinIdx(it.skins, pick) ? pick : '默认立绘') : it.skins[idx - 1].name);
     let remainTurns = 0;
     let nextFloors = [];
     if (enabled && interval > 0) {
-      remainTurns = met ? Math.max(1, interval - stay + 1) : (interval + 1);
+      remainTurns = met ? (rec.picked ? interval : Math.max(1, interval - stay + 1)) : (interval + 1);
       if (tipInfo.tip >= 0) {
         const f1 = tipInfo.tip + (remainTurns * 2) - (tipInfo.tailIsUser ? 1 : 0);
         const f2 = f1 + (interval * 2);

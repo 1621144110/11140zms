@@ -108,7 +108,9 @@ function writePresence(P) {
   };
   try { setVar('chat', VAR_PRESENCE, out); } catch (e) { swallow('invariant', '写入存储', e); }
   try {
-    if (typeof skinCycleEnabled === 'function' && skinCycleEnabled() && typeof skinCycleSyncWbSoon === 'function') {
+    const needSkinSync = (typeof skinCycleEnabled === 'function' && skinCycleEnabled())
+      || (typeof skinCycleHasPicks === 'function' && skinCycleHasPicks());
+    if (needSkinSync && typeof skinCycleSyncWbSoon === 'function') {
       skinCycleSyncWbSoon({});
     }
   } catch (e) { swallow('noisy', '同步皮肤世界书开关', e); }

@@ -325,19 +325,24 @@ function attachSkinImages(units, skinCands) {
     const merged = [];
     const items = [];
     const seen = Object.create(null);
-    const pushOne = function (url, label) {
+    const pushOne = function (url, label, kind, skinName) {
       if (!url) return;
       const key = url.replace(/#.*$/, '');
       if (seen[key]) return;
       seen[key] = 1;
       merged.push(url);
-      items.push({ url: url, label: label || '' });
+      items.push({
+        url: url,
+        label: label || '',
+        kind: kind || 'base',
+        skinName: skinName || '',
+      });
     };
     const baseImgs = Array.isArray(u.imgs) ? u.imgs : [];
-    for (let j = 0; j < baseImgs.length; j += 1) pushOne(baseImgs[j], '');
+    for (let j = 0; j < baseImgs.length; j += 1) pushOne(baseImgs[j], '', 'base', '');
     for (let s = 0; s < u.skins.length; s += 1) {
       const sk = u.skins[s];
-      for (let j = 0; j < sk.imgs.length; j += 1) pushOne(sk.imgs[j], sk.name);
+      for (let j = 0; j < sk.imgs.length; j += 1) pushOne(sk.imgs[j], sk.name, 'skin', sk.name);
     }
     u.imgs = merged;
     u.imgItems = items;
