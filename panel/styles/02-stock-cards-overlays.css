@@ -538,6 +538,24 @@ tr:hover td{background:rgba(var(--acc-rgb),.045)}
   content:"图片加载失败 · 点击重试"; display:block; padding:16px 18px;
   font-size:11px; line-height:1.6; color:var(--ink2);
 }
+.img-box.pickable{cursor:pointer; transition:border-color .15s ease, box-shadow .15s ease}
+.img-box.pickable img{cursor:pointer}
+.img-box.pickable:hover{border-color:rgba(var(--acc-rgb),.55)}
+.img-box.pickable.picked{border-color:var(--acc); box-shadow:0 0 0 2px rgba(var(--acc-rgb),.24)}
+.img-box.pickable.picked .img-cap{
+  color:var(--acc); font-weight:600;
+  background:rgba(var(--acc-rgb),.10); border-top-color:rgba(var(--acc-rgb),.32);
+}
+.img-pick-mark{
+  position:absolute; top:6px; right:6px; z-index:2;
+  width:20px; height:20px; border-radius:999px;
+  display:flex; align-items:center; justify-content:center;
+  background:var(--acc); color:#fff;
+  box-shadow:0 2px 6px rgba(0,0,0,.24);
+  opacity:0; transform:scale(.85); pointer-events:none;
+  transition:opacity .15s ease, transform .15s ease;
+}
+.img-box.pickable.picked .img-pick-mark{opacity:1; transform:scale(1)}
 
 /* ---------- 条目外观图浮窗 ---------- */
 .u-tip{

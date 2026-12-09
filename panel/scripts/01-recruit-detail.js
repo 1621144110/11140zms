@@ -212,27 +212,81 @@ function bustImgUrl(url, token){
 function detailImgItems(d){
   if(d && Array.isArray(d.imgItems) && d.imgItems.length) return d.imgItems;
   if(d && Array.isArray(d.imgs) && d.imgs.length){
-    return d.imgs.map(function(u){ return { url: u, label: '' }; });
+    return d.imgs.map(function(u){ return { url: u, label: '', kind: 'base', skinName: '' }; });
   }
   return [];
+}
+
+function detailSelectedSkin(d){
+  if(d && d.name && ZB && ZB.skinCycle && typeof ZB.skinCycle.getPick === 'function'){
+    try{ return String(ZB.skinCycle.getPick(d.name) || ''); }catch(e){}
+  }
+  return (d && typeof d.selectedSkin === 'string') ? d.selectedSkin : '';
 }
 
 function renderDetailImgs(d, bustToken){
   var items = detailImgItems(d);
   if(!items.length) return '';
+  var hasSkins = false;
+  var baseCount = 0;
+  for(var idx = 0; idx < items.length; idx++){
+    var raw = items[idx];
+    var isSkin = !!(raw && typeof raw === 'object' && (raw.kind === 'skin' || (!raw.kind && raw.label)));
+    if(isSkin) hasSkins = true;
+    else baseCount++;
+  }
+  var showBaseCap = hasSkins || items.length > 1;
+  var canPick = hasSkins && !!(d && d.name && !d.custom && ZB && ZB.skinCycle && typeof ZB.skinCycle.pick === 'function');
+  var selSkin = canPick ? detailSelectedSkin(d) : '';
+  var baseIdx = 0;
+  var checkSvg = '<span class="img-pick-mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></span>';
+
   return '<div class="img-cv'+(items.length === 1 ? ' solo' : '')+'">'+items.map(function(it, k){
     var u = typeof it === 'string' ? it : (it && it.url) || '';
-    var lb = (it && typeof it === 'object' && it.label) ? String(it.label) : '';
+    var isSkin = !!(it && typeof it === 'object' && (it.kind === 'skin' || (!it.kind && it.label)));
+    var skinName = isSkin ? String((it && (it.skinName || it.label)) || '') : '';
+    var lb = '';
+    if(isSkin){
+      lb = skinName;
+    } else if(showBaseCap){
+      baseIdx++;
+      lb = baseCount > 1 ? ('默认形象 ' + baseIdx) : '默认形象';
+    }
+    var picked = canPick && (isSkin ? (skinName === selSkin) : !selSkin);
     var src = bustImgUrl(u, bustToken);
-    return '<span class="img-box'+(lb ? ' has-cap' : '')+'" data-k="'+k+'" data-src="'+esc(u)+'">'+
+    var cls = 'img-box' + (lb ? ' has-cap' : '') + (canPick ? ' pickable' : '') + (picked ? ' picked' : '');
+    var tip = canPick ? (' title="' + esc(isSkin ? ('点击设为出场服装：' + skinName) : '点击设为默认形象出场') + '"') : '';
+    return '<span class="'+cls+'" data-k="'+k+'" data-kind="'+(isSkin?'skin':'base')+'" data-skin="'+esc(skinName)+'" data-src="'+esc(u)+'"'+(canPick?' role="radio" aria-checked="'+(picked?'true':'false')+'" tabindex="0"':'')+tip+'>'+
+      (canPick ? checkSvg : '')+
       '<img src="'+esc(src)+'" alt="'+esc(lb || (d && d.name) || '')+'" loading="lazy" referrerpolicy="no-referrer">'+
       (lb ? '<span class="img-cap" title="'+esc(lb)+'">'+esc(lb)+'</span>' : '')+
     '</span>';
   }).join('')+'</div>';
 }
 
-function bindDetailImgBoxes(root){
+function bindDetailImgBoxes(root, d){
   if(!root) return;
+  var applyPick = function(box){
+    if(!box.classList.contains('pickable')) return;
+    var target = state.detail || d;
+    if(!target || !target.name || !ZB || !ZB.skinCycle || typeof ZB.skinCycle.pick !== 'function') return;
+    var skinName = box.getAttribute('data-skin') || '';
+    try{
+      var res = ZB.skinCycle.pick(target.name, skinName);
+      var chosen = (res && typeof res.skin === 'string') ? res.skin : skinName;
+      target.selectedSkin = chosen;
+      root.querySelectorAll('.img-box.pickable').forEach(function(el){
+        var elKind = el.getAttribute('data-kind') || 'base';
+        var elSkin = el.getAttribute('data-skin') || '';
+        var on = (elKind === 'skin') ? (elSkin === chosen) : !chosen;
+        el.classList.toggle('picked', on);
+        el.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+      toast(target.name + ' 出场服装已设为：' + (chosen || '默认形象'), 'ok');
+    }catch(e){
+      toast('切换出场服装失败：' + (e && e.message || e), 'err');
+    }
+  };
   root.querySelectorAll('.img-box').forEach(function(box){
     var im = box.querySelector('img');
     if(!im) return;
@@ -245,13 +299,24 @@ function bindDetailImgBoxes(root){
       im.style.display = '';
     });
     box.addEventListener('click', function(){
-      if(!box.classList.contains('bad')) return;
-      var raw = box.getAttribute('data-src');
-      if(!raw) return;
-      box.classList.remove('bad');
-      im.style.display = '';
-      im.src = bustImgUrl(raw, Date.now());
+      if(box.classList.contains('bad')){
+        var raw = box.getAttribute('data-src');
+        if(!raw) return;
+        box.classList.remove('bad');
+        im.style.display = '';
+        im.src = bustImgUrl(raw, Date.now());
+        return;
+      }
+      applyPick(box);
     });
+    if(box.classList.contains('pickable')){
+      box.addEventListener('keydown', function(ev){
+        if(ev.key === 'Enter' || ev.key === ' '){
+          ev.preventDefault();
+          applyPick(box);
+        }
+      });
+    }
   });
 }
 
@@ -353,7 +418,7 @@ function openDetail(target, anchor){
   }
 
   $('sh-body').innerHTML = h;
-  bindDetailImgBoxes($('sh-img-wrap'));
+  bindDetailImgBoxes($('sh-img-wrap'), d);
   var imgRefBtn = $('btn-img-refresh');
   if(imgRefBtn){
     imgRefBtn.addEventListener('click', async function(){
@@ -377,7 +442,7 @@ function openDetail(target, anchor){
         var wrap = $('sh-img-wrap');
         if(wrap){
           wrap.innerHTML = renderDetailImgs(state.detail || d, tok);
-          bindDetailImgBoxes(wrap);
+          bindDetailImgBoxes(wrap, state.detail || d);
         }
       }finally{
         imgRefBtn.classList.remove('busy');
