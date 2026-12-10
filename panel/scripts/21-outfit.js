@@ -23,6 +23,7 @@ var _ofState = {
   bound: false,
   curIdx: 0,
   lastKey: '',
+  lastCount: 0,
 };
 
 function outfitSafe(){
@@ -44,23 +45,27 @@ function _ofPad2(n){ return n < 10 ? ('0' + n) : String(n); }
 
 function _ofMetrics(){
   var stage = $('of-stage');
-  var h = stage ? (stage.clientHeight || 560) : 560;
+  var h = stage ? (stage.clientHeight || 612) : 612;
   var w = stage ? (stage.clientWidth || 560) : 560;
   var narrow = w <= 600;
   var peek = 54;
-  var full = Math.min(h - 118, narrow ? 392 : 416);
+  var full = Math.min(h - 124, narrow ? 404 : 426);
   var travel = Math.max(120, full - peek);
-  var sp = narrow ? 236 : 268;
-  return { w: w, h: h, peek: peek, full: full, travel: travel, sp: sp, gs: 0.34 };
+  var sp = narrow ? 216 : 250;
+  return { w: w, h: h, peek: peek, full: full, travel: travel, sp: sp, gs: 0.36 };
+}
+
+function _ofCircDist(i, page, n){
+  if(n <= 1) return 0;
+  var x = i - page;
+  return x - n * Math.floor((x + n / 2) / n);
 }
 
 function _ofNearestIdx(){
   var n = _ofState.items.length;
   if(!n) return 0;
-  var idx = Math.round(_ofState.page);
-  if(idx < 0) idx = 0;
-  if(idx >= n) idx = n - 1;
-  return idx;
+  var idx = Math.round(_ofState.page) % n;
+  return idx < 0 ? idx + n : idx;
 }
 
 function _ofSyncDrawerContent(idx, animatePriceFrom){
@@ -207,7 +212,7 @@ function _ofRenderFrame(){
   var n = _ofState.items.length;
 
   for(var i = 0; i < n; i++){
-    var d = i - _ofState.page;
+    var d = _ofCircDist(i, _ofState.page, n);
     var ad = Math.abs(d);
     var f = Math.max(0, 1 - ad);
     var o = _ofClamp01(1 - ad * 2.1);
@@ -290,12 +295,12 @@ function _ofRenderFrame(){
   var nextBtn = $('of-next');
   var near = _ofNearestIdx();
   if(prevBtn){
-    var showP = near > 0 && dC < 0.35;
+    var showP = n > 1 && dC < 0.35;
     prevBtn.style.opacity = showP ? '1' : '0';
     prevBtn.style.pointerEvents = showP ? 'auto' : 'none';
   }
   if(nextBtn){
-    var showN = near < n - 1 && dC < 0.35;
+    var showN = n > 1 && dC < 0.35;
     nextBtn.style.opacity = showN ? '1' : '0';
     nextBtn.style.pointerEvents = showN ? 'auto' : 'none';
   }
@@ -362,9 +367,11 @@ function _ofKick(){
 function _ofGoPage(idx){
   var n = _ofState.items.length;
   if(!n) return;
-  var next = Math.max(0, Math.min(n - 1, Math.round(idx)));
+  var next = n > 1 ? Math.round(idx) : 0;
   _ofState.pageTarget = next;
-  _ofSyncDrawerContent(next, null);
+  var mod = next % n;
+  if(mod < 0) mod += n;
+  _ofSyncDrawerContent(mod, null);
   _ofKick();
 }
 
@@ -417,8 +424,8 @@ function renderOutfit(){
 
   stage.className = 'of-stage';
 
-  // 初次进入或索引越界时，优先定位到当前穿戴的装扮
-  if(_ofState.pageTarget >= items.length || _ofState.lastKey === ''){
+  // 仅初次载入或条目数量变化时定位到当前穿戴的装扮；循环翻页后解锁/穿戴保持当前页位
+  if(_ofState.lastKey === '' || _ofState.lastCount !== items.length){
     var eqIdx = 0;
     for(var ei = 0; ei < items.length; ei++){
       if(items[ei].equipped){ eqIdx = ei; break; }
@@ -426,6 +433,7 @@ function renderOutfit(){
     _ofState.page = eqIdx;
     _ofState.pageTarget = eqIdx;
     _ofState.curIdx = eqIdx;
+    _ofState.lastCount = items.length;
   }
 
   var totalStr = _ofPad2(items.length);
@@ -628,9 +636,7 @@ function bindOutfit(){
       if(g.mode === 'page'){
         var pitch = M.sp * (1 - M.gs * _ofClamp01(_ofState.drawer));
         var raw = g.sp - dx / pitch;
-        var maxIdx = Math.max(0, _ofState.items.length - 1);
-        if(raw < 0) raw *= 0.28;
-        if(raw > maxIdx) raw = maxIdx + (raw - maxIdx) * 0.28;
+        if(_ofState.items.length <= 1) raw = raw * 0.22;
         _ofState.page = raw;
         _ofKick();
       }else if(g.mode === 'drawer'){
@@ -651,17 +657,18 @@ function bindOutfit(){
 
       if(performance.now() - g.tm > 90){ g.vx = 0; g.vy = 0; }
       var M = _ofMetrics();
-      var maxIdx = Math.max(0, _ofState.items.length - 1);
 
       if(g.mode === 'page'){
         var pitch = M.sp * (1 - M.gs * _ofClamp01(_ofState.drawer));
         var pr = g.sp - ((g.x - g.x0) + g.vx * 0.2) / pitch;
         var o = Math.round(g.sp);
-        var tgt = Math.max(0, Math.min(maxIdx, Math.min(o + 1, Math.max(o - 1, Math.round(pr)))));
+        var nLen = _ofState.items.length;
+        var tgt = nLen > 1 ? Math.min(o + 1, Math.max(o - 1, Math.round(pr))) : 0;
         _ofState.pageTarget = tgt;
         _ofState.pageVel = (-g.vx / pitch) * 0.55;
         _ofState.dragP = false;
-        _ofSyncDrawerContent(tgt, null);
+        var modIdx = nLen ? (((tgt % nLen) + nLen) % nLen) : 0;
+        _ofSyncDrawerContent(modIdx, null);
         _ofKick();
       }else if(g.mode === 'drawer'){
         var pd = g.sd - ((g.y - g.y0) + g.vy * 0.2) / M.travel;
