@@ -13,7 +13,8 @@
     "panel/styles/03-workshops.css",
     "panel/styles/04-fx-and-workbench.css",
     "panel/styles/05-ui-moments.css",
-    "panel/styles/06-coupons.css"
+    "panel/styles/06-coupons.css",
+    "panel/styles/07-outfit.css"
   ],
   "views": [
     "panel/views/00-shell.html",
@@ -50,6 +51,7 @@
     "panel/scripts/17-mingqi-units-bind.js",
     "panel/scripts/18-fx-and-boot.js",
     "panel/scripts/19-ui-moments.js",
-    "panel/scripts/20-coupons.js"
+    "panel/scripts/20-coupons.js",
+    "panel/scripts/21-outfit.js"
   ]
 }
