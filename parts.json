@@ -30,6 +30,7 @@
     "domains/gaia-core.js",
     "domains/gaia-sync.js",
     "domains/custom-wb.js",
+    "domains/outfit.js",
     "domains/augment.js",
     "domains/gun.js",
     "domains/pillar.js",

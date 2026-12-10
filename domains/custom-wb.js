@@ -43,7 +43,7 @@ function customWbSaveBooks(names) {
 
 /* 共用读取口候选书：仅收「已挂全局」的世界书，并把名字含个人定制关键词的排到前面，
    其余全局世界书也可勾选用以扩展自建义体/淫纹/名器库；绝不放开角色卡或单聊书。 */
-const CUSTOM_WB_SIG_RE = /个人定制|定制|义体|天柱|名器|淫纹/;
+const CUSTOM_WB_SIG_RE = /个人定制|定制|义体|天柱|名器|淫纹|外观|装扮/;
 const CUSTOM_WB_AUTO_RE = /个人定制/;
 
 function customWbCands() {
@@ -243,6 +243,7 @@ function customWbSyncSoonAll() {
   try { if (typeof mingqiSyncSoon === 'function') mingqiSyncSoon({}); } catch (e) { swallow('noisy', '同步名器开关', e); }
   try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) { swallow('noisy', '同步自定义单位开关', e); }
   try { if (typeof playSyncSoon === 'function') playSyncSoon({}); } catch (e) { swallow('noisy', '同步玩法开关', e); }
+  try { if (typeof outfitSyncSoon === 'function') outfitSyncSoon({}); } catch (e) { swallow('noisy', '同步外观开关', e); }
 }
 
 /* 一次读入勾选的全局世界书，同时分发给 义体 / 天柱 / 性奴淫纹 / 名器 解析并建库。
@@ -275,6 +276,7 @@ async function customWbLoad(names, opts) {
   let mqInfo = { loaded: false, books: [], total: 0, cats: [] };
   let unInfo = { loaded: false, books: [], total: 0 };
   let plInfo = { loaded: false, books: [], total: 0, catCount: 0, cats: [] };
+  let ofInfo = { loaded: false, books: [], total: 0 };
 
   if (typeof augIngest === 'function') augInfo = augIngest(perBook, scope === 'all' || scope === 'aug');
   if (typeof pillarIngest === 'function') pilInfo = pillarIngest(perBook, scope === 'all' || scope === 'pillar');
@@ -282,8 +284,9 @@ async function customWbLoad(names, opts) {
   if (typeof mingqiIngest === 'function') mqInfo = mingqiIngest(perBook, scope === 'all' || scope === 'mingqi');
   if (typeof unitIngest === 'function') unInfo = unitIngest(perBook);
   if (typeof playIngest === 'function') plInfo = playIngest(perBook, scope === 'all' || scope === 'play');
+  if (typeof outfitIngest === 'function') ofInfo = outfitIngest(perBook, scope === 'all' || scope === 'outfit');
 
-  const total = (augInfo.total || 0) + (pilInfo.total || 0) + (crInfo.total || 0) + (mqInfo.total || 0) + (unInfo.total || 0) + (plInfo.total || 0);
+  const total = (augInfo.total || 0) + (pilInfo.total || 0) + (crInfo.total || 0) + (mqInfo.total || 0) + (unInfo.total || 0) + (plInfo.total || 0) + (ofInfo.total || 0);
   if (scope === 'mingqi' && !(mqInfo.total || 0) && !total) {
     return {
       ok: false,
@@ -323,6 +326,7 @@ async function customWbLoad(names, opts) {
         mingqi: mqInfo,
         unit: unInfo,
         play: plInfo,
+        outfit: ofInfo,
         tips: errs,
       };
     }
@@ -345,6 +349,7 @@ async function customWbLoad(names, opts) {
     mingqi: mqInfo,
     unit: unInfo,
     play: plInfo,
+    outfit: ofInfo,
     tips: errs,
   };
 }
@@ -359,13 +364,14 @@ async function customWbEnsure(opts) {
   const crLoaded = typeof crestDbInfo === 'function' ? crestDbInfo() : { loaded: false, books: [] };
   const mqLoaded = typeof mingqiDbInfo === 'function' ? mingqiDbInfo() : { loaded: false, books: [] };
   const plLoaded = typeof playDbInfo === 'function' ? playDbInfo() : { loaded: false, books: [] };
+  const ofLoaded = typeof outfitDbInfo === 'function' ? outfitDbInfo() : { loaded: false, books: [] };
   const cachedBooks = augLoaded.loaded ? augLoaded.books
     : (pilLoaded.loaded ? pilLoaded.books
-      : (mqLoaded.loaded ? mqLoaded.books : (crLoaded.loaded ? crLoaded.books : (plLoaded.loaded ? plLoaded.books : []))));
+      : (mqLoaded.loaded ? mqLoaded.books : (crLoaded.loaded ? crLoaded.books : (plLoaded.loaded ? plLoaded.books : (ofLoaded.loaded ? ofLoaded.books : [])))));
   const sameBooks = names.length > 0 && cachedBooks.length === names.length
     && names.every(function (n, i) { return n === cachedBooks[i]; });
 
-  if (!force && (augLoaded.loaded || pilLoaded.loaded || crLoaded.loaded || mqLoaded.loaded || plLoaded.loaded) && (!names.length || sameBooks)) {
+  if (!force && (augLoaded.loaded || pilLoaded.loaded || crLoaded.loaded || mqLoaded.loaded || plLoaded.loaded || ofLoaded.loaded) && (!names.length || sameBooks)) {
     if (!o.noSave && names.length && (names.length !== resolved.saved.length || names.some(function (n, i) { return n !== resolved.saved[i]; }))) {
       customWbSaveBooks(names);
     }
@@ -373,12 +379,13 @@ async function customWbEnsure(opts) {
       ok: true,
       cached: true,
       books: cachedBooks,
-      total: (augLoaded.total || 0) + (pilLoaded.total || 0) + (crLoaded.total || 0) + (mqLoaded.total || 0) + (plLoaded.total || 0),
+      total: (augLoaded.total || 0) + (pilLoaded.total || 0) + (crLoaded.total || 0) + (mqLoaded.total || 0) + (plLoaded.total || 0) + (ofLoaded.total || 0),
       aug: augLoaded,
       pillar: pilLoaded,
       crest: crLoaded,
       mingqi: mqLoaded,
       play: plLoaded,
+      outfit: ofLoaded,
     };
   }
   if (CUSTOM_WB_BUSY) return CUSTOM_WB_BUSY;
@@ -394,6 +401,7 @@ async function customWbEnsure(opts) {
       crest: crLoaded,
       mingqi: mqLoaded,
       play: plLoaded,
+      outfit: ofLoaded,
     };
   }
   CUSTOM_WB_BUSY = customWbLoad(names, {
@@ -425,12 +433,13 @@ function customWbState() {
   const cr = typeof crestDbInfo === 'function' ? crestDbInfo() : { loaded: false, books: [], total: 0, sets: 0 };
   const mq = typeof mingqiDbInfo === 'function' ? mingqiDbInfo() : { loaded: false, books: [], total: 0, cats: [] };
   const pl = typeof playDbInfo === 'function' ? playDbInfo() : { loaded: false, books: [], total: 0, catCount: 0, cats: [] };
+  const ofi = typeof outfitDbInfo === 'function' ? outfitDbInfo() : { loaded: false, books: [], total: 0 };
   const books = aug.loaded && aug.books.length ? aug.books
     : (pil.loaded && pil.books.length ? pil.books
       : (mq.loaded && mq.books.length ? mq.books
-        : (cr.loaded && cr.books.length ? cr.books : (pl.loaded && pl.books.length ? pl.books : customWbBookNames()))));
+        : (cr.loaded && cr.books.length ? cr.books : (pl.loaded && pl.books.length ? pl.books : (ofi.loaded && ofi.books.length ? ofi.books : customWbBookNames())))));
   return {
-    loaded: !!(aug.loaded || pil.loaded || cr.loaded || mq.loaded || pl.loaded),
+    loaded: !!(aug.loaded || pil.loaded || cr.loaded || mq.loaded || pl.loaded || ofi.loaded),
     books: books,
     saved: customWbBookNames(),
     aug: aug,
@@ -438,7 +447,8 @@ function customWbState() {
     crest: cr,
     mingqi: mq,
     play: pl,
-    total: (aug.total || 0) + (pil.total || 0) + (cr.total || 0) + (mq.total || 0) + (pl.total || 0),
+    outfit: ofi,
+    total: (aug.total || 0) + (pil.total || 0) + (cr.total || 0) + (mq.total || 0) + (pl.total || 0) + (ofi.total || 0),
   };
 }
 
