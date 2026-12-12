@@ -43,8 +43,13 @@ function gunEnchCards(list){
    挑配件不在这里——点枪图上的锚点会就地弹出抽屉，抽屉里才选。
    整行可点，点它跟点锚点是同一条路。 */
 var GUN_ART_BASE = 'https://tu.you2c.cyou/file/%E6%8B%9B%E5%8B%9F%E7%BB%88%E7%AB%AF/webp_originals/';
-function gunArtSrc(cat){
-  return (cat && GUN_FIGS[cat]) ? (GUN_ART_BASE + 'guns/' + encodeURIComponent(cat) + '.webp') : '';
+var GUN_SKIN_ART = {
+  khorne: 'guns_khorne'
+};
+function gunArtSrc(cat, skinPreset){
+  if(!cat || !GUN_FIGS[cat]) return '';
+  var dir = (skinPreset && GUN_SKIN_ART[skinPreset]) ? GUN_SKIN_ART[skinPreset] : 'guns';
+  return GUN_ART_BASE + dir + '/' + encodeURIComponent(cat) + '.webp';
 }
 function gunPartImgSrc(key, id){
   if(!key || !id) return '';
@@ -250,9 +255,13 @@ function gunFigHtml(s){
   h += '</div>';
   /* 锚点必须画在 svg 内部：svg 有 max-height，容器宽时会横向留白，
      HTML 绝对定位的锚点会飘到枪外面。circle 用 viewBox 坐标就永远对得上。 */
-  var art = gunArtSrc(s.cat);
+  var baseArt = gunArtSrc(s.cat, '');
+  var art = gunArtSrc(s.cat, s.skinPreset);
+  var fbAttr = (art && baseArt && art !== baseArt)
+    ? ' onerror="this.onerror=null;this.setAttribute(\'href\',\'' + baseArt + '\')"'
+    : '';
   var svgHtml = '<svg class="gunfig gunfig-art" viewBox="0 -26 360 202" role="img" aria-label="' + esc(f.label || s.catName || f.name) + '">'
-    + '<image class="gunfig-img" href="' + art + '" x="0" y="0" width="360" height="150" preserveAspectRatio="xMidYMid meet" />'
+    + '<image class="gunfig-img" href="' + art + '" x="0" y="0" width="360" height="150" preserveAspectRatio="xMidYMid meet"' + fbAttr + ' />'
     + gunCalloutSvg(s.cat, s.parts)
     + '</svg>';
   h += '<div class="gunfig-wrap">' + svgHtml + '</div>';
@@ -266,7 +275,7 @@ function renderGun(){
   var fig = $('gun-fig-box');
   if(fig){
     /* 签名要带零件：锚点的亮/暗取决于这一组装没装，只比枪型的话装完配件不会重画。 */
-    var fsig = String(s.cat || '') + '|' + String(s.catName || '') + '|'
+    var fsig = String(s.cat || '') + '|' + String(s.catName || '') + '|' + String(s.skinPreset || '') + '|'
       + (s.parts || []).map(function(p){ return p.key + ':' + (p.cur || ''); }).join(',');
     if(fig.getAttribute('data-sig') !== fsig){
       fig.innerHTML = gunFigHtml(s);
