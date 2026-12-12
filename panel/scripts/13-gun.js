@@ -44,7 +44,8 @@ function gunEnchCards(list){
    整行可点，点它跟点锚点是同一条路。 */
 var GUN_ART_BASE = 'https://tu.you2c.cyou/file/%E6%8B%9B%E5%8B%9F%E7%BB%88%E7%AB%AF/webp_originals/';
 var GUN_SKIN_ART = {
-  khorne: 'guns_khorne'
+  khorne: 'guns_khorne',
+  slaanesh: 'guns_slaanesh'
 };
 function gunArtSrc(cat, skinPreset){
   if(!cat || !GUN_FIGS[cat]) return '';
