@@ -170,6 +170,18 @@ function assemble(units, rules) {
     f.formList = formList;
     f.tags = Array.from(tagSet).join(' ').toLowerCase();
     famN[f.key] = f.forms.length;
+    if (f.forms.length > 1) {
+      const extraHay = f.forms.map(idx => {
+        const fu = units[idx];
+        return fu ? (fu.name + (fu.form && fu.form !== '原版' ? ' ' + fu.form : '')) : '';
+      }).filter(Boolean).join(' ').toLowerCase();
+      if (extraHay) {
+        for (let j = 0; j < f.forms.length; j++) {
+          const fu = units[f.forms[j]];
+          if (fu && fu._isBase) hay[fu.i] += ' ' + extraHay;
+        }
+      }
+    }
     if (formList.length > 1 || formList[0] !== '原版') multiFamilies.push(f);
   }
   multiFamilies.sort((a, b) => (a.price == null ? Infinity : a.price) - (b.price == null ? Infinity : b.price));

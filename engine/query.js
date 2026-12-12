@@ -234,7 +234,9 @@
       const x = d.units[slot];
       return {
         name: x.form, available: true, entryIndex: slot, unitName: x.name,
-        type: x.type, price: x.price, power: x.power,
+        type: x.type, sub: x.sub || '', rank: x.rank || '',
+        price: x.price, power: x.power,
+        img: (x.imgs && x.imgs.length) ? x.imgs[0] : '',
       };
     };
     const forms = fam && fam.forms.length
