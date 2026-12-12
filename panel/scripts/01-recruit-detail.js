@@ -27,11 +27,12 @@ function _resetSearchFilters(){
   if(typeof syncWorkFilterOptions === 'function') syncWorkFilterOptions();
   $('f-type').value=''; if($('f-rank')) $('f-rank').value='';
   $('f-min').value=''; $('f-max').value=''; $('f-sort').value='price-asc'; $('f-afford').checked=false;
+  if($('f-has-forms')) $('f-has-forms').checked=false;
   state.page=0; search();
 }
 
 function bindSearch(){
-  ['q','f-work','f-type','f-rank','f-min','f-max','f-sort','f-afford'].forEach(function(id){
+  ['q','f-work','f-type','f-rank','f-min','f-max','f-sort','f-afford','f-has-forms'].forEach(function(id){
     var el = $(id);
     if(!el) return;
     var ev = (el.tagName==='INPUT' && el.type==='text') ? 'input' : 'change';
@@ -98,6 +99,7 @@ function currentQuery(){
     max: $('f-max').value ? Number($('f-max').value) : null,
     sort: $('f-sort').value,
     afford: $('f-afford').checked,
+    hasForms: !!($('f-has-forms') && $('f-has-forms').checked),
     page: state.page,
     pageSize: state.pageSize
   };
@@ -120,7 +122,7 @@ function search(){
   $('s-match').textContent = fmt(res.total);
   var list = $('list');
   if(!res.total){
-    var narrowed = !!(qObj.q || qObj.work || qObj.type || qObj.rank || qObj.min != null || qObj.max != null || qObj.afford);
+    var narrowed = !!(qObj.q || qObj.work || qObj.type || qObj.rank || qObj.min != null || qObj.max != null || qObj.afford || qObj.hasForms);
     list.innerHTML = narrowed
       ? stateBlock('filtered', '没有符合条件的单位',
           '当前条件筛掉了全部单位，放宽一点再看。',
@@ -335,8 +337,348 @@ function openUnitDetail(name, anchor){
   openDetail(d, anchor);
 }
 
+/* ---------- FORMS 紧凑版杂志感横向弹簧画廊（与 user 装扮同质感，无嵌套抽屉） ---------- */
+var _fmState = {
+  items: [],
+  stage: null,
+  page: 0,
+  pageTarget: 0,
+  pageVel: 0,
+  activeIdx: 0,
+  loop: false,
+  raf: 0,
+  lastTs: 0,
+  gesture: null,
+  onSelect: null,
+  winMove: null,
+  winUp: null,
+};
+
+function fmGalleryMode(val){
+  if(val !== undefined){
+    try{ localStorage.setItem('zb_forms_gallery', val ? '1' : '0'); }catch(e){}
+    return !!val;
+  }
+  try{ return localStorage.getItem('zb_forms_gallery') === '1'; }catch(e){ return false; }
+}
+
+function fmGalleryDestroy(){
+  if(_fmState.raf){
+    try{ cancelAnimationFrame(_fmState.raf); }catch(e){}
+    _fmState.raf = 0;
+  }
+  if(_fmState.winMove){
+    window.removeEventListener('pointermove', _fmState.winMove);
+    _fmState.winMove = null;
+  }
+  if(_fmState.winUp){
+    window.removeEventListener('pointerup', _fmState.winUp);
+    window.removeEventListener('pointercancel', _fmState.winUp);
+    _fmState.winUp = null;
+  }
+  _fmState.stage = null;
+  _fmState.gesture = null;
+  _fmState.onSelect = null;
+  _fmState.items = [];
+}
+
+function _fmClamp01(x){ return x < 0 ? 0 : (x > 1 ? 1 : x); }
+function _fmPad2(n){ return n < 10 ? ('0' + n) : String(n); }
+function _fmMod(idx, n){
+  if(n <= 0) return 0;
+  var r = idx % n;
+  return r < 0 ? r + n : r;
+}
+function _fmDist(i, page, n, loop){
+  if(n <= 1) return 0;
+  if(!loop) return i - page;
+  var x = i - page;
+  return x - n * Math.floor((x + n / 2) / n);
+}
+
+function _fmRenderFrame(){
+  var stage = _fmState.stage;
+  var items = _fmState.items;
+  var n = items.length;
+  if(!stage || !n) return;
+  var w = stage.clientWidth || 460;
+  var sp = w <= 420 ? 128 : 146;
+  var cards = stage.querySelectorAll('.fm-card');
+  var bgnums = stage.querySelectorAll('.fm-bgnum');
+  var dots = stage.querySelectorAll('#fm-dots u');
+  var near = _fmState.loop ? _fmMod(Math.round(_fmState.page), n) : Math.max(0, Math.min(n - 1, Math.round(_fmState.page)));
+
+  for(var i = 0; i < n; i++){
+    var d = _fmDist(i, _fmState.page, n, _fmState.loop);
+    var ad = Math.abs(d);
+    var f = Math.max(0, 1 - ad);
+
+    if(cards[i]){
+      var vis = ad < 2.6;
+      cards[i].style.display = vis ? '' : 'none';
+      if(vis){
+        var sc = 1 - 0.14 * Math.min(1, ad);
+        cards[i].style.transform = 'translate3d(' + (d * sp).toFixed(2) + 'px,0,0) scale(' + sc.toFixed(4) + ')';
+        cards[i].style.zIndex = String(Math.round(f * 100));
+        cards[i].style.opacity = String(_fmClamp01(1.12 - ad * 0.42).toFixed(3));
+        var glow = cards[i].querySelector('.fm-glow');
+        if(glow) glow.style.opacity = String((0.46 * f + 0.06).toFixed(3));
+      }
+      cards[i].classList.toggle('is-cur', i === _fmState.activeIdx);
+    }
+
+    if(bgnums[i]){
+      var bo = 0.06 * f;
+      bgnums[i].style.opacity = bo > 0.002 ? bo.toFixed(4) : '0';
+      if(bo > 0.002){
+        bgnums[i].style.transform = 'translate3d(calc(-50% + ' + (d * w * 0.36).toFixed(1) + 'px), -50%, 0)';
+      }
+    }
+
+    if(dots[i]){
+      dots[i].style.width = (6 + 16 * f).toFixed(1) + 'px';
+      dots[i].style.opacity = (0.24 + 0.76 * f).toFixed(3);
+    }
+  }
+
+  var cap = $('fm-cap');
+  var it = items[near];
+  if(cap && it){
+    cap.innerHTML = '<span class="fm-idx">' + _fmPad2(near + 1) + ' / ' + _fmPad2(n) + '</span>'
+      + '<b>' + esc(it.name) + '</b>'
+      + (it.type ? '<span>· ' + esc(it.type) + '</span>' : '');
+  }
+}
+
+function _fmStep(ts){
+  _fmState.raf = 0;
+  if(!_fmState.stage || !_fmState.items.length) return;
+  var dt = _fmState.lastTs ? Math.min(0.05, Math.max(0.001, (ts - _fmState.lastTs) / 1000)) : 0.016;
+  _fmState.lastTs = ts;
+
+  var dragging = !!(_fmState.gesture && _fmState.gesture.mode === 'h');
+  if(!dragging){
+    var k = 210, damp = 24;
+    var disp = _fmState.pageTarget - _fmState.page;
+    var acc = disp * k - _fmState.pageVel * damp;
+    _fmState.pageVel += acc * dt;
+    _fmState.page += _fmState.pageVel * dt;
+
+    if(Math.abs(disp) < 0.006 && Math.abs(_fmState.pageVel) < 0.015){
+      var n = _fmState.items.length;
+      var norm = _fmState.loop ? _fmMod(Math.round(_fmState.pageTarget), n) : Math.max(0, Math.min(n - 1, Math.round(_fmState.pageTarget)));
+      _fmState.page = norm;
+      _fmState.pageTarget = norm;
+      _fmState.pageVel = 0;
+      _fmState.lastTs = 0;
+      _fmRenderFrame();
+      if(norm !== _fmState.activeIdx){
+        _fmState.activeIdx = norm;
+        _fmRenderFrame();
+        if(typeof _fmState.onSelect === 'function') _fmState.onSelect(norm);
+      }
+      return;
+    }
+  }
+  _fmRenderFrame();
+  _fmState.raf = requestAnimationFrame(_fmStep);
+}
+
+function _fmStartAnim(){
+  if(_fmState.raf) return;
+  _fmState.lastTs = 0;
+  _fmState.raf = requestAnimationFrame(_fmStep);
+}
+
+function _fmGoTo(targetPage, instantSwitch){
+  var n = _fmState.items.length;
+  if(!n) return;
+  var t = _fmState.loop ? targetPage : Math.max(0, Math.min(n - 1, targetPage));
+  _fmState.pageTarget = t;
+  var norm = _fmState.loop ? _fmMod(Math.round(t), n) : Math.max(0, Math.min(n - 1, Math.round(t)));
+  if(instantSwitch && norm !== _fmState.activeIdx){
+    _fmState.activeIdx = norm;
+    if(typeof _fmState.onSelect === 'function') _fmState.onSelect(norm);
+  }
+  _fmStartAnim();
+}
+
+function renderFormsGalleryHtml(forms){
+  var n = forms.length;
+  var bgnums = '';
+  var cards = '';
+  var dots = '';
+  for(var idx = 0; idx < n; idx++){
+    var f = forms[idx];
+    bgnums += '<div class="fm-bgnum">' + _fmPad2(idx + 1) + '</div>';
+    var imgUrl = f.img ? (typeof imgUrlWithBust === 'function' ? imgUrlWithBust(f.img) : f.img) : '';
+    var mediaHtml = imgUrl
+      ? '<img class="fm-img" src="' + esc(imgUrl) + '" alt="' + esc(f.name) + '" loading="lazy">'
+      : '<div class="fm-ph"><b>' + esc(f.name) + '</b><span>' + esc(f.sub || f.type || '形制') + '</span></div>';
+    cards += '<div class="fm-card" data-fidx="' + idx + '">'
+      + '<div class="fm-glow"></div>'
+      + '<div class="fm-in">'
+        + mediaHtml
+        + '<div class="fm-tags">'
+          + '<span class="fm-tag pr">' + fmt(f.price) + ' CR</span>'
+          + (f.power ? '<span class="fm-tag pw">' + fmt(f.power) + '</span>' : '')
+        + '</div>'
+        + '<div class="fm-foot"><span class="fm-fn">' + esc(f.name) + '</span><i class="fm-cur-dot"></i></div>'
+      + '</div>'
+    + '</div>';
+    dots += '<u data-fdot="' + idx + '" title="' + esc(f.name) + '"></u>';
+  }
+  return '<div class="fm-stage" id="fm-stage">'
+    + '<div class="fm-amb"></div>'
+    + bgnums
+    + '<div class="fm-gal">' + cards + '</div>'
+    + '<button type="button" class="fm-nav prev" id="fm-prev" aria-label="上一个形制">‹</button>'
+    + '<button type="button" class="fm-nav next" id="fm-next" aria-label="下一个形制">›</button>'
+    + '<div class="fm-bar"><div class="fm-cap" id="fm-cap"></div><div class="fm-dots" id="fm-dots">' + dots + '</div></div>'
+  + '</div>';
+}
+
+function fmGalleryMount(stage, forms, curIdx, onSelect){
+  fmGalleryDestroy();
+  if(!stage || !forms || !forms.length) return;
+  var n = forms.length;
+  var safeIdx = Math.max(0, Math.min(n - 1, curIdx || 0));
+  _fmState.items = forms.slice();
+  _fmState.stage = stage;
+  _fmState.page = safeIdx;
+  _fmState.pageTarget = safeIdx;
+  _fmState.pageVel = 0;
+  _fmState.activeIdx = safeIdx;
+  _fmState.loop = n >= 3;
+  _fmState.onSelect = onSelect;
+  _fmRenderFrame();
+
+  var prevBtn = stage.querySelector('#fm-prev');
+  var nextBtn = stage.querySelector('#fm-next');
+  if(prevBtn) prevBtn.addEventListener('click', function(ev){
+    ev.stopPropagation();
+    _fmGoTo(Math.round(_fmState.pageTarget) - 1, true);
+  });
+  if(nextBtn) nextBtn.addEventListener('click', function(ev){
+    ev.stopPropagation();
+    _fmGoTo(Math.round(_fmState.pageTarget) + 1, true);
+  });
+
+  stage.querySelectorAll('#fm-dots u').forEach(function(dot){
+    dot.addEventListener('click', function(ev){
+      ev.stopPropagation();
+      var di = Number(dot.getAttribute('data-fdot'));
+      if(!isFinite(di)) return;
+      if(_fmState.loop){
+        var base = Math.round(_fmState.page);
+        var d = _fmDist(di, base, n, true);
+        _fmGoTo(base + d, true);
+      } else {
+        _fmGoTo(di, true);
+      }
+    });
+  });
+
+  stage.addEventListener('pointerdown', function(ev){
+    if(ev.button !== 0 && ev.pointerType === 'mouse') return;
+    if(ev.target && ev.target.closest && ev.target.closest('.fm-nav, #fm-dots')) return;
+    _fmState.gesture = {
+      id: ev.pointerId,
+      sx: ev.clientX,
+      sy: ev.clientY,
+      lx: ev.clientX,
+      lt: performance.now(),
+      vx: 0,
+      startPage: _fmState.page,
+      mode: '',
+      moved: false,
+      cardEl: ev.target && ev.target.closest ? ev.target.closest('.fm-card') : null,
+    };
+    _fmState.pageVel = 0;
+  });
+
+  _fmState.winMove = function(ev){
+    var g = _fmState.gesture;
+    if(!g || ev.pointerId !== g.id) return;
+    var dx = ev.clientX - g.sx;
+    var dy = ev.clientY - g.sy;
+    if(!g.mode){
+      if(Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
+      if(Math.abs(dx) > Math.abs(dy) * 1.15){
+        g.mode = 'h';
+        g.moved = true;
+        stage.classList.add('dragging');
+        _fmStartAnim();
+      } else {
+        g.mode = 'v';
+        return;
+      }
+    }
+    if(g.mode !== 'h') return;
+    var w = stage.clientWidth || 460;
+    var sp = w <= 420 ? 128 : 146;
+    var now = performance.now();
+    var dt = Math.max(4, now - g.lt);
+    g.vx = (ev.clientX - g.lx) / dt;
+    g.lx = ev.clientX;
+    g.lt = now;
+    var nextP = g.startPage - dx / sp;
+    if(!_fmState.loop){
+      if(nextP < 0) nextP = nextP * 0.35;
+      else if(nextP > n - 1) nextP = (n - 1) + (nextP - (n - 1)) * 0.35;
+    }
+    _fmState.page = nextP;
+    _fmState.pageTarget = nextP;
+    _fmRenderFrame();
+  };
+
+  _fmState.winUp = function(ev){
+    var g = _fmState.gesture;
+    if(!g || ev.pointerId !== g.id) return;
+    _fmState.gesture = null;
+    stage.classList.remove('dragging');
+    if(g.mode === 'h'){
+      var throwPages = -g.vx * 0.35;
+      var target = Math.round(_fmState.page + throwPages);
+      _fmGoTo(target, false);
+    } else if(!g.moved && g.cardEl){
+      var ci = Number(g.cardEl.getAttribute('data-fidx'));
+      if(isFinite(ci)){
+        if(_fmState.loop){
+          var base = Math.round(_fmState.page);
+          var d = _fmDist(ci, base, n, true);
+          _fmGoTo(base + d, true);
+        } else {
+          _fmGoTo(ci, true);
+        }
+      }
+    }
+  };
+
+  window.addEventListener('pointermove', _fmState.winMove);
+  window.addEventListener('pointerup', _fmState.winUp);
+  window.addEventListener('pointercancel', _fmState.winUp);
+}
+
+function renderFormsTableHtml(forms, d){
+  return '<table class="form-tbl"><thead><tr><th>形制</th><th>类型</th><th>价格</th><th>战力</th><th></th></tr></thead><tbody>'+
+    forms.map(function(f){
+      var cur = (f.entryIndex === d.i) || (f.entryIndex == null && f.name === d.form);
+      return '<tr class="'+(cur?'cur':'')+'" data-i="'+f.entryIndex+'"'+
+          (cur ? '' : ' title="点一下切到这个形制"')+'>'+
+        '<td class="n">'+esc(f.name)+'</td>'+
+        '<td>'+esc(f.type||'—')+'</td>'+
+        '<td>'+fmt(f.price)+'</td>'+
+        '<td>'+fmt(f.power)+'</td>'+
+        '<td>'+(cur ? '<span class="chip acc">当前</span>' : '<span class="dim">切换 ›</span>')+'</td>'+
+      '</tr>';
+    }).join('')+
+  '</tbody></table>';
+}
+
 function openDetail(target, anchor){
   hideUnitTip();
+  fmGalleryDestroy();
   state.anchor = anchor || null;
   var d, i = null;
   if(target && typeof target === 'object'){
@@ -346,218 +688,289 @@ function openDetail(target, anchor){
     i = Number(target);
     try{ d = ZB.detail(i); }catch(e){ toast('读取失败：'+e.message,'err'); return; }
   }
-  state.detail = d;
-
-  $('sh-name').textContent = d.name;
-  var ipName = d.work ? String(d.work).trim() : '';
-  $('sh-form').textContent = ipName || '未知IP';
-  $('sh-form').className = 'chip ' + (ipName ? 'acc' : 'sec');
-
-  var rankCls = rankChipCls(d.rank);
-  var pTip = d.powerBreakdown ? ('进攻分 ' + d.powerBreakdown.off + ' × 生存分 ' + d.powerBreakdown.def
-    + (d.powerBreakdown.mainDpmStat ? ('（主DPM：' + d.powerBreakdown.mainDpmStat + ' ' + fmt(d.powerBreakdown.mainDpm) + '）') : '')) : '';
-
-  var h = '';
-  h += '<div class="sect"><h4>IDENTITY</h4><div class="row" style="gap:5px">'+
-    '<span class="chip acc">'+esc(d.type)+'</span>'+
-    (d.sub ? '<span class="chip">'+esc(d.sub)+'</span>' : '')+
-    (d.rank ? '<span class="chip '+rankCls+'" title="精英度等级">'+esc(d.rank)+'</span>' : '')+
-    '<span class="chip amber">'+fmt(d.price)+' CR</span>'+
-    '<span class="chip'+(d.power > d.basePower ? ' acc' : '')+'"'+(pTip ? ' title="'+esc(pTip)+'"' : '')+'>战力 '+fmt(d.power)+((d.basePower != null && d.power > d.basePower) ? (' (原 '+fmt(d.basePower)+')') : '')+'</span>'+
-    (d.body ? '<span class="chip">'+esc(d.body)+'</span>' : '')+
-  '</div></div>';
-
-  if(d.bg) h += '<div class="sect"><h4>BRIEFING</h4><div class="prose">'+esc(d.bg)+'</div></div>';
-  var imgList = detailImgItems(d);
-  if(imgList.length){
-    h += '<div class="sect" id="sh-img-sect"><h4 class="img-hd">APPEARANCE'+
-      '<button type="button" class="img-ref" id="btn-img-refresh" title="刷新图例" aria-label="刷新图例">↻</button></h4>'+
-      '<div id="sh-img-wrap">'+renderDetailImgs(d, 0)+'</div>'+
-    '</div>';
-  }
-  if(d.stats && Object.keys(d.stats).length){
-    var wb = d.warBonus || {};
-    var wKeys = Object.keys(wb);
-    var wNote = wKeys.length ? ('<div class="note" style="margin-top:4px;color:var(--acc)">神国战争赐福生效中：'
-      + wKeys.map(function(k){ return esc(k) + ' +' + wb[k].pct + '%(原' + fmt(wb[k].base) + ')'; }).join(' · ') + '</div>') : '';
-    h += '<div class="sect"><h4>PARAMETERS</h4><div class="stats">'+statBars(d.stats)+'</div>'+wNote+'</div>';
-  }
-  if(d.keys && d.keys.length){
-    var need = d.keysNeeded || [];
-    h += '<div class="sect"><h4>KEYS <span class="dim">世界书触发词</span></h4>';
-    h += '<div class="row" style="gap:4px">'+
-      d.keys.map(function(k){
-        var on = need.indexOf(k) >= 0;
-        return '<span class="chip'+(on?' amber':'')+'"'+(on?' title="名字里没有，需要额外提及"':'')+'>'+esc(k)+'</span>';
-      }).join('')+
-      (need.length ? '<button class="btn mini" id="btn-copy-keys">⧉ 复制关键词</button>' : '')+
-    '</div></div>';
-  }
 
   var av = (d.forms || []).filter(function(f){ return f.available; });
-  if(av.length > 1){
-    h += '<div class="sect"><h4>FORMS <span class="dim">'+av.length+' 个形制</span></h4>'+
-      '<table class="form-tbl"><thead><tr><th>形制</th><th>类型</th><th>价格</th><th>战力</th><th></th></tr></thead><tbody>'+
-      av.map(function(f){
-        var cur = f.name === d.form;
-        return '<tr class="'+(cur?'cur':'')+'" data-i="'+f.entryIndex+'"'+
-            (cur ? '' : ' title="点一下切到这个形制"')+'>'+
-          '<td class="n">'+esc(f.name)+'</td>'+
-          '<td>'+esc(f.type||'—')+'</td>'+
-          '<td>'+fmt(f.price)+'</td>'+
-          '<td>'+fmt(f.power)+'</td>'+
-          '<td>'+(cur ? '<span class="chip acc">当前</span>' : '<span class="dim">切换 ›</span>')+'</td>'+
-        '</tr>';
-      }).join('')+
-      '</tbody></table>'+
-    '</div>';
-  }
+  var hasMultiForms = av.length > 1;
 
-  if(d.content){
-    h += '<div class="sect"><h4>FULL RECORD</h4><div class="prose">'+esc(d.content)+'</div></div>';
-  }
+  $('sh-body').innerHTML =
+    '<div id="sh-sec-id"></div>'+
+    '<div id="sh-sec-bg"></div>'+
+    '<div id="sh-sec-img"></div>'+
+    '<div id="sh-sec-stats"></div>'+
+    '<div id="sh-sec-keys"></div>'+
+    (hasMultiForms
+      ? '<div class="sect" id="sh-sec-forms">'+
+          '<h4 class="fm-hd">FORMS <span class="dim">'+av.length+' 个形制</span>'+
+            '<label class="fm-sw" title="切换为杂志画廊式形制选择器"><input type="checkbox" id="fm-gal-sw"'+(fmGalleryMode()?' checked':'')+'>画廊</label>'+
+          '</h4>'+
+          '<div id="sh-forms-body"></div>'+
+        '</div>'
+      : '')+
+    '<div id="sh-sec-full"></div>'+
+    '<div id="sh-sec-cp"></div>';
 
-  $('sh-body').innerHTML = h;
-  bindDetailImgBoxes($('sh-img-wrap'), d);
-  var imgRefBtn = $('btn-img-refresh');
-  if(imgRefBtn){
-    imgRefBtn.addEventListener('click', async function(){
-      if(imgRefBtn.classList.contains('busy')) return;
-      imgRefBtn.classList.add('busy');
-      var tok = Date.now();
-      try{
-        var cur = state.detail || d;
-        if(ZB && typeof ZB.reload === 'function' && cur && cur.name && i != null){
+  function renderDynamicSections(curD, curI){
+    d = curD;
+    i = curI;
+    state.detail = d;
+
+    $('sh-name').textContent = d.name;
+    var ipName = d.work ? String(d.work).trim() : '';
+    $('sh-form').textContent = ipName || '未知IP';
+    $('sh-form').className = 'chip ' + (ipName ? 'acc' : 'sec');
+
+    var rankCls = rankChipCls(d.rank);
+    var pTip = d.powerBreakdown ? ('进攻分 ' + d.powerBreakdown.off + ' × 生存分 ' + d.powerBreakdown.def
+      + (d.powerBreakdown.mainDpmStat ? ('（主DPM：' + d.powerBreakdown.mainDpmStat + ' ' + fmt(d.powerBreakdown.mainDpm) + '）') : '')) : '';
+
+    $('sh-sec-id').innerHTML = '<div class="sect"><h4>IDENTITY</h4><div class="row" style="gap:5px">'+
+      '<span class="chip acc">'+esc(d.type)+'</span>'+
+      (d.sub ? '<span class="chip">'+esc(d.sub)+'</span>' : '')+
+      (d.rank ? '<span class="chip '+rankCls+'" title="精英度等级">'+esc(d.rank)+'</span>' : '')+
+      '<span class="chip amber">'+fmt(d.price)+' CR</span>'+
+      '<span class="chip'+(d.power > d.basePower ? ' acc' : '')+'"'+(pTip ? ' title="'+esc(pTip)+'"' : '')+'>战力 '+fmt(d.power)+((d.basePower != null && d.power > d.basePower) ? (' (原 '+fmt(d.basePower)+')') : '')+'</span>'+
+      (d.body ? '<span class="chip">'+esc(d.body)+'</span>' : '')+
+    '</div></div>';
+
+    $('sh-sec-bg').innerHTML = d.bg
+      ? '<div class="sect"><h4>BRIEFING</h4><div class="prose">'+esc(d.bg)+'</div></div>'
+      : '';
+
+    var imgList = detailImgItems(d);
+    if(imgList.length){
+      $('sh-sec-img').innerHTML = '<div class="sect" id="sh-img-sect"><h4 class="img-hd">APPEARANCE'+
+        '<button type="button" class="img-ref" id="btn-img-refresh" title="刷新图例" aria-label="刷新图例">↻</button></h4>'+
+        '<div id="sh-img-wrap">'+renderDetailImgs(d, 0)+'</div>'+
+      '</div>';
+      bindDetailImgBoxes($('sh-img-wrap'), d);
+      var imgRefBtn = $('btn-img-refresh');
+      if(imgRefBtn){
+        imgRefBtn.addEventListener('click', async function(){
+          if(imgRefBtn.classList.contains('busy')) return;
+          imgRefBtn.classList.add('busy');
+          var tok = Date.now();
           try{
-            await ZB.reload();
-            var fresh = (typeof ZB.detailByName === 'function') ? ZB.detailByName(cur.name) : null;
-            if(fresh && !fresh.missing){
-              d = fresh;
-              state.detail = fresh;
-              i = fresh.i != null ? fresh.i : i;
-              try{ search(); }catch(e){ swallow('noisy', '刷新列表图例', e); }
+            var cur = state.detail || d;
+            if(ZB && typeof ZB.reload === 'function' && cur && cur.name && i != null){
+              try{
+                await ZB.reload();
+                var fresh = (typeof ZB.detailByName === 'function') ? ZB.detailByName(cur.name) : null;
+                if(fresh && !fresh.missing){
+                  d = fresh;
+                  state.detail = fresh;
+                  i = fresh.i != null ? fresh.i : i;
+                  try{ search(); }catch(e){ swallow('noisy', '刷新列表图例', e); }
+                }
+              }catch(e){ swallow('noisy', '重载世界书图例', e); }
             }
-          }catch(e){ swallow('noisy', '重载世界书图例', e); }
-        }
-        var wrap = $('sh-img-wrap');
-        if(wrap){
-          wrap.innerHTML = renderDetailImgs(state.detail || d, tok);
-          bindDetailImgBoxes(wrap, state.detail || d);
-        }
-      }finally{
-        imgRefBtn.classList.remove('busy');
+            var wrap = $('sh-img-wrap');
+            if(wrap){
+              wrap.innerHTML = renderDetailImgs(state.detail || d, tok);
+              bindDetailImgBoxes(wrap, state.detail || d);
+            }
+          }finally{
+            imgRefBtn.classList.remove('busy');
+          }
+        });
       }
-    });
-  }
-  $('sh-body').querySelectorAll('.form-tbl tbody tr[data-i]').forEach(function(tr){
-    tr.addEventListener('click', function(){
-      var idx = Number(tr.dataset.i);
-      if(idx === i) return;
-      openDetail(idx, state.anchor);
-    });
-  });
-
-  var L = ZB.ledger();
-  var owned = L.roster.filter(function(r){ return r.name===d.name; });
-  var canRecruit = i != null || !!d.custom;
-  if(typeof cpArmed === 'object') cpArmed.recruit = 0;
-  if(canRecruit && d.price > 0){
-    var recCpDiv = document.createElement('div');
-    recCpDiv.id = 'rec-cp-slot';
-    recCpDiv.className = 'cp-inline-slot';
-    recCpDiv.style.marginTop = '10px';
-    $('sh-body').appendChild(recCpDiv);
-  }
-  $('sh-act').innerHTML =
-    (canRecruit
-      ? '<div class="qty"><button id="q-dn" aria-label="减少数量">−</button><input id="q-n" value="1" aria-label="招募数量"><button id="q-up" aria-label="增加数量">+</button></div>'+
-        '<button class="btn pri" id="btn-buy">'+(i!=null?'招募':'增招')+' · <span id="buy-pr">'+fmt(d.price)+'</span> CR</button>'+
-        '<span id="rec-cp-meta"></span>'+
-        (i!=null ? '<button class="btn" id="btn-cart-add" title="加入待命序列，稍后统一整编">＋ 待命</button>' : '')
-      : '<span class="chip sec">仅查看已收录摘要</span>')+
-    '<span class="spacer" style="flex:1"></span>'+
-    '<span class="chip">余额 '+fmt(L.money)+' CR</span>'+
-    (owned.length ? '<button class="btn dang" id="btn-sell">遣散 1</button>' : '');
-
-  if(canRecruit){
-    var qn = $('q-n');
-    function qv(){ var n = parseInt(qn.value,10); if(!n||n<1) n=1; if(n>999) n=999; qn.value=n; return n; }
-    function syncRecPrice(rollFrom){
-      var n = qv();
-      var raw = (Number(d.price) || 0) * n;
-      var rate = (typeof cpArmed === 'object') ? cpArmed.recruit : 0;
-      var disc = (rate && ZB && ZB.coupons) ? ZB.coupons.calc(raw, rate) : { raw: raw, final: raw, saved: 0, rate: 0 };
-      var prEl = $('buy-pr');
-      if(prEl){
-        if(typeof rollFrom === 'number' && typeof couponRollPrice === 'function') couponRollPrice(prEl, rollFrom, disc.final, '');
-        else prEl.textContent = fmt(disc.final);
-      }
-      var metaEl = $('rec-cp-meta');
-      if(metaEl){
-        if(rate && disc.saved > 0){
-          metaEl.innerHTML = (typeof couponMiniPillHtml === 'function' ? couponMiniPillHtml(rate) : '')
-            + '<span class="cp-save-line" style="display:inline;margin:0">−' + fmt(disc.saved) + '</span>';
-          var clr = metaEl.querySelector('[data-cp-clear]');
-          if(clr) clr.addEventListener('click', function(){ cpArmed.recruit = 0; syncRecPrice(); syncRecStrip(); });
-        } else {
-          metaEl.innerHTML = '';
-        }
-      }
+    } else {
+      $('sh-sec-img').innerHTML = '';
     }
-    function syncRecStrip(){
-      var slot = $('rec-cp-slot');
-      if(!slot || typeof renderCouponStrip !== 'function' || !(d.price > 0)) return;
-      renderCouponStrip(slot, {
-        armed: cpArmed.recruit,
-        targetEl: $('btn-buy'),
-        onPick: function(rate, animated){
-          var prevRaw = (Number(d.price) || 0) * qv();
-          var prevCur = (cpArmed.recruit && ZB && ZB.coupons) ? ZB.coupons.calc(prevRaw, cpArmed.recruit).final : prevRaw;
-          cpArmed.recruit = rate;
-          syncRecPrice(animated ? prevCur : null);
-          syncRecStrip();
-        }
-      });
-    }
-    syncRecStrip();
-    $('q-dn').addEventListener('click', function(){ qn.value = Math.max(1, qv()-1); syncRecPrice(); });
-    $('q-up').addEventListener('click', function(){ qn.value = Math.min(999, qv()+1); syncRecPrice(); });
-    qn.addEventListener('change', function(){ qv(); syncRecPrice(); });
 
-    $('btn-buy').addEventListener('click', function(){
-      var n = qv();
-      var useRate = (typeof cpArmed === 'object') ? cpArmed.recruit : 0;
-      var r = i != null ? ZB.recruit(i, n, useRate) : ZB.recruitByName(d.name, n, useRate);
-      if(!r.ok){ toast(r.msg,'err'); return; }
-      if(typeof cpArmed === 'object') cpArmed.recruit = 0;
-      if(typeof syncCouponBadge === 'function') syncCouponBadge();
-      toast('已招募 '+n+' × '+d.name+'（-'+fmt(r.cost)+' CR）','ok');
-      refreshCash(); renderRoster(); closeSheet(); search();
-    });
-    if($('btn-cart-add')){
-      $('btn-cart-add').addEventListener('click', function(){
+    if(d.stats && Object.keys(d.stats).length){
+      var wb = d.warBonus || {};
+      var wKeys = Object.keys(wb);
+      var wNote = wKeys.length ? ('<div class="note" style="margin-top:4px;color:var(--acc)">神国战争赐福生效中：'
+        + wKeys.map(function(k){ return esc(k) + ' +' + wb[k].pct + '%(原' + fmt(wb[k].base) + ')'; }).join(' · ') + '</div>') : '';
+      $('sh-sec-stats').innerHTML = '<div class="sect"><h4>PARAMETERS</h4><div class="stats">'+statBars(d.stats)+'</div>'+wNote+'</div>';
+    } else {
+      $('sh-sec-stats').innerHTML = '';
+    }
+
+    if(d.keys && d.keys.length){
+      var need = d.keysNeeded || [];
+      $('sh-sec-keys').innerHTML = '<div class="sect"><h4>KEYS <span class="dim">世界书触发词</span></h4>'+
+        '<div class="row" style="gap:4px">'+
+          d.keys.map(function(k){
+            var on = need.indexOf(k) >= 0;
+            return '<span class="chip'+(on?' amber':'')+'"'+(on?' title="名字里没有，需要额外提及"':'')+'>'+esc(k)+'</span>';
+          }).join('')+
+          (need.length ? '<button class="btn mini" id="btn-copy-keys">⧉ 复制关键词</button>' : '')+
+        '</div></div>';
+      if($('btn-copy-keys')){
+        $('btn-copy-keys').addEventListener('click', function(){
+          var txt = (d.keysNeeded || []).join('、');
+          if(!txt){ toast('这条不需要额外关键词','info'); return; }
+          copyText(txt);
+          toast('已复制：'+txt,'ok');
+        });
+      }
+    } else {
+      $('sh-sec-keys').innerHTML = '';
+    }
+
+    $('sh-sec-full').innerHTML = d.content
+      ? '<div class="sect"><h4>FULL RECORD</h4><div class="prose">'+esc(d.content)+'</div></div>'
+      : '';
+
+    var L = ZB.ledger();
+    var owned = L.roster.filter(function(r){ return r.name===d.name; });
+    var canRecruit = i != null || !!d.custom;
+    if(typeof cpArmed === 'object') cpArmed.recruit = 0;
+    $('sh-sec-cp').innerHTML = (canRecruit && d.price > 0)
+      ? '<div id="rec-cp-slot" class="cp-inline-slot" style="margin-top:10px"></div>'
+      : '';
+
+    $('sh-act').innerHTML =
+      (canRecruit
+        ? '<div class="qty"><button id="q-dn" aria-label="减少数量">−</button><input id="q-n" value="1" aria-label="招募数量"><button id="q-up" aria-label="增加数量">+</button></div>'+
+          '<button class="btn pri" id="btn-buy">'+(i!=null?'招募':'增招')+' · <span id="buy-pr">'+fmt(d.price)+'</span> CR</button>'+
+          '<span id="rec-cp-meta"></span>'+
+          (i!=null ? '<button class="btn" id="btn-cart-add" title="加入待命序列，稍后统一整编">＋ 待命</button>' : '')
+        : '<span class="chip sec">仅查看已收录摘要</span>')+
+      '<span class="spacer" style="flex:1"></span>'+
+      '<span class="chip">余额 '+fmt(L.money)+' CR</span>'+
+      (owned.length ? '<button class="btn dang" id="btn-sell">遣散 1</button>' : '');
+
+    if(canRecruit){
+      var qn = $('q-n');
+      function qv(){ var n = parseInt(qn.value,10); if(!n||n<1) n=1; if(n>999) n=999; qn.value=n; return n; }
+      function syncRecPrice(rollFrom){
         var n = qv();
-        addToCart(d.name, n, { bump:true });
-        closeSheet();
+        var raw = (Number(d.price) || 0) * n;
+        var rate = (typeof cpArmed === 'object') ? cpArmed.recruit : 0;
+        var disc = (rate && ZB && ZB.coupons) ? ZB.coupons.calc(raw, rate) : { raw: raw, final: raw, saved: 0, rate: 0 };
+        var prEl = $('buy-pr');
+        if(prEl){
+          if(typeof rollFrom === 'number' && typeof couponRollPrice === 'function') couponRollPrice(prEl, rollFrom, disc.final, '');
+          else prEl.textContent = fmt(disc.final);
+        }
+        var metaEl = $('rec-cp-meta');
+        if(metaEl){
+          if(rate && disc.saved > 0){
+            metaEl.innerHTML = (typeof couponMiniPillHtml === 'function' ? couponMiniPillHtml(rate) : '')
+              + '<span class="cp-save-line" style="display:inline;margin:0">−' + fmt(disc.saved) + '</span>';
+            var clr = metaEl.querySelector('[data-cp-clear]');
+            if(clr) clr.addEventListener('click', function(){ cpArmed.recruit = 0; syncRecPrice(); syncRecStrip(); });
+          } else {
+            metaEl.innerHTML = '';
+          }
+        }
+      }
+      function syncRecStrip(){
+        var slot = $('rec-cp-slot');
+        if(!slot || typeof renderCouponStrip !== 'function' || !(d.price > 0)) return;
+        renderCouponStrip(slot, {
+          armed: cpArmed.recruit,
+          targetEl: $('btn-buy'),
+          onPick: function(rate, animated){
+            var prevRaw = (Number(d.price) || 0) * qv();
+            var prevCur = (cpArmed.recruit && ZB && ZB.coupons) ? ZB.coupons.calc(prevRaw, cpArmed.recruit).final : prevRaw;
+            cpArmed.recruit = rate;
+            syncRecPrice(animated ? prevCur : null);
+            syncRecStrip();
+          }
+        });
+      }
+      syncRecStrip();
+      $('q-dn').addEventListener('click', function(){ qn.value = Math.max(1, qv()-1); syncRecPrice(); });
+      $('q-up').addEventListener('click', function(){ qn.value = Math.min(999, qv()+1); syncRecPrice(); });
+      qn.addEventListener('change', function(){ qv(); syncRecPrice(); });
+
+      $('btn-buy').addEventListener('click', function(){
+        var n = qv();
+        var useRate = (typeof cpArmed === 'object') ? cpArmed.recruit : 0;
+        var r = i != null ? ZB.recruit(i, n, useRate) : ZB.recruitByName(d.name, n, useRate);
+        if(!r.ok){ toast(r.msg,'err'); return; }
+        if(typeof cpArmed === 'object') cpArmed.recruit = 0;
+        if(typeof syncCouponBadge === 'function') syncCouponBadge();
+        toast('已招募 '+n+' × '+d.name+'（-'+fmt(r.cost)+' CR）','ok');
+        refreshCash(); renderRoster(); closeSheet(); search();
+      });
+      if($('btn-cart-add')){
+        $('btn-cart-add').addEventListener('click', function(){
+          var n = qv();
+          addToCart(d.name, n, { bump:true });
+          closeSheet();
+        });
+      }
+    }
+    if(owned.length){
+      $('btn-sell').addEventListener('click', function(){
+        var r = ZB.refund(d.name, 1);
+        if(!r.ok){ toast(r.msg,'err'); return; }
+        toast('已遣散 1 × '+d.name+'（+'+fmt(r.refund)+' CR）','ok');
+        refreshCash(); renderRoster(); closeSheet(); search();
       });
     }
   }
-  if($('btn-copy-keys')){
-    $('btn-copy-keys').addEventListener('click', function(){
-      var txt = (d.keysNeeded || []).join('、');
-      if(!txt){ toast('这条不需要额外关键词','info'); return; }
-      copyText(txt);
-      toast('已复制：'+txt,'ok');
-    });
+
+  function switchFormHot(entryIdx){
+    if(entryIdx == null || entryIdx === i) return;
+    var nextD;
+    try{ nextD = ZB.detail(entryIdx); }catch(e){ toast('读取失败：'+e.message,'err'); return; }
+    renderDynamicSections(nextD, entryIdx);
+    // 同步表格高亮行（当处于表格模式时）
+    var bodyEl = $('sh-forms-body');
+    if(bodyEl && !fmGalleryMode()){
+      bodyEl.querySelectorAll('.form-tbl tbody tr[data-i]').forEach(function(tr){
+        var ti = Number(tr.dataset.i);
+        var isCur = ti === entryIdx;
+        tr.classList.toggle('cur', isCur);
+        tr.title = isCur ? '' : '点一下切到这个形制';
+        var lastTd = tr.lastElementChild;
+        if(lastTd) lastTd.innerHTML = isCur ? '<span class="chip acc">当前</span>' : '<span class="dim">切换 ›</span>';
+      });
+    }
   }
-  if(owned.length){
-    $('btn-sell').addEventListener('click', function(){
-      var r = ZB.refund(d.name, 1);
-      if(!r.ok){ toast(r.msg,'err'); return; }
-      toast('已遣散 1 × '+d.name+'（+'+fmt(r.refund)+' CR）','ok');
-      refreshCash(); renderRoster(); closeSheet(); search();
-    });
+
+  function renderFormsBody(){
+    var bodyEl = $('sh-forms-body');
+    if(!bodyEl || !hasMultiForms) return;
+    fmGalleryDestroy();
+    var useGal = fmGalleryMode();
+    if(useGal){
+      bodyEl.innerHTML = renderFormsGalleryHtml(av);
+      var curPos = 0;
+      for(var k = 0; k < av.length; k++){
+        if(av[k].entryIndex === i || (av[k].entryIndex == null && av[k].name === d.form)){ curPos = k; break; }
+      }
+      fmGalleryMount($('fm-stage'), av, curPos, function(selIdx){
+        var f = av[selIdx];
+        if(f && f.entryIndex != null) switchFormHot(f.entryIndex);
+      });
+    } else {
+      bodyEl.innerHTML = renderFormsTableHtml(av, d);
+      bodyEl.querySelectorAll('.form-tbl tbody tr[data-i]').forEach(function(tr){
+        tr.addEventListener('click', function(){
+          var idx = Number(tr.dataset.i);
+          if(idx === i) return;
+          switchFormHot(idx);
+        });
+      });
+    }
+  }
+
+  renderDynamicSections(d, i);
+  if(hasMultiForms){
+    renderFormsBody();
+    var sw = $('fm-gal-sw');
+    if(sw){
+      sw.addEventListener('change', function(){
+        fmGalleryMode(sw.checked);
+        renderFormsBody();
+      });
+    }
   }
 
   placeSheet(state.anchor);
+}
+
+if(typeof closeSheet === 'function' && !closeSheet._fmWrapped){
+  var _fmOrigCloseSheet = closeSheet;
+  closeSheet = function(){
+    fmGalleryDestroy();
+    return _fmOrigCloseSheet.apply(this, arguments);
+  };
+  closeSheet._fmWrapped = true;
 }

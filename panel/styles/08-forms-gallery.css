@@ -1,0 +1,131 @@
+/* ========================================================
+   FORMS 标题切换开关与紧凑版杂志感横向弹簧画廊
+   --------------------------------------------------------
+   保留 user 装扮核心质感（氛围底光、超大衬线序号水印、居中聚焦卡片、
+   左右箭头、底部动态指示点、价格/战力角标），去掉嵌套底部抽屉，
+   高度 246px 且使用 touch-action: pan-y 不阻断弹窗上下滚。
+   ======================================================== */
+.sect > h4.fm-hd::after{order:1}
+.fm-sw{
+  order:2; flex:0 0 auto; display:inline-flex; align-items:center; gap:4px;
+  padding:2px 8px; margin-left:4px; border-radius:999px; cursor:pointer;
+  border:1px solid var(--ctl-bd, var(--line2));
+  background:rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.55);
+  color:var(--ink2); font-size:10.5px; font-weight:500; letter-spacing:0; text-transform:none;
+  user-select:none; transition:.15s;
+}
+.fm-sw:hover{border-color:rgba(var(--acc-rgb),.5); color:var(--ink)}
+.fm-sw input{margin:0; accent-color:var(--acc); cursor:pointer}
+.fm-stage{
+  position:relative; width:100%; height:246px; border-radius:12px; overflow:hidden;
+  background:var(--sunk); border:1px solid var(--line);
+  user-select:none; -webkit-user-select:none; touch-action:pan-y; cursor:grab;
+}
+.fm-stage.dragging{cursor:grabbing}
+html[data-scheme="light"] .fm-stage{background:var(--bg2)}
+.fm-amb{
+  position:absolute; inset:0; pointer-events:none;
+  background:
+    radial-gradient(62% 58% at 50% 34%, rgba(var(--acc-rgb),.15), transparent 72%),
+    radial-gradient(45% 42% at 50% 88%, rgba(var(--acc2-rgb),.09), transparent 70%);
+}
+.fm-bgnum{
+  position:absolute; left:50%; top:44%;
+  font-family:Didot,"Bodoni 72","Playfair Display","Noto Serif SC","Songti SC",Georgia,serif;
+  font-size:132px; line-height:1; font-weight:400; color:var(--txt-hi, var(--ink));
+  pointer-events:none; will-change:transform,opacity; white-space:nowrap;
+}
+.fm-gal{
+  position:absolute; left:0; right:0; top:12px; height:180px;
+  pointer-events:none;
+}
+.fm-card{
+  position:absolute; left:50%; top:0; width:126px; height:180px; margin-left:-63px;
+  will-change:transform,opacity; pointer-events:auto; cursor:pointer;
+}
+.fm-glow{
+  position:absolute; left:8px; right:8px; top:14px; bottom:-8px; border-radius:10px;
+  background:radial-gradient(ellipse at 50% 60%, rgba(var(--acc-rgb),.46), rgba(var(--shade-rgb, 0,0,0),.48) 76%);
+  filter:blur(12px); pointer-events:none;
+}
+.fm-in{
+  position:absolute; inset:0; border-radius:9px; overflow:hidden;
+  background:var(--panel); border:1px solid rgba(255,255,255,.12);
+  box-shadow:0 12px 26px -14px rgba(0,0,0,.78);
+  transition:border-color .18s ease, box-shadow .18s ease;
+}
+html[data-scheme="light"] .fm-in{
+  border-color:rgba(0,0,0,.10);
+  box-shadow:0 12px 24px -16px rgba(0,0,0,.32);
+}
+.fm-card.is-cur .fm-in{
+  border-color:rgba(var(--acc-rgb),.78);
+  box-shadow:0 0 0 1px rgba(var(--acc-rgb),.42), 0 14px 28px -14px rgba(var(--acc-rgb),.45);
+}
+.fm-img{
+  position:absolute; inset:0; width:100%; height:100%;
+  object-fit:contain; object-position:50% 50%;
+  background:var(--sunk); display:block; pointer-events:none; -webkit-user-drag:none;
+}
+html[data-scheme="light"] .fm-img{background:var(--bg2)}
+.fm-ph{
+  position:absolute; inset:0; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:5px; padding:12px 8px 34px; text-align:center;
+  background:linear-gradient(155deg, rgba(var(--acc-rgb),.12), rgba(var(--sunk-rgb, 18,18,22),.92));
+}
+.fm-ph b{font-size:12.5px; color:var(--ink); line-height:1.25; word-break:break-word}
+.fm-ph span{font-size:10px; color:var(--ink3); line-height:1.25}
+.fm-tags{
+  position:absolute; left:5px; right:5px; top:5px;
+  display:flex; justify-content:space-between; align-items:flex-start; gap:4px; pointer-events:none;
+}
+.fm-tag{
+  padding:1px 5px; border-radius:4px; font:600 9.5px/1.35 var(--font-num, inherit);
+  font-variant-numeric:tabular-nums; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+  background:rgba(12,14,18,.68); color:#f4efe6; border:1px solid rgba(255,255,255,.14);
+  white-space:nowrap;
+}
+.fm-tag.pr{color:#f6d48b; border-color:rgba(246,212,139,.32)}
+.fm-tag.pw{color:#b7e5d8; border-color:rgba(183,229,216,.28)}
+.fm-foot{
+  position:absolute; left:0; right:0; bottom:0; padding:16px 7px 5px;
+  background:linear-gradient(0deg, rgba(10,12,16,.88) 42%, transparent);
+  display:flex; align-items:flex-end; justify-content:space-between; gap:4px; pointer-events:none;
+}
+.fm-fn{
+  font-size:11px; font-weight:600; color:#f7f3eb; line-height:1.2;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.fm-cur-dot{
+  flex:0 0 auto; width:6px; height:6px; border-radius:50%;
+  background:var(--acc); box-shadow:0 0 8px rgba(var(--acc-rgb),.9); display:none;
+}
+.fm-card.is-cur .fm-cur-dot{display:block}
+.fm-nav{
+  position:absolute; top:98px; z-index:120; width:28px; height:28px; padding:0;
+  border-radius:999px; border:1px solid var(--ctl-bd, var(--line2));
+  background:rgba(var(--panel-rgb, 24,24,28),.78); color:var(--ink);
+  display:grid; place-items:center; font-size:15px; line-height:1; cursor:pointer;
+  backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+  transition:border-color .15s, color .15s, background .15s, transform .15s;
+}
+.fm-nav:hover{border-color:rgba(var(--acc-rgb),.65); color:var(--acc); transform:scale(1.06)}
+.fm-nav.prev{left:8px}
+.fm-nav.next{right:8px}
+.fm-bar{
+  position:absolute; left:10px; right:10px; bottom:7px; z-index:110;
+  display:flex; align-items:center; justify-content:space-between; gap:8px; pointer-events:none;
+}
+.fm-cap{
+  min-width:0; display:flex; align-items:center; gap:6px;
+  font-size:11px; color:var(--ink2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.fm-cap b{color:var(--ink); font-weight:600}
+.fm-cap .fm-idx{font:600 10.5px/1 var(--font-num, inherit); color:var(--ink3); font-variant-numeric:tabular-nums}
+.fm-dots{
+  flex:0 0 auto; display:flex; align-items:center; gap:4px; pointer-events:auto;
+}
+.fm-dots u{
+  display:block; height:5px; width:6px; border-radius:999px; text-decoration:none;
+  background:var(--acc); cursor:pointer; transition:opacity .15s;
+}

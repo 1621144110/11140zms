@@ -14,7 +14,8 @@
     "panel/styles/04-fx-and-workbench.css",
     "panel/styles/05-ui-moments.css",
     "panel/styles/06-coupons.css",
-    "panel/styles/07-outfit.css"
+    "panel/styles/07-outfit.css",
+    "panel/styles/08-forms-gallery.css"
   ],
   "views": [
     "panel/views/00-shell.html",
