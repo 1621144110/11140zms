@@ -15,7 +15,8 @@
     "panel/styles/05-ui-moments.css",
     "panel/styles/06-coupons.css",
     "panel/styles/07-outfit.css",
-    "panel/styles/08-forms-gallery.css"
+    "panel/styles/08-forms-gallery.css",
+    "panel/styles/09-gun-art.css"
   ],
   "views": [
     "panel/views/00-shell.html",
