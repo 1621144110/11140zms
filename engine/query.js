@@ -237,13 +237,8 @@
         type: x.type, price: x.price, power: x.power,
       };
     };
-    const forms = fam
-      ? d.forms.map(fn => {
-          const slot = fam.forms.find(x => d.units[x].form === fn);
-          return slot == null
-            ? { name: fn, available: false, entryIndex: null, unitName: '', type: '', price: null, power: null }
-            : formRow(slot);
-        })
+    const forms = fam && fam.forms.length
+      ? fam.forms.map(formRow)
       : [formRow(i)];
 
     const warRes = typeof gaiaWarApplyStats === 'function'

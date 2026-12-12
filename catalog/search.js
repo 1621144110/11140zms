@@ -58,7 +58,7 @@ function searchIndex(d, opt) {
     const py = d.py;
     for (let idx = 0, len = pool.length; idx < len; idx++) {
       const u = pool[idx];
-      if (!hasPre && !allForms && u.form !== '原版') continue;
+      if (!hasPre && !allForms && !u._isBase && u.form !== '原版') continue;
       if (work && u.work !== work) continue;
       if (type && u.type !== type) continue;
       if (rank && (u.rank || '') !== rank) continue;

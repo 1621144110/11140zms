@@ -18,6 +18,13 @@ const _RE_SKIN_OWNER = /(?:^|\n)\s*所属角色\s*[：:]\s*([^\n]+)/;
 const _RE_OUTFIT_HEAD = /(?:^|\n)\s*代表换装索引\s*[：:]\s*(?:\r?\n|$)/;
 const _RE_OUTFIT_ITEM = /^(?:[-•·*●▪]|\d+[.、）)])\s*(.+)$/;
 const _RE_OUTFIT_NAME = /^([^：:；;]+?)(?:\s*[：:]|$)/;
+const _RE_FORM_PROTO_1 = /【(?:所属原型|基础单位|单位原型|原型单位|所属家族)】\s*([^\n]+)/;
+const _RE_FORM_PROTO_2 = /(?:^|\n)\s*(?:所属原型|基础单位|单位原型|原型单位|所属家族)\s*[：:]\s*([^\n]+)/;
+const _RE_FORM_NAME_1 = /【(?:单位形制|兵种形制|形制|形态)】\s*([^\n]+)/;
+const _RE_FORM_NAME_2 = /(?:^|\n)\s*(?:单位形制|兵种形制|形制|形态)\s*[：:]\s*([^\n]+)/;
+const _RE_FORM_TAIL = /【([^【】\n]{1,16})】$/;
+const _RE_FORM_WRAP = /^【|】$/g;
+const _RE_FORM_IGNORE_TAIL = /^(?:限定|联动|活动|测试|隐藏|绝版|特典|赠品|试作|旧版|新版|重制|改|补丁|DLC|SP|EX|SSR|SR|UR)$/i;
 
 /** 提取条目原文里「图例：」后的原始路径（不拼前缀，供 [图例：路径] 原样输出） */
 function extractRawLegend(content) {
@@ -183,12 +190,40 @@ function parseUnit(content, entryName, section) {
 
   let form = '原版';
   let family = full;
+  let matchedLegacyForm = false;
   for (let fi = 0; fi < FORM_SUFFIXES.length; fi++) {
     const f = FORM_SUFFIXES[fi];
     if (full.endsWith(f)) {
       form = f;
       family = clean(full.slice(0, -f.length));
+      matchedLegacyForm = true;
       break;
+    }
+  }
+
+  if (!matchedLegacyForm) {
+    const mProto = _RE_FORM_PROTO_1.exec(body) || _RE_FORM_PROTO_2.exec(body);
+    const protoRaw = mProto ? clean(mProto[1]) : '';
+    const protoClean = (protoRaw && !_RE_BRACKET.test(protoRaw) && !_RE_RANK_NONE.test(protoRaw)) ? protoRaw : '';
+
+    const mForm = _RE_FORM_NAME_1.exec(body) || _RE_FORM_NAME_2.exec(body);
+    const formRaw = mForm ? clean(mForm[1]) : '';
+    const formBare = (formRaw && !_RE_BRACKET.test(formRaw) && !_RE_RANK_NONE.test(formRaw))
+      ? clean(formRaw.replace(_RE_FORM_WRAP, ''))
+      : '';
+
+    const tailMatch = _RE_FORM_TAIL.exec(full);
+    const tailBase = tailMatch ? clean(full.slice(0, tailMatch.index)) : '';
+    const tailForm = tailMatch ? clean(tailMatch[1]) : '';
+
+    if (formBare) {
+      form = (formBare === '原版') ? '原版' : formBare;
+      family = protoClean || (tailBase || full);
+    } else if (tailBase && tailForm && !_RE_FORM_IGNORE_TAIL.test(tailForm)) {
+      form = (tailForm === '原版') ? '原版' : tailForm;
+      family = protoClean || tailBase;
+    } else if (protoClean) {
+      family = protoClean;
     }
   }
 

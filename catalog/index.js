@@ -55,9 +55,9 @@ function splitEntryName(raw) {
 }
 
 function assemble(units, rules) {
-  const forms = ['原版'].concat(FORM_SUFFIXES);
-  const formRank = new Map();
-  for (let i = 0; i < forms.length; i++) formRank.set(forms[i], i);
+  const baseForms = ['原版'].concat(FORM_SUFFIXES);
+  const baseFormSet = new Set(baseForms);
+  const extraFormSet = new Set();
 
   const workSet = new Set();
   const typeSet = new Set();
@@ -81,10 +81,13 @@ function assemble(units, rules) {
   for (let i = 0; i < units.length; i++) {
     const u = units[i];
     u.i = i;
+    u._isBase = false;
     workSet.add(u.work);
     typeSet.add(u.type);
     if (u.rank) rankSet.add(u.rank);
+    if (u.form && !baseFormSet.has(u.form)) extraFormSet.add(u.form);
     if (u.form === '原版') {
+      u._isBase = true;
       baseUnits.push(u);
       if (!workTypeSets[u.work]) workTypeSets[u.work] = new Set();
       workTypeSets[u.work].add(u.type);
@@ -107,8 +110,8 @@ function assemble(units, rules) {
     if (u.name != null && !byName.has(u.name)) byName.set(u.name, u);
     if (u.uid != null && !byUid.has(u.uid)) byUid.set(u.uid, u);
 
-    hay[i] = (u.name + ' ' + u.work + ' ' + u.family + ' ' + u.type + ' ' + u.sub + ' '
-      + (u.rank || '') + ' ' + (u.bg || '') + ' ' + (u.keys || []).join(' ')).toLowerCase();
+    hay[i] = (u.name + ' ' + u.work + ' ' + u.family + ' ' + (u.form && u.form !== '原版' ? u.form + ' ' : '')
+      + u.type + ' ' + u.sub + ' ' + (u.rank || '') + ' ' + (u.bg || '') + ' ' + (u.keys || []).join(' ')).toLowerCase();
 
     const n = pyOf(u.name), w = pyCached(u.work), f = pyCached(u.family);
     py[i] = {
@@ -116,6 +119,60 @@ function assemble(units, rules) {
       ini: n.ini + '|' + w.ini + '|' + f.ini,
     };
   }
+
+  const extraForms = Array.from(extraFormSet).sort((a, b) => {
+    if (a === '标准型') return -1;
+    if (b === '标准型') return 1;
+    return ZH_COLLATOR.compare(a, b);
+  });
+  const forms = baseForms.concat(extraForms);
+  const formRank = new Map();
+  for (let i = 0; i < forms.length; i++) formRank.set(forms[i], i);
+
+  const families = Array.from(famMap.values());
+  const famN = Object.create(null);
+  const multiFamilies = [];
+
+  for (let fi = 0; fi < families.length; fi++) {
+    const f = families[fi];
+    if (f.forms.length > 1) {
+      f.forms.sort((a, b) => (formRank.get(units[a].form) ?? 9999) - (formRank.get(units[b].form) ?? 9999));
+    }
+    let hasOrig = false;
+    let origPrice = null;
+    let minPrice = Infinity;
+    const formList = new Array(f.forms.length);
+    const tagSet = new Set();
+    for (let j = 0; j < f.forms.length; j++) {
+      const u = units[f.forms[j]];
+      formList[j] = u.form;
+      if (u.form === '原版') hasOrig = true;
+      if (origPrice == null && (u.form === '原版' || u.form === '标准型')) origPrice = u.price;
+      if (u.price != null && u.price < minPrice) minPrice = u.price;
+      tagSet.add(u.work + ' ' + u.family + ' ' + (u.form && u.form !== '原版' ? u.form + ' ' : '')
+        + u.type + ' ' + u.sub + ' ' + (u.rank || '') + ' ' + u.bg + ' ' + (u.keys || []).join(' '));
+    }
+    // 无「原版」条目的纯形制家族：推举首位形制（优先标准型）进入默认列表，避免整族被隐藏
+    if (!hasOrig && f.forms.length) {
+      const rep = units[f.forms[0]];
+      if (rep && !rep._isBase) {
+        rep._isBase = true;
+        baseUnits.push(rep);
+        if (!workTypeSets[rep.work]) workTypeSets[rep.work] = new Set();
+        workTypeSets[rep.work].add(rep.type);
+        if (rep.rank) {
+          if (!workRankSets[rep.work]) workRankSets[rep.work] = new Set();
+          workRankSets[rep.work].add(rep.rank);
+        }
+      }
+    }
+    f.price = origPrice != null ? origPrice : (minPrice < Infinity ? minPrice : null);
+    f.formList = formList;
+    f.tags = Array.from(tagSet).join(' ').toLowerCase();
+    famN[f.key] = f.forms.length;
+    if (formList.length > 1 || formList[0] !== '原版') multiFamilies.push(f);
+  }
+  multiFamilies.sort((a, b) => (a.price == null ? Infinity : a.price) - (b.price == null ? Infinity : b.price));
 
   const works = Array.from(workSet).sort(ZH_COLLATOR.compare);
   const types = Array.from(typeSet).sort(ZH_COLLATOR.compare);
@@ -137,33 +194,6 @@ function assemble(units, rules) {
     typesByWork[wk] = workTypeSets[wk] ? Array.from(workTypeSets[wk]).sort(ZH_COLLATOR.compare) : [];
     ranksByWork[wk] = workRankSets[wk] ? sortRanks(Array.from(workRankSets[wk])) : [];
   }
-  const families = Array.from(famMap.values());
-  const famN = Object.create(null);
-  const multiFamilies = [];
-
-  for (let fi = 0; fi < families.length; fi++) {
-    const f = families[fi];
-    if (f.forms.length > 1) {
-      f.forms.sort((a, b) => (formRank.get(units[a].form) ?? 99) - (formRank.get(units[b].form) ?? 99));
-    }
-    let origPrice = null;
-    let minPrice = Infinity;
-    const formList = new Array(f.forms.length);
-    const tagSet = new Set();
-    for (let j = 0; j < f.forms.length; j++) {
-      const u = units[f.forms[j]];
-      formList[j] = u.form;
-      if (origPrice == null && u.form === '原版') origPrice = u.price;
-      if (u.price != null && u.price < minPrice) minPrice = u.price;
-      tagSet.add(u.work + ' ' + u.family + ' ' + u.type + ' ' + u.sub + ' ' + (u.rank || '') + ' ' + u.bg + ' ' + (u.keys || []).join(' '));
-    }
-    f.price = origPrice != null ? origPrice : (minPrice < Infinity ? minPrice : null);
-    f.formList = formList;
-    f.tags = Array.from(tagSet).join(' ').toLowerCase();
-    famN[f.key] = f.forms.length;
-    if (formList.length > 1 || formList[0] !== '原版') multiFamilies.push(f);
-  }
-  multiFamilies.sort((a, b) => (a.price == null ? Infinity : a.price) - (b.price == null ? Infinity : b.price));
 
   for (let i = 0; i < units.length; i++) {
     units[i]._formN = famN[units[i]._famKey] || 1;
