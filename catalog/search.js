@@ -19,6 +19,7 @@ function searchIndex(d, opt) {
   const form = o.form || '';
   const allForms = !!o.allForms;
   const hasForms = !!o.hasForms;
+  const hasImg = !!o.hasImg;
   const min = (o.min != null && o.min !== '') ? Number(o.min) : null;
   const max = (o.max != null && o.max !== '') ? Number(o.max) : null;
   const sort = o.sort || 'price-asc';
@@ -42,7 +43,7 @@ function searchIndex(d, opt) {
 
   const wantStart = page * pageSize;
   const wantEnd = wantStart + pageSize;
-  const hasFilter = !!(kw || type || rank || form || hasForms || min != null || max != null || afford
+  const hasFilter = !!(kw || type || rank || form || hasForms || hasImg || min != null || max != null || afford
     || (!hasPre && !allForms) || ((allForms || !hasPre) && work));
   let total = 0;
   let pageUnits;
@@ -65,6 +66,7 @@ function searchIndex(d, opt) {
       if (rank && (u.rank || '') !== rank) continue;
       if (form && u.form !== form) continue;
       if (hasForms && !((u._formN || 1) > 1)) continue;
+      if (hasImg && !(u.imgs && u.imgs.length)) continue;
       if (min != null && !(u.price >= min)) continue;
       if (max != null && !(u.price <= max)) continue;
       if (afford && !(u.price <= money)) continue;

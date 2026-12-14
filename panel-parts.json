@@ -16,7 +16,8 @@
     "panel/styles/06-coupons.css",
     "panel/styles/07-outfit.css",
     "panel/styles/08-forms-gallery.css",
-    "panel/styles/09-gun-art.css"
+    "panel/styles/09-gun-art.css",
+    "panel/styles/10-recruit-gallery.css"
   ],
   "views": [
     "panel/views/00-shell.html",
@@ -54,6 +55,7 @@
     "panel/scripts/18-fx-and-boot.js",
     "panel/scripts/19-ui-moments.js",
     "panel/scripts/20-coupons.js",
-    "panel/scripts/21-outfit.js"
+    "panel/scripts/21-outfit.js",
+    "panel/scripts/22-recruit-gallery.js"
   ]
 }
