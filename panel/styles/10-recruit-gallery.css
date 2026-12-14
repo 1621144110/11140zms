@@ -149,3 +149,69 @@ html[data-perf="saver"] .gcard:hover .gc-img{transform:none}
   .gc-step{width:18px}
   .gc-qty{width:24px}
 }
+
+/* ========================================================
+   招募档案：左侧导航轨常驻翻页器（桌面端）+ 移动端底部回退
+   ======================================================== */
+.rail-pager{
+  display:none; flex-direction:column; gap:5px; flex:0 0 auto;
+  margin-top:auto; padding-top:10px;
+  border-top:1px solid var(--rail-bd, var(--line));
+  position:sticky; bottom:10px;
+}
+.rail-pager.on{display:flex}
+.rp-row{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px}
+.rp-btn{
+  height:25px; padding:0; display:inline-flex; align-items:center; justify-content:center;
+  border:1px solid var(--ctl-bd, var(--line2)); border-radius:var(--radius-sm);
+  background:rgba(var(--ctl-bg-rgb, var(--panel-rgb)),.62);
+  color:var(--rail-txt, var(--ink2)); font:inherit; font-size:11px; font-weight:600;
+  line-height:1; cursor:pointer; transition:.14s; white-space:nowrap;
+}
+.rp-btn.rp-arr{font-size:14px; font-weight:700}
+.rp-btn:hover:not(:disabled){
+  color:var(--rail-acc, var(--acc));
+  border-color:rgba(var(--rail-acc-rgb, var(--acc-rgb)),.55);
+  background:rgba(var(--rail-acc-rgb, var(--acc-rgb)),.12);
+}
+.rp-btn:disabled{opacity:.34; cursor:not-allowed}
+.rp-jump{
+  display:flex; align-items:center; justify-content:center; gap:3px;
+  height:26px; padding:0 4px;
+  border:1px solid var(--ctl-bd, var(--line2)); border-radius:var(--radius-sm);
+  background:var(--ctl-bg, var(--sunk));
+}
+.rp-jump:focus-within{
+  border-color:rgba(var(--rail-acc-rgb, var(--acc-rgb)),.6);
+  box-shadow:0 0 0 2px rgba(var(--rail-acc-rgb, var(--acc-rgb)),.12);
+}
+.rp-inp{
+  width:28px; height:100%; padding:0; border:0; outline:none; background:transparent;
+  text-align:center; color:var(--ink-hi);
+  font-family:var(--font-num); font-size:11.5px; font-weight:700; font-variant-numeric:tabular-nums;
+  appearance:textfield; -moz-appearance:textfield;
+}
+.rp-inp::-webkit-outer-spin-button,
+.rp-inp::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+.rp-tot{
+  color:var(--ink3); font-family:var(--font-num); font-size:10.5px;
+  font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+.rp-meta{
+  text-align:center; color:var(--ink3); font-size:10px;
+  font-family:var(--font-num); font-variant-numeric:tabular-nums;
+  letter-spacing:.02em; line-height:1.2;
+}
+
+/* 桌面端：左轨翻页生效时隐藏底部重复分页条 */
+@media (min-width:761px){
+  #p-recruit #pager.rp-desktop-hide{display:none}
+}
+
+/* 移动端/窄屏：左轨折叠为顶部横排时，隐藏左轨翻页并由底部 #pager 承接 */
+@media (max-width:760px){
+  .rail-pager, .rail-pager.on{display:none !important}
+  #p-recruit #pager{flex-wrap:wrap; gap:6px}
+  #p-recruit #pager .rp-jump{height:30px; padding:0 7px}
+  #p-recruit #pager .rp-inp{width:40px}
+}

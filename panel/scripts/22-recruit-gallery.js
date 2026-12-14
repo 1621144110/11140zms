@@ -5,6 +5,132 @@
   var _origCurrentQuery = typeof currentQuery === 'function' ? currentQuery : null;
   var _origResetFilters = typeof _resetSearchFilters === 'function' ? _resetSearchFilters : null;
   var _origSearch = typeof search === 'function' ? search : null;
+  var _origShowPane = typeof showPane === 'function' ? showPane : null;
+  var _pgState = { total: 0, pages: 1 };
+
+  function ensureRailPager(){
+    var rp = $('rail-pager');
+    if(rp) return rp;
+    var cts = $('cts');
+    if(!cts) return null;
+    rp = document.createElement('div');
+    rp.id = 'rail-pager';
+    rp.className = 'rail-pager';
+    rp.setAttribute('aria-label', '招募翻页');
+    cts.appendChild(rp);
+    return rp;
+  }
+
+  function syncRailPagerVis(){
+    var rp = ensureRailPager();
+    if(!rp) return;
+    var show = (state.pane === 'p-recruit') && _pgState.total > 0;
+    rp.classList.toggle('on', show);
+  }
+
+  function scrollRecruitTop(){
+    var bodyEl = document.querySelector('.term > .body');
+    if(bodyEl && bodyEl.scrollTop > 0){
+      try{ bodyEl.scrollTo({ top: 0, behavior: 'smooth' }); }
+      catch(e){ bodyEl.scrollTop = 0; }
+    }
+    if(!document.documentElement.classList.contains('zb-float') && $('term')){
+      try{ $('term').scrollIntoView({ behavior: 'smooth', block: 'start' }); }catch(e){}
+    }
+  }
+
+  function goToPage(target){
+    var pages = Math.max(1, _pgState.pages || 1);
+    var next = Math.max(0, Math.min(pages - 1, Math.floor(Number(target) || 0)));
+    if(next === state.page){
+      document.querySelectorAll('#rail-pager .rp-inp, #pager .rp-inp').forEach(function(inp){
+        inp.value = String(state.page + 1);
+      });
+      return;
+    }
+    state.page = next;
+    search();
+    scrollRecruitTop();
+  }
+
+  function renderPagers(total){
+    var tot = Math.max(0, Number(total) || 0);
+    var pages = Math.max(1, Math.ceil(tot / (state.pageSize || 30)));
+    _pgState.total = tot;
+    _pgState.pages = pages;
+    var cur = Math.min(pages, Math.max(1, (state.page || 0) + 1));
+    var atFirst = cur <= 1;
+    var atLast = cur >= pages;
+
+    var rp = ensureRailPager();
+    if(rp){
+      if(!tot){
+        rp.innerHTML = '';
+        rp.classList.remove('on');
+      }else{
+        rp.innerHTML =
+          '<div class="rp-row">'+
+            '<button type="button" class="rp-btn rp-arr" data-rp-act="prev" title="上一页"'+(atFirst?' disabled':'')+' aria-label="上一页">‹</button>'+
+            '<button type="button" class="rp-btn rp-arr" data-rp-act="next" title="下一页"'+(atLast?' disabled':'')+' aria-label="下一页">›</button>'+
+          '</div>'+
+          '<div class="rp-jump" title="输入页码后按回车跳转">'+
+            '<input class="rp-inp" type="number" min="1" max="'+pages+'" value="'+cur+'" data-um-step="off" aria-label="跳转页码">'+
+            '<span class="rp-tot">/'+pages+'</span>'+
+          '</div>'+
+          '<div class="rp-row">'+
+            '<button type="button" class="rp-btn" data-rp-act="first" title="跳到第 1 页"'+(atFirst?' disabled':'')+'>首页</button>'+
+            '<button type="button" class="rp-btn" data-rp-act="last" title="跳到第 '+pages+' 页"'+(atLast?' disabled':'')+'>末页</button>'+
+          '</div>'+
+          '<div class="rp-meta">'+fmt(tot)+' 条</div>';
+        syncRailPagerVis();
+      }
+    }
+
+    var pagerEl = $('pager');
+    if(pagerEl){
+      if(!tot){
+        pagerEl.innerHTML = '';
+        pagerEl.classList.remove('rp-desktop-hide');
+      }else{
+        pagerEl.classList.add('rp-desktop-hide');
+        pagerEl.innerHTML =
+          '<button type="button" class="btn" data-rp-act="first"'+(atFirst?' disabled':'')+'>首页</button>'+
+          '<button type="button" class="btn" data-rp-act="prev"'+(atFirst?' disabled':'')+'>‹ 上页</button>'+
+          '<span class="rp-jump">'+
+            '<input class="rp-inp" type="number" min="1" max="'+pages+'" value="'+cur+'" data-um-step="off" aria-label="跳转页码">'+
+            '<span class="rp-tot">/ '+pages+' 页 · '+fmt(tot)+' 条</span>'+
+          '</span>'+
+          '<button type="button" class="btn" data-rp-act="next"'+(atLast?' disabled':'')+'>下页 ›</button>'+
+          '<button type="button" class="btn" data-rp-act="last"'+(atLast?' disabled':'')+'>末页</button>';
+      }
+    }
+  }
+
+  function bindPagerHost(el){
+    if(!el) return;
+    el.addEventListener('click', function(ev){
+      var btn = ev.target && ev.target.closest ? ev.target.closest('button[data-rp-act]') : null;
+      if(!btn || btn.disabled) return;
+      var act = btn.getAttribute('data-rp-act');
+      if(act === 'first') goToPage(0);
+      else if(act === 'prev') goToPage((state.page || 0) - 1);
+      else if(act === 'next') goToPage((state.page || 0) + 1);
+      else if(act === 'last') goToPage((_pgState.pages || 1) - 1);
+    });
+    el.addEventListener('keydown', function(ev){
+      if(ev.key !== 'Enter') return;
+      var inp = ev.target && ev.target.closest ? ev.target.closest('.rp-inp') : null;
+      if(!inp) return;
+      ev.preventDefault();
+      goToPage((Number(inp.value) || 1) - 1);
+      inp.blur();
+    });
+    el.addEventListener('change', function(ev){
+      var inp = ev.target && ev.target.closest ? ev.target.closest('.rp-inp') : null;
+      if(!inp) return;
+      goToPage((Number(inp.value) || 1) - 1);
+    });
+  }
 
   function normCols(cols){
     var n = Number(cols);
@@ -96,11 +222,14 @@
       if(normCols(state.recCols) !== 3){
         _origSearch();
         var q0 = currentQuery();
-        if(q0.hasImg && $('s-match') && $('s-match').textContent === '0' && $('list') && !$('list').querySelector('#btn-empty-reset')){
+        var rawTxt = $('s-match') ? String($('s-match').textContent || '').replace(/,/g, '') : '0';
+        var matched = /^\d+$/.test(rawTxt) ? Number(rawTxt) : 0;
+        if(q0.hasImg && !matched && $('list') && !$('list').querySelector('#btn-empty-reset')){
           $('list').innerHTML = stateBlock('filtered', '没有符合条件的单位',
             '当前条件筛掉了全部单位，放宽一点再看。',
             '<button class="btn" data-clr="all" id="btn-empty-reset">清除全部条件</button>');
         }
+        renderPagers(matched);
         return;
       }
 
@@ -111,7 +240,7 @@
         toast('检索失败：'+e.message, 'err');
         $('s-match').textContent = 'ERR';
         $('list').innerHTML = stateBlock('error', '检索失败', esc(e.message), '');
-        $('pager').innerHTML = '';
+        renderPagers(0);
         return;
       }
 
@@ -126,7 +255,7 @@
               '<button class="btn" data-clr="all" id="btn-empty-reset">清除全部条件</button>')
           : stateBlock('empty', '单位库还是空的',
               '世界书里还没解析出单位。确认《AAA异世界单位招募》已导入并勾选为全局。', '');
-        $('pager').innerHTML = '';
+        renderPagers(0);
         return;
       }
 
@@ -137,11 +266,7 @@
 
       list.innerHTML = renderGalleryCards(res.items, cartNames);
 
-      var pages = Math.max(1, Math.ceil(res.total / state.pageSize));
-      $('pager').innerHTML =
-        '<button class="btn" '+(state.page<=0?'disabled':'')+' data-p="-1" data-pages="'+pages+'">‹ 上一页</button>'+
-        '<span>第 <b>'+(state.page+1)+'</b> / '+pages+' 页 · 共 '+fmt(res.total)+' 条</span>'+
-        '<button class="btn" '+(state.page>=pages-1?'disabled':'')+' data-p="1" data-pages="'+pages+'">下一页 ›</button>';
+      renderPagers(res.total);
     };
   }
 
@@ -207,7 +332,19 @@
     });
   }
 
+  if(_origShowPane){
+    showPane = function(paneId, opt){
+      var ret = _origShowPane(paneId, opt);
+      syncRailPagerVis();
+      return ret;
+    };
+  }
+
+  bindPagerHost(ensureRailPager());
+  bindPagerHost($('pager'));
+
   var saved = 1;
   try{ saved = normCols(localStorage.getItem('zb_rec_cols')); }catch(e){}
   applyRecruitCols(saved);
+  syncRailPagerVis();
 })();
