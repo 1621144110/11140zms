@@ -64,10 +64,11 @@ html[data-perf="saver"] .gcard:hover .gc-img{transform:none}
   background:rgba(11,13,18,.72); color:#eef1f6; border:1px solid rgba(255,255,255,.14);
   white-space:nowrap;
 }
-.gc-pill.red{color:#ff9ea8; border-color:rgba(232,99,111,.42)}
-.gc-pill.vio{color:#cbbfff; border-color:rgba(168,150,232,.42)}
-.gc-pill.amber{color:#f6d48b; border-color:rgba(240,184,92,.42)}
-.gc-pill.ok{color:#9ae8c8; border-color:rgba(82,199,154,.40)}
+.gc-pill.gc-r-red{color:#ff9ea8; border-color:rgba(232,99,111,.42)}
+.gc-pill.gc-r-vio{color:#cbbfff; border-color:rgba(168,150,232,.42)}
+.gc-pill.gc-r-amber{color:#f6d48b; border-color:rgba(240,184,92,.42)}
+.gc-pill.gc-r-ok{color:#9ae8c8; border-color:rgba(82,199,154,.40)}
+.gc-pill.gc-r-sec{color:#d8dde8; border-color:rgba(255,255,255,.20)}
 .gc-pill.pw{
   font-family:var(--font-num); font-variant-numeric:tabular-nums;
   color:#b6dce6; border-color:rgba(124,199,217,.30);
@@ -107,12 +108,12 @@ html[data-perf="saver"] .gcard:hover .gc-img{transform:none}
   background:var(--ctl-bg, var(--sunk));
 }
 .gc-step{
-  width:21px; height:100%; padding:0; border:0; background:transparent;
+  width:20px; height:100%; padding:0; border:0; background:transparent;
   color:var(--ink2); font:inherit; font-size:13px; line-height:1; cursor:pointer; transition:.12s;
 }
 .gc-step:hover{color:var(--ctl-acc, var(--acc)); background:rgba(var(--ctl-acc-rgb, var(--acc-rgb)),.12)}
 .gc-qty{
-  width:28px; height:100%; padding:0; text-align:center; background:transparent; border:0; outline:none;
+  width:26px; height:100%; padding:0; text-align:center; background:transparent; border:0; outline:none;
   border-left:1px solid var(--line); border-right:1px solid var(--line);
   color:var(--ink); font-family:var(--font-num); font-size:11px; font-variant-numeric:tabular-nums;
   appearance:textfield; -moz-appearance:textfield;
@@ -120,7 +121,7 @@ html[data-perf="saver"] .gcard:hover .gc-img{transform:none}
 .gc-qty::-webkit-outer-spin-button,
 .gc-qty::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
 .gc-buy{
-  flex:1 1 auto; min-width:0; height:26px; padding:0 8px;
+  flex:1 1 auto; min-width:44px; height:26px; padding:0 6px; overflow:hidden;
   border:1px solid rgba(var(--acc-rgb),.55); border-radius:calc(var(--radius-sm) - 2px);
   background:rgba(var(--acc-rgb),.14); color:var(--acc);
   font:inherit; font-size:11.5px; font-weight:700; letter-spacing:.04em;

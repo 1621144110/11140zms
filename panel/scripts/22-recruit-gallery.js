@@ -63,8 +63,8 @@
             : '<div class="gc-ph"><span class="gc-dia">◇</span><b>'+esc(u.name)+'</b><span>'+esc(u.work)+'</span></div>')+
           '<div class="gc-badges">'+
             '<div class="gc-badges-l">'+
-              (u.rank ? '<span class="gc-pill '+rCls+'">'+esc(u.rank)+'</span>' : '')+
-              (u.formN>1 ? '<span class="gc-pill vio">'+u.formN+' 形制</span>' : '')+
+              (u.rank ? '<span class="gc-pill'+(rCls ? ' gc-r-'+rCls : '')+'">'+esc(u.rank)+'</span>' : '')+
+              (u.formN>1 ? '<span class="gc-pill gc-r-vio">'+u.formN+' 形制</span>' : '')+
             '</div>'+
             (u.power ? '<span class="gc-pill pw">战力 '+fmt(u.power)+'</span>' : '')+
           '</div>'+
@@ -80,7 +80,7 @@
         '<div class="gc-act">'+
           '<div class="gc-qtybox">'+
             '<button type="button" class="gc-step" data-step="-1" aria-label="减少数量">−</button>'+
-            '<input class="gc-qty" type="number" min="1" max="999" value="1" aria-label="招募数量">'+
+            '<input class="gc-qty" type="number" min="1" max="999" value="1" data-um-step="off" aria-label="招募数量">'+
             '<button type="button" class="gc-step" data-step="1" aria-label="增加数量">+</button>'+
           '</div>'+
           '<button type="button" class="gc-buy" data-buy="'+u.i+'" data-name="'+esc(u.name)+'">招募</button>'+
