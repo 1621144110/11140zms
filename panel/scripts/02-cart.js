@@ -120,17 +120,19 @@ function renderCart(rollFrom){
   list.innerHTML = r.items.map(function(it){
     var bits = [it.work, it.type].filter(Boolean).join(' · ');
     var form = (it.form && it.form !== '原版') ? '<span class="chip vio">' + esc(it.form) + '</span>' : '';
+    var uniqCh = it.unique ? '<span class="chip amber" title="唯一单位：同时仅可持有 1 个">唯一</span>' : '';
     var freeCh = it.free ? '<span class="chip acc" title="从集团仓库提出来的，0 CR 随单结算，结算时从仓库存量里扣">提取</span>' : '';
     var cusCh = it.custom ? '<span class="chip amber" title="自己捏的单位，不在世界书里，按一口价结算">自建</span>' : '';
-    return '<div class="citem" data-n="' + esc(it.name) + '"' + (it.free ? ' data-free="1"' : '') + (it.custom ? ' data-cus="1"' : '') + '>'
+    var upDis = (it.unique && it.qty >= 1) ? ' disabled title="唯一单位最多 1 个"' : ' title="加 1"';
+    return '<div class="citem" data-n="' + esc(it.name) + '"' + (it.free ? ' data-free="1"' : '') + (it.custom ? ' data-cus="1"' : '') + (it.unique ? ' data-uniq="1"' : '') + '>'
       +   '<div class="ci-main">'
-      +     '<div class="ci-name">' + esc(it.name) + ' ' + form + freeCh + cusCh + '</div>'
+      +     '<div class="ci-name">' + esc(it.name) + ' ' + form + uniqCh + freeCh + cusCh + '</div>'
       +     '<div class="ci-meta">' + esc(it.free ? ('仓库提取' + (it.unit ? ' · ' + it.unit : '') + ' · 0 CR') : (bits + ' · 单价 ' + fmt(it.price) + ' CR')) + '</div>'
       +   '</div>'
       +   '<div class="ci-qty">'
       +     '<button data-a="dn" title="减 1">−</button>'
-      +     '<input value="' + it.qty + '" title="直接改数量" style="width:' + Math.max(36, 14 + 7 * String(it.qty).length) + 'px">'
-      +     '<button data-a="up" title="加 1">+</button>'
+      +     '<input value="' + it.qty + '"' + (it.unique ? ' max="1"' : '') + ' title="直接改数量" style="width:' + Math.max(36, 14 + 7 * String(it.qty).length) + 'px">'
+      +     '<button data-a="up"' + upDis + '>+</button>'
       +   '</div>'
       +   '<div class="ci-sum">' + fmt(it.cost) + ' CR</div>'
       +   '<button class="ci-del" data-a="del" title="移除">✕</button>'
@@ -240,6 +242,7 @@ if($('btn-cart-pay')) $('btn-cart-pay').addEventListener('click', function(){
   renderCart();
   try{ renderRoster(); }catch(e){}
   try{ renderBrief(); }catch(e){}
+  try{ search(); }catch(e){}
   toast('已完成整编 ' + fmt(r.count) + ' 单位（−' + fmt(r.total) + ' CR）', 'ok');
 });
 if($('btn-cart-edit')) $('btn-cart-edit').addEventListener('click', function(){

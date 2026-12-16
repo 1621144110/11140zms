@@ -137,6 +137,28 @@ html[data-perf="saver"] .gcard:hover .gc-img{transform:none}
 }
 .gcard .gc-cart:hover{color:var(--pri-txt, var(--on-acc)); background:var(--acc); border-color:var(--acc)}
 .gcard .gc-cart.in{color:var(--acc); border-color:rgba(var(--acc-rgb),.5); background:rgba(var(--acc-rgb),.12)}
+.gc-qtybox.locked{opacity:.52}
+.gc-step:disabled, .gc-qty:disabled{cursor:not-allowed; opacity:.55}
+.gc-buy.owned, .gc-buy:disabled{
+  border-color:var(--line2); background:rgba(var(--sunk-rgb), .55); color:var(--ink3);
+  cursor:not-allowed; opacity:.78;
+}
+.gc-buy.owned:hover, .gc-buy:disabled:hover{background:rgba(var(--sunk-rgb), .55); color:var(--ink3); border-color:var(--line2)}
+.gcard .gc-cart.owned, .gcard .gc-cart:disabled{
+  color:var(--ink3); border-color:var(--line2); background:rgba(var(--sunk-rgb), .45);
+  cursor:not-allowed; opacity:.68;
+}
+.gcard .gc-cart.owned:hover, .gcard .gc-cart:disabled:hover{
+  color:var(--ink3); border-color:var(--line2); background:rgba(var(--sunk-rgb), .45);
+}
+.card .c-add.owned{
+  font-size:10px; font-weight:600; letter-spacing:0; white-space:nowrap; padding:0 2px;
+  color:var(--ink3); border-left-color:var(--card-bd, var(--line));
+  background:rgba(var(--sunk-rgb), .5); cursor:not-allowed; opacity:.74;
+}
+.card .c-add.owned:hover{
+  color:var(--ink3); border-left-color:var(--card-bd, var(--line)); background:rgba(var(--sunk-rgb), .5);
+}
 
 @media (max-width:760px){
   .rec-layout-sw{display:inline-flex}
