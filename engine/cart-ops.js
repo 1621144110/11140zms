@@ -188,7 +188,7 @@
       items.push({
         name: u.name, qty: qty, price: u.price || 0, cost: cost,
         type: u.type, work: u.work, form: u.form, family: u.family,
-        power: u.power, i: u.i,
+        unique: !!u.unique, power: u.power, i: u.i,
       });
     }
     items.sort((a, b) => b.cost - a.cost);
@@ -325,6 +325,16 @@
     return { ok: true, total: r.total, money: money };
   }
 
+  function cartUniqueError(d, nm, wantQty, ledgerOverride) {
+    const u = unitInIndex(d, nm);
+    if (!u || !u.unique) return '';
+    const L = ledgerOverride || readLedger();
+    const have = (L && L.roster) ? (Number(L.roster[u.name]) || 0) : 0;
+    if (have >= 1) return '「' + u.name + '」为唯一单位，当前编制已持有，无法重复招募';
+    if (wantQty > 1) return '「' + u.name + '」为唯一单位，同时最多只能招募 1 个';
+    return '';
+  }
+
   function cartAdd(name, n) {
     const nm = String(name || '').trim();
     if (!nm) return { ok: false, msg: '没有指定单位' };
@@ -334,6 +344,8 @@
     const cart = readCart();
     const next = Object.assign({}, cart);
     next[nm] = (Number(cart[nm]) || 0) + qty;
+    const uErr = cartUniqueError(d, nm, next[nm]);
+    if (uErr) return { ok: false, msg: uErr, cart: cartList() };
     const gate = cartGate(next);
     if (!gate.ok) return gate;
     writeCart(next);
@@ -350,6 +362,8 @@
     else next[nm] = n;
     // 只在「加量」时过闸门；减量/移除永远放行
     if (n > (cart[nm] || 0)) {
+      const uErr = cartUniqueError(must(), nm, n);
+      if (uErr) return { ok: false, msg: uErr, cart: cartList() };
       const gate = cartGate(next);
       if (!gate.ok) return gate;
     }
@@ -412,6 +426,13 @@
     if (r.shortFree && r.shortFree.length) {
       const it = r.shortFree[0];
       return { ok: false, msg: '「' + it.name + '」车上要 ' + it.qty + '，仓库只剩 ' + it.stock + '：先把数量改小' };
+    }
+    const dChk = must();
+    const LChk = readLedger();
+    for (const it of r.items) {
+      if (it.free || it.custom) continue;
+      const uErr = cartUniqueError(dChk, it.name, it.qty, LChk);
+      if (uErr) return { ok: false, msg: uErr + '，请先从待命序列调整或移除' };
     }
     const rawTotal = r.total;
     const useRate = (typeof couponNormRate === 'function' ? couponNormRate(couponRate) : 0)

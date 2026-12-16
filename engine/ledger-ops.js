@@ -34,7 +34,7 @@
       rows.push({
         name: u.name, qty: qty, price: u.price, power: warRes.power, basePower: warRes.basePower,
         stats: warRes.stats, warBonus: warRes.bonusMap,
-        work: u.work, type: u.type, form: u.form, family: u.family, rank: u.rank || '', i: u.i,
+        work: u.work, type: u.type, form: u.form, family: u.family, rank: u.rank || '', unique: !!u.unique, i: u.i,
         drawn: dd,
       });
     }
@@ -79,6 +79,15 @@
 
     const qty = clamp(Math.floor(Number(n) || 1), 1, 9999);
     const L = readLedger();
+    if (u.unique) {
+      const have = Number(L.roster[u.name]) || 0;
+      if (have >= 1) {
+        return { ok: false, msg: '「' + u.name + '」为唯一单位，当前编制已持有，无法重复招募' };
+      }
+      if (qty > 1) {
+        return { ok: false, msg: '「' + u.name + '」为唯一单位，同时最多只能招募 1 个' };
+      }
+    }
     const rawCost = (u.price || 0) * qty;
     const disc = (couponRate && rawCost > 0 && typeof couponPreview === 'function')
       ? couponPreview(rawCost, couponRate)
@@ -196,8 +205,11 @@
     if (L.money < cost) {
       return { ok: false, msg: '资金不足：抽奖需要 ' + fmtMoney(cost) + ' CR，持有 ' + fmtMoney(L.money) + ' CR' };
     }
-    const pool = d.units;
-    if (!pool.length) return { ok: false, msg: '当前数据库里没有可抽取的单位' };
+    const roster = (L && L.roster && typeof L.roster === 'object') ? L.roster : {};
+    const pool = d.units.filter(function (x) {
+      return !(x && x.unique && (Number(roster[x.name]) || 0) > 0);
+    });
+    if (!pool.length) return { ok: false, msg: '当前数据库里没有可抽取的单位（唯一单位均已持有）' };
 
     // opt.pick 只在测试里用，正常调用一律走随机
     const u = typeof o.pick === 'function' ? o.pick(pool) : pool[Math.floor(Math.random() * pool.length)];
