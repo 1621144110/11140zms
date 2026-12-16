@@ -28,11 +28,12 @@ function _resetSearchFilters(){
   $('f-type').value=''; if($('f-rank')) $('f-rank').value='';
   $('f-min').value=''; $('f-max').value=''; $('f-sort').value='price-asc'; $('f-afford').checked=false;
   if($('f-has-forms')) $('f-has-forms').checked=false;
+  if($('f-unique')) $('f-unique').checked=false;
   state.page=0; search();
 }
 
 function bindSearch(){
-  ['q','f-work','f-type','f-rank','f-min','f-max','f-sort','f-afford','f-has-forms'].forEach(function(id){
+  ['q','f-work','f-type','f-rank','f-min','f-max','f-sort','f-afford','f-has-forms','f-unique'].forEach(function(id){
     var el = $(id);
     if(!el) return;
     var ev = (el.tagName==='INPUT' && el.type==='text') ? 'input' : 'change';
@@ -68,6 +69,7 @@ function bindSearch(){
       if(addBtn){
         ev.stopPropagation();
         ev.preventDefault();
+        if(addBtn.classList.contains('owned') || !addBtn.dataset.add) return;
         addToCart(addBtn.dataset.add, 1, { bump:true });
         return;
       }
@@ -100,6 +102,7 @@ function currentQuery(){
     sort: $('f-sort').value,
     afford: $('f-afford').checked,
     hasForms: !!($('f-has-forms') && $('f-has-forms').checked),
+    onlyUnique: !!($('f-unique') && $('f-unique').checked),
     page: state.page,
     pageSize: state.pageSize
   };
@@ -122,7 +125,7 @@ function search(){
   $('s-match').textContent = fmt(res.total);
   var list = $('list');
   if(!res.total){
-    var narrowed = !!(qObj.q || qObj.work || qObj.type || qObj.rank || qObj.min != null || qObj.max != null || qObj.afford || qObj.hasForms);
+    var narrowed = !!(qObj.q || qObj.work || qObj.type || qObj.rank || qObj.min != null || qObj.max != null || qObj.afford || qObj.hasForms || qObj.onlyUnique);
     list.innerHTML = narrowed
       ? stateBlock('filtered', '没有符合条件的单位',
           '当前条件筛掉了全部单位，放宽一点再看。',
@@ -140,6 +143,7 @@ function search(){
 
   list.innerHTML = res.items.map(function(u){
     var inCart = cartNames[u.name];
+    var isUniqueOwned = !!(u.unique && u.owned > 0);
     return '<div class="card has-cart'+(u.img?' has-img':'')+'" data-i="'+u.i+'"'+
         (u.img ? ' data-img="'+esc(u.img)+'" data-img-n="'+(u.imgN||1)+'"' : '')+
         ' data-name="'+esc(u.name)+'">'+
@@ -148,6 +152,7 @@ function search(){
           '<div class="c-top">'+
             '<span class="c-name">'+esc(u.name)+'</span>'+
             (u.img ? '<span class="c-imgmark" title="鼠标停在条目上看外观图">图</span>' : '')+
+            (u.unique ? '<span class="chip amber" title="唯一单位：同时仅可持有 1 个">唯一</span>' : '')+
             (u.formN>1 ? '<span class="chip vio" title="同家族还有别的形制，点开这条看在 FORMS 里换">'+u.formN+' 形制</span>' : '')+
             '<span class="chip acc2">'+esc(u.type)+'</span>'+
             (u.rank ? '<span class="chip '+rankChipCls(u.rank)+'" title="兵种层级">'+esc(u.rank)+'</span>' : '')+
@@ -160,7 +165,9 @@ function search(){
           '<span class="c-price">'+fmt(u.price)+' CR</span>'+
         '</div>'+
       '</div>'+
-      '<span class="c-add'+(inCart?' in':'')+'" data-add="'+esc(u.name)+'" title="加入待命序列'+(inCart?'（已在序列 '+inCart+'）':'')+'">'+(inCart?'✓':'＋')+'</span>'+
+      (isUniqueOwned
+        ? '<span class="c-add owned" title="唯一单位，当前编制已持有" aria-disabled="true">已持有</span>'
+        : '<span class="c-add'+(inCart?' in':'')+'" data-add="'+esc(u.name)+'" title="加入待命序列'+(inCart?'（已在序列 '+inCart+'）':'')+'">'+(inCart?'✓':'＋')+'</span>')+
     '</div>';
   }).join('');
 
@@ -542,8 +549,8 @@ function fmGalleryMount(stage, forms, curIdx, onSelect){
   fmGalleryDestroy();
   if(!stage || !forms || !forms.length) return;
   var n = forms.length;
-  var safeIdx = Math.max(0, Math.min(n - 1, curIdx || 0));
-  _fmState.items = forms.slice();
+  var safeIdx = Math.max(0, Math.min(n - 1, Number(curIdx) || 0));
+  _fmState.items = forms;
   _fmState.stage = stage;
   _fmState.page = safeIdx;
   _fmState.pageTarget = safeIdx;
@@ -727,6 +734,7 @@ function openDetail(target, anchor){
       '<span class="chip acc">'+esc(d.type)+'</span>'+
       (d.sub ? '<span class="chip">'+esc(d.sub)+'</span>' : '')+
       (d.rank ? '<span class="chip '+rankCls+'" title="精英度等级">'+esc(d.rank)+'</span>' : '')+
+      (d.unique ? '<span class="chip amber" title="唯一单位：同时仅可持有 1 个">唯一</span>' : '')+
       '<span class="chip amber">'+fmt(d.price)+' CR</span>'+
       '<span class="chip'+(d.power > d.basePower ? ' acc' : '')+'"'+(pTip ? ' title="'+esc(pTip)+'"' : '')+'>战力 '+fmt(d.power)+((d.basePower != null && d.power > d.basePower) ? (' (原 '+fmt(d.basePower)+')') : '')+'</span>'+
       (d.body ? '<span class="chip">'+esc(d.body)+'</span>' : '')+
@@ -815,26 +823,32 @@ function openDetail(target, anchor){
 
     var L = ZB.ledger();
     var owned = L.roster.filter(function(r){ return r.name===d.name; });
+    var isUnique = !!d.unique;
+    var uniqueOwned = isUnique && owned.length > 0;
     var canRecruit = i != null || !!d.custom;
     if(typeof cpArmed === 'object') cpArmed.recruit = 0;
-    $('sh-sec-cp').innerHTML = (canRecruit && d.price > 0)
+    $('sh-sec-cp').innerHTML = (canRecruit && !uniqueOwned && d.price > 0)
       ? '<div id="rec-cp-slot" class="cp-inline-slot" style="margin-top:10px"></div>'
       : '';
 
     $('sh-act').innerHTML =
       (canRecruit
-        ? '<div class="qty"><button id="q-dn" aria-label="减少数量">−</button><input id="q-n" value="1" aria-label="招募数量"><button id="q-up" aria-label="增加数量">+</button></div>'+
-          '<button class="btn pri" id="btn-buy">'+(i!=null?'招募':'增招')+' · <span id="buy-pr">'+fmt(d.price)+'</span> CR</button>'+
-          '<span id="rec-cp-meta"></span>'+
-          (i!=null ? '<button class="btn" id="btn-cart-add" title="加入待命序列，稍后统一整编">＋ 待命</button>' : '')
+        ? (uniqueOwned
+            ? '<button class="btn" id="btn-buy" disabled title="唯一单位，当前编制已持有">已持有</button>'+
+              (i!=null ? '<button class="btn" id="btn-cart-add" disabled title="唯一单位，当前编制已持有">已持有</button>' : '')
+            : '<div class="qty"><button id="q-dn" aria-label="减少数量"'+(isUnique?' disabled':'')+'>−</button><input id="q-n" value="1"'+(isUnique?' max="1" readonly':'')+' aria-label="招募数量"><button id="q-up" aria-label="增加数量"'+(isUnique?' disabled':'')+'>+</button></div>'+
+              '<button class="btn pri" id="btn-buy">'+(i!=null?'招募':'增招')+' · <span id="buy-pr">'+fmt(d.price)+'</span> CR</button>'+
+              '<span id="rec-cp-meta"></span>'+
+              (i!=null ? '<button class="btn" id="btn-cart-add" title="加入待命序列，稍后统一整编">＋ 待命</button>' : ''))
         : '<span class="chip sec">仅查看已收录摘要</span>')+
       '<span class="spacer" style="flex:1"></span>'+
       '<span class="chip">余额 '+fmt(L.money)+' CR</span>'+
       (owned.length ? '<button class="btn dang" id="btn-sell">遣散 1</button>' : '');
 
-    if(canRecruit){
+    if(canRecruit && !uniqueOwned){
       var qn = $('q-n');
-      function qv(){ var n = parseInt(qn.value,10); if(!n||n<1) n=1; if(n>999) n=999; qn.value=n; return n; }
+      var qMax = isUnique ? 1 : 999;
+      function qv(){ var n = parseInt(qn.value,10); if(!n||n<1) n=1; if(n>qMax) n=qMax; qn.value=n; return n; }
       function syncRecPrice(rollFrom){
         var n = qv();
         var raw = (Number(d.price) || 0) * n;
@@ -874,7 +888,7 @@ function openDetail(target, anchor){
       }
       syncRecStrip();
       $('q-dn').addEventListener('click', function(){ qn.value = Math.max(1, qv()-1); syncRecPrice(); });
-      $('q-up').addEventListener('click', function(){ qn.value = Math.min(999, qv()+1); syncRecPrice(); });
+      $('q-up').addEventListener('click', function(){ qn.value = Math.min(qMax, qv()+1); syncRecPrice(); });
       qn.addEventListener('change', function(){ qv(); syncRecPrice(); });
 
       $('btn-buy').addEventListener('click', function(){
