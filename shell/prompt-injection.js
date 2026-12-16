@@ -440,6 +440,7 @@ eventOn(tavern_events.GENERATION_AFTER_COMMANDS, () => {
     } catch (e) { swallow('noisy', '记录生成前快照', e); }
     setKeysPrompt(rosterKeyScan());
     try { if (typeof skinCycleOnGeneration === 'function') skinCycleOnGeneration(); } catch(e){ swallow('noisy', '皮肤循环注入', e); }
+    try { if (typeof playRandomOnGeneration === 'function') playRandomOnGeneration(); } catch(e){ swallow('noisy', '玩法随机轮换', e); }
 
     if (!Engine.settings().inject) { withdrawBrief(); return; }
     const s = briefState();

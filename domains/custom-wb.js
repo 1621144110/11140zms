@@ -462,6 +462,7 @@ const customWbApi = {
   ensure: function (opts) { return customWbEnsure(Object.assign({}, opts || {}, { syncScope: 'all' })); },
   syncAll: function () { customWbSyncSoonAll(); return { ok: true, queued: true }; },
 };
+
 /* ====================== 玩法（个人定制共用世界书驱动） ======================
    从个人定制共用世界书中读取含「玩法名称」与「主类」的条目：
    - 按世界书中出现的「主类」种类动态分组；
@@ -587,6 +588,30 @@ function playDbInfo() {
   };
 }
 
+function playNormRandMap(raw) {
+  const out = Object.create(null);
+  if (!raw || typeof raw !== 'object') return out;
+  Object.keys(raw).forEach(function (k) {
+    const cat = clean(k);
+    const r = raw[k];
+    if (!cat || !r || typeof r !== 'object' || !r.on) return;
+    const bag = [];
+    const seen = Object.create(null);
+    (Array.isArray(r.bag) ? r.bag : []).forEach(function (x) {
+      const id = clean(x);
+      if (id && !seen[id]) { seen[id] = 1; bag.push(id); }
+    });
+    out[cat] = {
+      on: true,
+      id: clean(r.id || ''),
+      floor: isFinite(Number(r.floor)) ? Math.floor(Number(r.floor)) : -1,
+      fresh: !!r.fresh,
+      bag: bag,
+    };
+  });
+  return out;
+}
+
 function playRead() {
   try {
     const raw = getVar('chat', VAR_PLAY);
@@ -597,17 +622,30 @@ function playRead() {
       const id = clean(x);
       if (id && !seen[id]) { seen[id] = 1; picks.push(id); }
     });
-    return { v: 1, picks: picks, at: Number(o.at) || 0 };
+    return { v: 1, picks: picks, rand: playNormRandMap(o.rand), at: Number(o.at) || 0 };
   } catch (e) {
-    return { v: 1, picks: [], at: 0 };
+    return { v: 1, picks: [], rand: Object.create(null), at: 0 };
   }
 }
 
 function playWrite(bag) {
   try {
+    const srcRand = playNormRandMap(bag && bag.rand);
+    const rand = {};
+    Object.keys(srcRand).forEach(function (k) {
+      const r = srcRand[k];
+      rand[k] = {
+        on: true,
+        id: r.id,
+        floor: r.floor,
+        fresh: !!r.fresh,
+        bag: r.bag.slice(),
+      };
+    });
     setVar('chat', VAR_PLAY, {
       v: 1,
       picks: Array.isArray(bag && bag.picks) ? bag.picks.slice() : [],
+      rand: rand,
       at: Date.now(),
     });
   } catch (e) { swallow('invariant', '读写聊天变量', e); }
@@ -649,6 +687,14 @@ function playSync(opts) {
 function playSyncSoon(opts) {
   const o = opts || {};
   try { if (PLAY_SYNC_T) clearTimeout(PLAY_SYNC_T); } catch (e) { PLAY_SYNC_T = 0; }
+  PLAY_SYNC_T = 0;
+  if (o.immediate) {
+    try {
+      const p = playSync(o);
+      if (p && typeof p.catch === 'function') p.catch(function (e) { swallow('noisy', '同步玩法开关', e); });
+    } catch (e) { swallow('noisy', '同步玩法开关', e); }
+    return { ok: true, queued: false };
+  }
   PLAY_SYNC_T = setTimeout(function () {
     PLAY_SYNC_T = 0;
     try {
@@ -665,6 +711,161 @@ function playIngest(perBook, doSync) {
   return playDbInfo();
 }
 
+function playFindCat(catKey) {
+  const k = clean(catKey);
+  if (!k || !PLAY_DB || !Array.isArray(PLAY_DB.cats)) return null;
+  for (let i = 0; i < PLAY_DB.cats.length; i += 1) {
+    if (PLAY_DB.cats[i].key === k) return PLAY_DB.cats[i];
+  }
+  return null;
+}
+
+/** 洗牌不放回抽取该主类下一条玩法（避开手动已勾条目，轮完自动重置防连抽） */
+function playPickRandomId(catObj, rec, manualSet) {
+  if (!catObj || !Array.isArray(catObj.items) || !catObj.items.length) return '';
+  const validSet = Object.create(null);
+  for (let i = 0; i < catObj.items.length; i += 1) {
+    validSet[catObj.items[i].id] = 1;
+  }
+  const cur = (rec && rec.id && validSet[rec.id]) ? rec.id : '';
+  const seen = Object.create(null);
+  const cleanBag = [];
+  const rawBag = Array.isArray(rec && rec.bag) ? rec.bag : [];
+  for (let i = 0; i < rawBag.length; i += 1) {
+    const id = clean(rawBag[i]);
+    if (id && validSet[id] && !seen[id]) {
+      seen[id] = 1;
+      cleanBag.push(id);
+    }
+  }
+  if (cur && !seen[cur]) {
+    seen[cur] = 1;
+    cleanBag.push(cur);
+  }
+  const isManual = function (id) { return !!(manualSet && manualSet[id]); };
+  let pool = [];
+  for (let i = 0; i < catObj.items.length; i += 1) {
+    const id = catObj.items[i].id;
+    if (!seen[id] && !isManual(id)) pool.push(id);
+  }
+  let nextBag = cleanBag;
+  if (!pool.length) {
+    nextBag = [];
+    for (let i = 0; i < catObj.items.length; i += 1) {
+      const id = catObj.items[i].id;
+      if (id !== cur && !isManual(id)) pool.push(id);
+    }
+  }
+  if (!pool.length && cur && !isManual(cur)) {
+    pool.push(cur);
+  }
+  if (!pool.length) {
+    if (rec) rec.bag = nextBag;
+    return '';
+  }
+  const next = pool[Math.floor(Math.random() * pool.length)];
+  nextBag.push(next);
+  if (rec) rec.bag = nextBag;
+  return next;
+}
+
+function playBuildManualSet(picks, excludeId) {
+  const out = Object.create(null);
+  (Array.isArray(picks) ? picks : []).forEach(function (id) {
+    if (id && id !== excludeId) out[id] = 1;
+  });
+  return out;
+}
+
+function playRemovePick(picks, id) {
+  if (!id || !Array.isArray(picks)) return;
+  const at = picks.indexOf(id);
+  if (at >= 0) picks.splice(at, 1);
+}
+
+function playRandToggle(cat, onOpt) {
+  const key = clean(cat);
+  const catObj = playFindCat(key);
+  if (!catObj) return { ok: false, msg: '未找到该玩法主类' };
+  const bag = playRead();
+  const prev = bag.rand[key];
+  const nextOn = onOpt === undefined ? !(prev && prev.on) : !!onOpt;
+  if (nextOn) {
+    const prevId = prev && prev.id ? prev.id : '';
+    const manualSet = playBuildManualSet(bag.picks, prevId);
+    if (prevId) playRemovePick(bag.picks, prevId);
+    const rec = {
+      on: true,
+      id: prevId,
+      floor: -1,
+      fresh: true,
+      bag: (prev && Array.isArray(prev.bag)) ? prev.bag.slice() : [],
+    };
+    const pickedId = playPickRandomId(catObj, rec, manualSet);
+    rec.id = pickedId;
+    if (pickedId && bag.picks.indexOf(pickedId) < 0) bag.picks.push(pickedId);
+    bag.rand[key] = rec;
+    playWrite(bag);
+    playSyncSoon({ immediate: true });
+    return { ok: true, cat: key, on: true, id: pickedId, state: playState() };
+  }
+  if (prev && prev.id) playRemovePick(bag.picks, prev.id);
+  delete bag.rand[key];
+  playWrite(bag);
+  playSyncSoon({ immediate: true });
+  return { ok: true, cat: key, on: false, id: '', state: playState() };
+}
+
+/** GENERATION_AFTER_COMMANDS 入口：按新回合轮换各主类随机玩法（同楼层重生成/Swipe 幂等不跳号） */
+function playRandomOnGeneration() {
+  if (!PLAY_DB || !Array.isArray(PLAY_DB.cats) || !PLAY_DB.cats.length) {
+    return { ok: false, changed: false };
+  }
+  const bag = playRead();
+  const randKeys = Object.keys(bag.rand || {});
+  if (!randKeys.length) return { ok: true, changed: false };
+  const tip = typeof cpChatTip === 'function' ? cpChatTip() : -1;
+  const targetFloor = tip >= 0 ? (tip + 1) : 1;
+  let dirty = false;
+  let wbDirty = false;
+
+  for (let i = 0; i < randKeys.length; i += 1) {
+    const catKey = randKeys[i];
+    const rec = bag.rand[catKey];
+    if (!rec || !rec.on) continue;
+    const catObj = playFindCat(catKey);
+    if (!catObj || !catObj.items.length) continue;
+
+    if (rec.fresh) {
+      rec.fresh = false;
+      rec.floor = targetFloor;
+      dirty = true;
+      continue;
+    }
+    if (targetFloor > rec.floor) {
+      const prevId = rec.id || '';
+      const manualSet = playBuildManualSet(bag.picks, prevId);
+      if (prevId) playRemovePick(bag.picks, prevId);
+      const nextId = playPickRandomId(catObj, rec, manualSet);
+      rec.id = nextId;
+      if (nextId && bag.picks.indexOf(nextId) < 0) bag.picks.push(nextId);
+      rec.floor = targetFloor;
+      dirty = true;
+      wbDirty = true;
+    } else if (targetFloor < rec.floor) {
+      rec.floor = targetFloor;
+      dirty = true;
+    }
+  }
+
+  if (dirty) playWrite(bag);
+  if (wbDirty) {
+    playSyncSoon({ immediate: true });
+    try { emitPanelRefresh(); } catch (e) { swallow('noisy', '刷新界面', e); }
+  }
+  return { ok: true, changed: wbDirty };
+}
+
 function playState() {
   const bag = playRead();
   const pickedSet = Object.create(null);
@@ -673,12 +874,15 @@ function playState() {
   let pickedCount = 0;
   const cats = loaded ? PLAY_DB.cats.map(function (c) {
     let onCount = 0;
+    const rec = bag.rand && bag.rand[c.key];
+    const randOn = !!(rec && rec.on);
+    const randId = randOn ? (rec.id || '') : '';
     const items = c.items.map(function (it) {
       const on = !!pickedSet[it.id];
       if (on) { onCount += 1; pickedCount += 1; }
-      return { id: it.id, name: it.name, cat: it.cat, img: it.img || '', on: on };
+      return { id: it.id, name: it.name, cat: it.cat, img: it.img || '', on: on, rand: !!(on && randId && it.id === randId) };
     });
-    return { key: c.key, count: items.length, onCount: onCount, items: items };
+    return { key: c.key, count: items.length, onCount: onCount, randOn: randOn, randId: randId, items: items };
   }) : [];
   return {
     loaded: loaded,
@@ -697,8 +901,16 @@ function playToggle(id) {
   const bag = playRead();
   const at = bag.picks.indexOf(key);
   let on = true;
-  if (at >= 0) { bag.picks.splice(at, 1); on = false; }
-  else { bag.picks.push(key); }
+  if (at >= 0) {
+    bag.picks.splice(at, 1);
+    on = false;
+    const it = PLAY_DB.map[key];
+    if (it && bag.rand && bag.rand[it.cat] && bag.rand[it.cat].id === key) {
+      bag.rand[it.cat].id = '';
+    }
+  } else {
+    bag.picks.push(key);
+  }
   playWrite(bag);
   playSyncSoon({});
   return { ok: true, id: key, on: on, state: playState() };
@@ -712,8 +924,12 @@ function playClear(cat) {
       const it = PLAY_DB.map[id];
       return !it || it.cat !== key;
     });
+    if (bag.rand && bag.rand[key]) bag.rand[key].id = '';
   } else {
     bag.picks = [];
+    Object.keys(bag.rand || {}).forEach(function (k) {
+      if (bag.rand[k]) bag.rand[k].id = '';
+    });
   }
   playWrite(bag);
   playSyncSoon({});
@@ -736,6 +952,8 @@ const playApi = {
   db: playDbInfo,
   ensure: playEnsure,
   toggle: playToggle,
+  randToggle: playRandToggle,
+  onGeneration: playRandomOnGeneration,
   clear: playClear,
   sync: playSync,
   syncSoon: playSyncSoon,
