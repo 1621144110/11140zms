@@ -20,12 +20,15 @@ function searchIndex(d, opt) {
   const allForms = !!o.allForms;
   const hasForms = !!o.hasForms;
   const hasImg = !!o.hasImg;
+  const onlyUnique = !!o.onlyUnique;
   const min = (o.min != null && o.min !== '') ? Number(o.min) : null;
   const max = (o.max != null && o.max !== '') ? Number(o.max) : null;
   const sort = o.sort || 'price-asc';
   const pageSize = clamp(Number(o.pageSize) || 30, 1, 200);
   const page = Math.max(0, Math.floor(Number(o.page) || 0));
-  const money = readLedger().money;
+  const L = readLedger();
+  const money = L.money;
+  const roster = (L && L.roster && typeof L.roster === 'object') ? L.roster : {};
   const afford = !!o.afford;
 
   const hasPre = !!(d.sortedBase && d.sortedAll);
@@ -43,7 +46,7 @@ function searchIndex(d, opt) {
 
   const wantStart = page * pageSize;
   const wantEnd = wantStart + pageSize;
-  const hasFilter = !!(kw || type || rank || form || hasForms || hasImg || min != null || max != null || afford
+  const hasFilter = !!(kw || type || rank || form || hasForms || hasImg || onlyUnique || min != null || max != null || afford
     || (!hasPre && !allForms) || ((allForms || !hasPre) && work));
   let total = 0;
   let pageUnits;
@@ -67,6 +70,7 @@ function searchIndex(d, opt) {
       if (form && u.form !== form) continue;
       if (hasForms && !((u._formN || 1) > 1)) continue;
       if (hasImg && !(u.imgs && u.imgs.length)) continue;
+      if (onlyUnique && !u.unique) continue;
       if (min != null && !(u.price >= min)) continue;
       if (max != null && !(u.price <= max)) continue;
       if (afford && !(u.price <= money)) continue;
@@ -110,6 +114,8 @@ function searchIndex(d, opt) {
       i: u.i, name: u.name, work: u.work, type: u.type, rank: u.rank || '', form: u.form,
       family: u.family, price: u.price, power: u.power, bg: u.bg,
       formN: u._formN || (famN && famN[u.work + '|' + u.family]) || 1,
+      unique: !!u.unique,
+      owned: Number(roster[u.name]) || 0,
       img: (u.imgs && u.imgs.length) ? u.imgs[0] : '',
       imgN: (u.imgs && u.imgs.length) || 0,
     };

@@ -234,7 +234,7 @@
       const x = d.units[slot];
       return {
         name: x.form, available: true, entryIndex: slot, unitName: x.name,
-        type: x.type, sub: x.sub || '', rank: x.rank || '',
+        type: x.type, sub: x.sub || '', rank: x.rank || '', unique: !!x.unique,
         price: x.price, power: x.power,
         img: (x.imgs && x.imgs.length) ? x.imgs[0] : '',
       };
@@ -250,7 +250,7 @@
     return {
       i: i,
       name: u.name, work: u.work, form: u.form, family: u.family,
-      type: u.type, sub: u.sub, rank: u.rank || '', price: u.price, basePower: u.power, power: warRes.power,
+      type: u.type, sub: u.sub, rank: u.rank || '', unique: !!u.unique, price: u.price, basePower: u.power, power: warRes.power,
       powerBreakdown: typeof calcUnitPowerBreakdown === 'function' ? calcUnitPowerBreakdown(warRes.stats) : null,
       baseStats: u.stats, stats: warRes.stats, warBonus: warRes.bonusMap,
       body: u.body, bg: u.bg,

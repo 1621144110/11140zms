@@ -25,6 +25,7 @@ const _RE_FORM_NAME_2 = /(?:^|\n)\s*(?:单位形制|兵种形制|形制|形态)\
 const _RE_FORM_TAIL = /【([^【】\n]{1,16})】$/;
 const _RE_FORM_WRAP = /^【|】$/g;
 const _RE_FORM_IGNORE_TAIL = /^(?:限定|联动|活动|测试|隐藏|绝版|特典|赠品|试作|旧版|新版|重制|改|补丁|DLC|SP|EX|SSR|SR|UR)$/i;
+const _RE_UNIQUE = /(?:【唯一性】\s*|唯一性\s*[：:]\s*)YES\b/i;
 
 /** 提取条目原文里「图例：」后的原始路径（不拼前缀，供 [图例：路径] 原样输出） */
 function extractRawLegend(content) {
@@ -262,6 +263,7 @@ function parseUnit(content, entryName, section) {
   const mBg = _RE_BG.exec(body);
 
   const power = calcUnitPower(stats);
+  const unique = _RE_UNIQUE.test(body);
 
   return {
     name: full,
@@ -271,6 +273,7 @@ function parseUnit(content, entryName, section) {
     type: typeHead || '未分类',
     sub: typeSub,
     rank,
+    unique,
     price,
     stats,
     power,
