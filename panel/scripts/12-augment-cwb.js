@@ -645,7 +645,7 @@ function renderPlay(){
     var chips = (c.items || []).map(function(it){
       var hit = !kw || String(it.name || '').toLowerCase().indexOf(kw) >= 0;
       if(hit) shown += 1;
-      return '<button type="button" class="play-chip' + (it.on ? ' on' : '') + '"'
+      return '<button type="button" class="play-chip' + (it.on ? ' on' : '') + (it.rand ? ' rand' : '') + '"'
         + ' data-playid="' + esc(it.id) + '" data-playname="' + esc(it.name) + '"'
         + (it.img ? ' data-playimg="' + esc(it.img) + '"' : '')
         + ' aria-pressed="' + (it.on ? 'true' : 'false') + '"'
@@ -655,6 +655,10 @@ function renderPlay(){
     return '<div class="play-card" data-playcat="' + esc(c.key) + '">'
       + '<div class="play-card-hd">'
       +   '<b>' + esc(c.key) + '</b>'
+      +   '<button type="button" class="play-rand' + (c.randOn ? ' on' : '') + '" data-playrand="' + esc(c.key) + '" role="switch" aria-checked="' + (c.randOn ? 'true' : 'false') + '" title="每回合随机开关 1 项该主类玩法">'
+      +     '<span class="play-rand-trk"><span class="play-rand-dot"></span></span>'
+      +     '<span class="play-rand-lbl">随机</span>'
+      +   '</button>'
       +   '<span class="play-cnt' + (c.onCount ? ' has' : '') + '">' + String(c.onCount || 0) + '/' + String(c.count || 0) + '</span>'
       +   (c.onCount ? '<button type="button" class="play-clr" data-playclr="' + esc(c.key) + '">清空</button>' : '')
       + '</div>'
@@ -782,6 +786,16 @@ function bindPlay(){
       playFilterCard(inp.closest('.play-card'), val);
     });
     box.addEventListener('click', function(ev){
+      var rnd = ev.target && ev.target.closest ? ev.target.closest('[data-playrand]') : null;
+      if(rnd){
+        var rCat = rnd.getAttribute('data-playrand') || '';
+        if(rCat && ZB.play && ZB.play.randToggle){
+          var rr = ZB.play.randToggle(rCat);
+          if(rr && rr.ok === false){ toast(rr.msg || '操作失败', 'err'); return; }
+          renderPlay();
+        }
+        return;
+      }
       var clr = ev.target && ev.target.closest ? ev.target.closest('[data-playclr]') : null;
       if(clr){
         var cat = clr.getAttribute('data-playclr') || '';
@@ -1000,7 +1014,7 @@ if(typeof eventOn === 'function'){
       refreshCash();
       try{ syncCartBadge(); if(state.pane==='p-cart') renderCart(); renderBrief(); }catch(e){ swallow('noisy', '刷新界面', e); }
       try{ if(state.pane==='p-battle') renderBattle(); }catch(e){ swallow('noisy', '刷新界面', e); }
-      try{ syncGaiaBadge(); if(state.pane==='p-gaia'){ if(state.gaiaSub==='aug'){ renderAug(); renderGun(); renderUnits(); renderPillar(); renderCrest(); renderMingqi(); } else renderGaia(); } }catch(e){ swallow('noisy', '刷新界面', e); }
+      try{ syncGaiaBadge(); if(state.pane==='p-gaia'){ if(state.gaiaSub==='aug'){ renderAug(); renderGun(); renderUnits(); renderPillar(); renderCrest(); renderMingqi(); renderPlay(); } else renderGaia(); } }catch(e){ swallow('noisy', '刷新界面', e); }
     });
     eventOn('zb:refresh', function(){
       refreshCash();
@@ -1010,7 +1024,7 @@ if(typeof eventOn === 'function'){
       try{ if(state.pane==='p-battle') renderBattle(); }catch(e){ swallow('noisy', '刷新界面', e); }
       // 每回合结完账，集团那一页的建筑与仓库都变了；开着就顺手重画
       try{ if(state.pane==='p-group') renderGroup(); else syncGroupBadge(); }catch(e){ swallow('noisy', '刷新界面', e); }
-      try{ if(state.pane==='p-gaia'){ if(state.gaiaSub==='aug'){ renderAug(); renderGun(); renderUnits(); renderPillar(); renderCrest(); renderMingqi(); } else renderGaia(); } else syncGaiaBadge(); }catch(e){ swallow('noisy', '刷新界面', e); }
+      try{ if(state.pane==='p-gaia'){ if(state.gaiaSub==='aug'){ renderAug(); renderGun(); renderUnits(); renderPillar(); renderCrest(); renderMingqi(); renderPlay(); } else renderGaia(); } else syncGaiaBadge(); }catch(e){ swallow('noisy', '刷新界面', e); }
       try{ if(state.pane==='p-sync') renderCheckpoints(); }catch(e){ swallow('noisy', '刷新界面', e); }
     });
   }catch(e){ swallow('noisy', '刷新界面', e); }
