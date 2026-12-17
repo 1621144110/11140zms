@@ -26,6 +26,41 @@ const _RE_FORM_TAIL = /【([^【】\n]{1,16})】$/;
 const _RE_FORM_WRAP = /^【|】$/g;
 const _RE_FORM_IGNORE_TAIL = /^(?:限定|联动|活动|测试|隐藏|绝版|特典|赠品|试作|旧版|新版|重制|改|补丁|DLC|SP|EX|SSR|SR|UR)$/i;
 const _RE_UNIQUE = /(?:【唯一性】\s*|唯一性\s*[：:]\s*)YES\b/i;
+const _RE_SHARED_TYPE = /(?:【条目类型】\s*|(?:^|\n)\s*条目类型\s*[：:]\s*)(?:形制公共基座|共用设定|公共基座|原型共用设定|家族共用设定)/;
+const _RE_SHARED_TAIL = /(?:[·•・\-—–_:：\s\/]|^)(?:共用设定|公共基座|形制公共基座|原型共用设定|通用设定)\s*$/;
+
+/** 识别「形制公共基座 / 共用设定」条目并提取所属原型与公共元信息 */
+function parseSharedBaseEntry(content, name) {
+  const text = String(content || '');
+  const nm = clean(name || '');
+  if (!text.trim()) return null;
+  if (!_RE_SHARED_TYPE.test(text) && !_RE_SHARED_TAIL.test(nm)) return null;
+
+  const pm = _RE_FORM_PROTO_1.exec(text) || _RE_FORM_PROTO_2.exec(text);
+  let family = pm ? clean(pm[1]).replace(_RE_FORM_WRAP, '').trim() : '';
+  if (!family && nm) {
+    let base = clean(nm.replace(_RE_SHARED_TAIL, ''));
+    const dlcHit = base.match(/DLC[·•・\-—–_:：\s\/]+(.+)$/i);
+    if (dlcHit && dlcHit[1]) base = clean(dlcHit[1]);
+    else {
+      const colonHit = base.match(/^[^：:\s]{1,12}[：:]\s*(.+)$/);
+      if (colonHit && colonHit[1]) base = clean(colonHit[1]);
+    }
+    family = base;
+  }
+  if (!family) return null;
+
+  const wm = _RE_WORLD.exec(text);
+  const bm = _RE_BODY.exec(text);
+  const bgm = _RE_BG.exec(text);
+  return {
+    family: family,
+    work: wm ? clean(wm[1]) : '',
+    body: bm ? clean(bm[1]) : '',
+    bg: bgm ? clean(bgm[1]) : '',
+    unique: _RE_UNIQUE.test(text),
+  };
+}
 
 /** 提取条目原文里「图例：」后的原始路径（不拼前缀，供 [图例：路径] 原样输出） */
 function extractRawLegend(content) {

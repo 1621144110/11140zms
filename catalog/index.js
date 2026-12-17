@@ -102,9 +102,10 @@ function assemble(units, rules) {
     u._famKey = key;
     let fam = famMap.get(key);
     if (!fam) {
-      fam = { key: key, name: u.family, work: u.work, forms: [] };
+      fam = { key: key, name: u.family, work: u.work, forms: [], sharedEntry: null };
       famMap.set(key, fam);
     }
+    if (!fam.sharedEntry && u.sharedEntry) fam.sharedEntry = u.sharedEntry;
     fam.forms.push(i);
 
     if (u.name != null && !byName.has(u.name)) byName.set(u.name, u);
@@ -453,11 +454,49 @@ function attachOutfitIndexes(units, outfitCands) {
   }
 }
 
+/** 将「形制公共基座 / 共用设定」条目绑定到对应原型的全部形制单位，并补全缺失的公共摘要字段 */
+function attachSharedBaseEntries(units, sharedCands) {
+  if (!sharedCands || !sharedCands.length) return;
+  const byWorkFam = new Map();
+  const byFam = new Map();
+  for (let i = 0; i < sharedCands.length; i += 1) {
+    const c = sharedCands[i];
+    if (!c || !c.family) continue;
+    const fk = _normSkinKey(c.family);
+    if (!fk) continue;
+    if (c.work) {
+      const wk = _normSkinKey(c.work) + '|' + fk;
+      if (!byWorkFam.has(wk)) byWorkFam.set(wk, c);
+    }
+    if (!byFam.has(fk)) byFam.set(fk, c);
+  }
+  for (let i = 0; i < units.length; i += 1) {
+    const u = units[i];
+    if (!u || !u.family) continue;
+    const fk = _normSkinKey(u.family);
+    if (!fk) continue;
+    const wk = u.work ? (_normSkinKey(u.work) + '|' + fk) : '';
+    const cand = (wk && byWorkFam.get(wk)) || byFam.get(fk) || null;
+    if (!cand) continue;
+    u.sharedEntry = {
+      name: cand.name,
+      uid: cand.uid,
+      book: cand.book || '',
+      content: cand.content || '',
+      family: cand.family || u.family || '',
+    };
+    if (!u.body && cand.body) u.body = cand.body;
+    if (!u.bg && cand.bg) u.bg = cand.bg;
+    if (!u.unique && cand.unique) u.unique = true;
+  }
+}
+
 function buildIndex(entries, classMap) {
   const units = [];
   const rules = [];
   const skinCands = [];
   const outfitCands = [];
+  const sharedCands = [];
   let curWork = '';
 
   for (const e of entries) {
@@ -468,6 +507,21 @@ function buildIndex(entries, classMap) {
       if (w) curWork = w;
       rules.push({ name: name, uid: e.uid });
       if (name && String(e.content || '').trim()) {
+        const sharedInfo = typeof parseSharedBaseEntry === 'function' ? parseSharedBaseEntry(e.content, name) : null;
+        if (sharedInfo) {
+          sharedCands.push({
+            name: name,
+            uid: e.uid,
+            book: clean(e.book || ''),
+            content: String(e.content || ''),
+            family: sharedInfo.family,
+            work: sharedInfo.work,
+            body: sharedInfo.body,
+            bg: sharedInfo.bg,
+            unique: sharedInfo.unique,
+          });
+          continue;
+        }
         const outfitList = parseOutfitIndex(e.content);
         if (outfitList.length || _OUTFIT_ENTRY_TAIL_RE.test(name)) {
           if (outfitList.length) {
@@ -497,6 +551,21 @@ function buildIndex(entries, classMap) {
     const u = parseUnit(e.content, name, curWork);
     if (u.price == null) {
       if (name && String(e.content || '').trim()) {
+        const sharedInfo = typeof parseSharedBaseEntry === 'function' ? parseSharedBaseEntry(e.content, name) : null;
+        if (sharedInfo) {
+          sharedCands.push({
+            name: name,
+            uid: e.uid,
+            book: clean(e.book || ''),
+            content: String(e.content || ''),
+            family: sharedInfo.family,
+            work: sharedInfo.work,
+            body: sharedInfo.body,
+            bg: sharedInfo.bg,
+            unique: sharedInfo.unique,
+          });
+          continue;
+        }
         const outfitList = Array.isArray(u.outfitIndex) && u.outfitIndex.length ? u.outfitIndex : parseOutfitIndex(e.content);
         if (outfitList.length || _OUTFIT_ENTRY_TAIL_RE.test(name)) {
           if (outfitList.length) {
@@ -536,5 +605,6 @@ function buildIndex(entries, classMap) {
 
   attachSkinImages(units, skinCands);
   attachOutfitIndexes(units, outfitCands);
+  attachSharedBaseEntries(units, sharedCands);
   return assemble(units, rules);
 }

@@ -257,6 +257,12 @@
       keys: atomicKeys(u),
       keysNeeded: activationKeys(u),
       content: u.content,
+      sharedEntry: u.sharedEntry ? {
+        name: u.sharedEntry.name,
+        uid: u.sharedEntry.uid,
+        book: u.sharedEntry.book || '',
+        content: u.sharedEntry.content || '',
+      } : null,
       imgs: u.imgs || [],
       imgItems: Array.isArray(u.imgItems) ? u.imgItems : (u.imgs || []).map(url => ({ url: url, label: '', kind: 'base', skinName: '' })),
       skins: Array.isArray(u.skins) ? u.skins : [],
@@ -448,6 +454,13 @@
       if (!b) continue;
       if (!out[b]) out[b] = {};
       out[b][u.uid] = 1;
+      if (u.sharedEntry && u.sharedEntry.uid != null) {
+        const sb = clean(u.sharedEntry.book || b);
+        if (sb) {
+          if (!out[sb]) out[sb] = {};
+          out[sb][u.sharedEntry.uid] = 1;
+        }
+      }
     }
     return out;
   }
@@ -468,6 +481,13 @@
       if (!b) continue;
       if (!out[b]) out[b] = {};
       out[b][u.uid] = 1;
+      if (u.sharedEntry && u.sharedEntry.uid != null) {
+        const sb = clean(u.sharedEntry.book || b);
+        if (sb) {
+          if (!out[sb]) out[sb] = {};
+          out[sb][u.sharedEntry.uid] = 1;
+        }
+      }
     }
     if (typeof skinCycleActiveUids === 'function') {
       const activeSkins = skinCycleActiveUids();
