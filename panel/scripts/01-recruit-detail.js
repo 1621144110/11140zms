@@ -840,12 +840,28 @@ function openDetail(target, anchor){
       ? '<div id="rec-cp-slot" class="cp-inline-slot" style="margin-top:10px"></div>'
       : '';
 
+    var orgBtnsHtml = '';
+    if(canRecruit && !uniqueOwned && !isUnique && d.org){
+      var orgItems = [];
+      if(d.org.battalion > 0) orgItems.push(['营', d.org.battalion]);
+      if(d.org.brigade > 0) orgItems.push(['旅', d.org.brigade]);
+      if(d.org.army > 0) orgItems.push(['集团军', d.org.army]);
+      if(orgItems.length){
+        orgBtnsHtml = '<div class="org-picks" style="display:inline-flex;gap:4px;align-items:center">' +
+          orgItems.map(function(it){
+            return '<button type="button" class="btn mini org-pick" data-org-n="'+it[1]+'" title="一键填入 1 '+it[0]+'（'+fmt(it[1])+'）">'+it[0]+'</button>';
+          }).join('') +
+        '</div>';
+      }
+    }
+
     $('sh-act').innerHTML =
       (canRecruit
         ? (uniqueOwned
             ? '<button class="btn" id="btn-buy" disabled title="唯一单位，当前编制已持有">已持有</button>'+
               (i!=null ? '<button class="btn" id="btn-cart-add" disabled title="唯一单位，当前编制已持有">已持有</button>' : '')
-            : '<div class="qty"><button id="q-dn" aria-label="减少数量"'+(isUnique?' disabled':'')+'>−</button><input id="q-n" value="1"'+(isUnique?' max="1" readonly':'')+' aria-label="招募数量"><button id="q-up" aria-label="增加数量"'+(isUnique?' disabled':'')+'>+</button></div>'+
+            : '<div class="qty"><button id="q-dn" aria-label="减少数量"'+(isUnique?' disabled':'')+'>−</button><input id="q-n" value="1"'+(isUnique?' max="1" readonly':' max="99999"')+' aria-label="招募数量"><button id="q-up" aria-label="增加数量"'+(isUnique?' disabled':'')+'>+</button></div>'+
+              orgBtnsHtml+
               '<button class="btn pri" id="btn-buy">'+(i!=null?'招募':'增招')+' · <span id="buy-pr">'+fmt(d.price)+'</span> CR</button>'+
               '<span id="rec-cp-meta"></span>'+
               (i!=null ? '<button class="btn" id="btn-cart-add" title="加入待命序列，稍后统一整编">＋ 待命</button>' : ''))
@@ -856,7 +872,7 @@ function openDetail(target, anchor){
 
     if(canRecruit && !uniqueOwned){
       var qn = $('q-n');
-      var qMax = isUnique ? 1 : 999;
+      var qMax = isUnique ? 1 : 99999;
       function qv(){ var n = parseInt(qn.value,10); if(!n||n<1) n=1; if(n>qMax) n=qMax; qn.value=n; return n; }
       function syncRecPrice(rollFrom){
         var n = qv();
@@ -899,6 +915,14 @@ function openDetail(target, anchor){
       $('q-dn').addEventListener('click', function(){ qn.value = Math.max(1, qv()-1); syncRecPrice(); });
       $('q-up').addEventListener('click', function(){ qn.value = Math.min(qMax, qv()+1); syncRecPrice(); });
       qn.addEventListener('change', function(){ qv(); syncRecPrice(); });
+      $('sh-act').querySelectorAll('.org-pick[data-org-n]').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          var n = parseInt(btn.getAttribute('data-org-n'), 10);
+          if(!n || n < 1) return;
+          qn.value = String(Math.min(qMax, n));
+          syncRecPrice();
+        });
+      });
 
       $('btn-buy').addEventListener('click', function(){
         var n = qv();

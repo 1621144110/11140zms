@@ -176,50 +176,57 @@
     };
   }
 
+  function renderOneGalleryCard(u, cartNames){
+    var inCart = cartNames[u.name];
+    var isUnique = !!u.unique;
+    var isUniqueOwned = !!(isUnique && u.owned > 0);
+    var imgUrl = u.img ? (typeof imgUrlWithBust === 'function' ? imgUrlWithBust(u.img) : u.img) : '';
+    var rCls = typeof rankChipCls === 'function' ? rankChipCls(u.rank) : '';
+    var hasForms = (u.formN || 1) > 1;
+    return '<div class="gcard'+(isUniqueOwned?' is-owned':'')+'" data-i="'+u.i+'" data-name="'+esc(u.name)+'">'+
+      '<div class="gc-stage">'+
+        (imgUrl
+          ? '<img class="gc-img" src="'+esc(imgUrl)+'" alt="'+esc(u.name)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display=\'none\';if(this.nextElementSibling)this.nextElementSibling.style.display=\'flex\'">'+
+            '<div class="gc-ph" style="display:none"><span class="gc-dia">◇</span><b>'+esc(u.name)+'</b><span>'+esc(u.work)+'</span></div>'
+          : '<div class="gc-ph"><span class="gc-dia">◇</span><b>'+esc(u.name)+'</b><span>'+esc(u.work)+'</span></div>')+
+        '<div class="gc-badges">'+
+          '<div class="gc-badges-l">'+
+            (u.rank ? '<span class="gc-pill'+(rCls ? ' gc-r-'+rCls : '')+'">'+esc(u.rank)+'</span>' : '')+
+            (isUnique ? '<span class="gc-pill gc-r-amber">唯一</span>' : '')+
+            (hasForms ? '<span class="gc-pill gc-r-vio">'+u.formN+' 形制</span>' : '')+
+          '</div>'+
+          (u.power ? '<span class="gc-pill pw">战力 '+fmt(u.power)+'</span>' : '')+
+        '</div>'+
+        (hasForms
+          ? '<button type="button" class="gc-fnav prev" data-fdir="-1" title="切换上一个形制" aria-label="上一个形制">‹</button>'+
+            '<button type="button" class="gc-fnav next" data-fdir="1" title="切换下一个形制" aria-label="下一个形制">›</button>'
+          : '')+
+        (u.imgN>1 ? '<span class="gc-imgn">'+u.imgN+' 图</span>' : '')+
+      '</div>'+
+      '<div class="gc-body">'+
+        '<div class="gc-head">'+
+          '<span class="gc-name" title="'+esc(u.name)+'">'+esc(u.name)+'</span>'+
+          '<span class="gc-price">'+fmt(u.price)+' CR</span>'+
+        '</div>'+
+        '<div class="gc-meta" title="'+esc(u.work+' · '+u.type)+'">'+esc(u.work)+' · '+esc(u.type)+'</div>'+
+      '</div>'+
+      '<div class="gc-act">'+
+        '<div class="gc-qtybox'+(isUnique?' locked':'')+'">'+
+          '<button type="button" class="gc-step" data-step="-1" aria-label="减少数量"'+(isUnique?' disabled':'')+'>−</button>'+
+          '<input class="gc-qty" type="number" min="1" max="'+(isUnique?'1':'99999')+'" value="1" data-um-step="off" aria-label="招募数量"'+(isUnique?' readonly disabled':'')+'>'+
+          '<button type="button" class="gc-step" data-step="1" aria-label="增加数量"'+(isUnique?' disabled':'')+'>+</button>'+
+        '</div>'+
+        (isUniqueOwned
+          ? '<button type="button" class="gc-buy owned" disabled title="唯一单位，当前编制已持有">已持有</button>'+
+            '<button type="button" class="gc-cart owned" disabled title="唯一单位，当前编制已持有">✓</button>'
+          : '<button type="button" class="gc-buy" data-buy="'+u.i+'" data-name="'+esc(u.name)+'">招募</button>'+
+            '<button type="button" class="gc-cart'+(inCart?' in':'')+'" data-add="'+esc(u.name)+'" title="加入待命序列'+(inCart?'（已在序列 '+inCart+'）':'')+'">'+(inCart?'✓':'＋')+'</button>')+
+      '</div>'+
+    '</div>';
+  }
+
   function renderGalleryCards(items, cartNames){
-    return items.map(function(u){
-      var inCart = cartNames[u.name];
-      var isUnique = !!u.unique;
-      var isUniqueOwned = !!(isUnique && u.owned > 0);
-      var imgUrl = u.img ? (typeof imgUrlWithBust === 'function' ? imgUrlWithBust(u.img) : u.img) : '';
-      var rCls = typeof rankChipCls === 'function' ? rankChipCls(u.rank) : '';
-      return '<div class="gcard'+(isUniqueOwned?' is-owned':'')+'" data-i="'+u.i+'" data-name="'+esc(u.name)+'">'+
-        '<div class="gc-stage">'+
-          (imgUrl
-            ? '<img class="gc-img" src="'+esc(imgUrl)+'" alt="'+esc(u.name)+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display=\'none\';if(this.nextElementSibling)this.nextElementSibling.style.display=\'flex\'">'+
-              '<div class="gc-ph" style="display:none"><span class="gc-dia">◇</span><b>'+esc(u.name)+'</b><span>'+esc(u.work)+'</span></div>'
-            : '<div class="gc-ph"><span class="gc-dia">◇</span><b>'+esc(u.name)+'</b><span>'+esc(u.work)+'</span></div>')+
-          '<div class="gc-badges">'+
-            '<div class="gc-badges-l">'+
-              (u.rank ? '<span class="gc-pill'+(rCls ? ' gc-r-'+rCls : '')+'">'+esc(u.rank)+'</span>' : '')+
-              (isUnique ? '<span class="gc-pill gc-r-amber">唯一</span>' : '')+
-              (u.formN>1 ? '<span class="gc-pill gc-r-vio">'+u.formN+' 形制</span>' : '')+
-            '</div>'+
-            (u.power ? '<span class="gc-pill pw">战力 '+fmt(u.power)+'</span>' : '')+
-          '</div>'+
-          (u.imgN>1 ? '<span class="gc-imgn">'+u.imgN+' 图</span>' : '')+
-        '</div>'+
-        '<div class="gc-body">'+
-          '<div class="gc-head">'+
-            '<span class="gc-name" title="'+esc(u.name)+'">'+esc(u.name)+'</span>'+
-            '<span class="gc-price">'+fmt(u.price)+' CR</span>'+
-          '</div>'+
-          '<div class="gc-meta" title="'+esc(u.work+' · '+u.type)+'">'+esc(u.work)+' · '+esc(u.type)+'</div>'+
-        '</div>'+
-        '<div class="gc-act">'+
-          '<div class="gc-qtybox'+(isUnique?' locked':'')+'">'+
-            '<button type="button" class="gc-step" data-step="-1" aria-label="减少数量"'+(isUnique?' disabled':'')+'>−</button>'+
-            '<input class="gc-qty" type="number" min="1" max="'+(isUnique?'1':'999')+'" value="1" data-um-step="off" aria-label="招募数量"'+(isUnique?' readonly disabled':'')+'>'+
-            '<button type="button" class="gc-step" data-step="1" aria-label="增加数量"'+(isUnique?' disabled':'')+'>+</button>'+
-          '</div>'+
-          (isUniqueOwned
-            ? '<button type="button" class="gc-buy owned" disabled title="唯一单位，当前编制已持有">已持有</button>'+
-              '<button type="button" class="gc-cart owned" disabled title="唯一单位，当前编制已持有">✓</button>'
-            : '<button type="button" class="gc-buy" data-buy="'+u.i+'" data-name="'+esc(u.name)+'">招募</button>'+
-              '<button type="button" class="gc-cart'+(inCart?' in':'')+'" data-add="'+esc(u.name)+'" title="加入待命序列'+(inCart?'（已在序列 '+inCart+'）':'')+'">'+(inCart?'✓':'＋')+'</button>')+
-        '</div>'+
-      '</div>';
-    }).join('');
+    return items.map(function(u){ return renderOneGalleryCard(u, cartNames); }).join('');
   }
 
   if(_origSearch){
@@ -290,13 +297,60 @@
       var gc = el && el.closest ? el.closest('.gcard') : null;
       var inp = gc ? gc.querySelector('.gc-qty') : null;
       if(!inp) return 1;
-      var mx = Math.max(1, Math.floor(Number(inp.max) || 999));
+      var mx = Math.max(1, Math.floor(Number(inp.max) || 99999));
       var v = Math.max(1, Math.min(mx, Math.floor(Number(inp.value) || 1)));
       inp.value = String(v);
       return v;
     }
 
     listEl.addEventListener('click', function(ev){
+      var fnavBtn = ev.target && ev.target.closest ? ev.target.closest('.gc-fnav') : null;
+      if(fnavBtn){
+        ev.stopPropagation();
+        ev.preventDefault();
+        var gc = fnavBtn.closest('.gcard');
+        if(!gc || !ZB || typeof ZB.detail !== 'function') return;
+        var curI = Number(gc.dataset.i);
+        var dir = Number(fnavBtn.dataset.fdir) || 1;
+        try{
+          var curD = ZB.detail(curI);
+          var av = (curD && Array.isArray(curD.forms)) ? curD.forms.filter(function(f){ return f && f.available && f.entryIndex != null; }) : [];
+          if(av.length <= 1) return;
+          var pos = 0;
+          for(var fi = 0; fi < av.length; fi += 1){
+            if(av[fi].entryIndex === curI){ pos = fi; break; }
+          }
+          var nextPos = (pos + dir + av.length) % av.length;
+          var nextIdx = av[nextPos].entryIndex;
+          var nextD = ZB.detail(nextIdx);
+          if(!nextD) return;
+          var ownedN = 0;
+          try{
+            var L = ZB.ledger();
+            var hit = L && Array.isArray(L.roster) ? L.roster.filter(function(r){ return r.name === nextD.name; })[0] : null;
+            ownedN = hit ? (Number(hit.qty) || 0) : 0;
+          }catch(e){}
+          var cartNames = Object.create(null);
+          try{ cartSafe().items.forEach(function(it){ cartNames[it.name] = it.qty; }); }catch(e){}
+          var imgs = Array.isArray(nextD.imgs) ? nextD.imgs : [];
+          var uNext = {
+            i: nextIdx,
+            name: nextD.name,
+            work: nextD.work,
+            type: nextD.type,
+            rank: nextD.rank || '',
+            unique: !!nextD.unique,
+            formN: av.length,
+            power: nextD.power,
+            price: nextD.price,
+            img: imgs.length ? imgs[0] : '',
+            imgN: imgs.length,
+            owned: ownedN,
+          };
+          gc.outerHTML = renderOneGalleryCard(uNext, cartNames);
+        }catch(e){ toast('切换形制失败：'+(e && e.message || e), 'err'); }
+        return;
+      }
       var stepBtn = ev.target && ev.target.closest ? ev.target.closest('.gc-step') : null;
       if(stepBtn){
         ev.stopPropagation();
@@ -305,7 +359,7 @@
         var gc = stepBtn.closest('.gcard');
         var inp = gc ? gc.querySelector('.gc-qty') : null;
         if(inp && !inp.disabled){
-          var mx = Math.max(1, Math.floor(Number(inp.max) || 999));
+          var mx = Math.max(1, Math.floor(Number(inp.max) || 99999));
           var cur = Math.max(1, Math.min(mx, Math.floor(Number(inp.value) || 1)));
           var next = Math.max(1, Math.min(mx, cur + Number(stepBtn.dataset.step || 0)));
           inp.value = String(next);

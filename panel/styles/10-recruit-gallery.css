@@ -237,3 +237,29 @@ html[data-perf="saver"] .gcard:hover .gc-img{transform:none}
   #p-recruit #pager .rp-jump{height:30px; padding:0 7px}
   #p-recruit #pager .rp-inp{width:40px}
 }
+
+/* 画廊卡片左右形制切换箭头 */
+.gc-fnav{
+  position:absolute; top:50%; transform:translateY(-50%); z-index:4;
+  width:24px; height:40px; padding:0; border-radius:7px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:18px; line-height:1; font-weight:600; cursor:pointer;
+  color:#eef1f6; background:rgba(11,13,18,.52); border:1px solid rgba(255,255,255,.16);
+  backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+  opacity:.72; transition:opacity .15s, background .15s, border-color .15s, transform .15s;
+}
+.gc-fnav.prev{left:6px}
+.gc-fnav.next{right:6px}
+.gcard:hover .gc-fnav{opacity:.95}
+.gc-fnav:hover{
+  opacity:1; background:rgba(var(--acc-rgb),.86); color:#fff;
+  border-color:rgba(var(--acc-rgb),.95); transform:translateY(-50%) scale(1.06);
+}
+.gc-fnav:active{transform:translateY(-50%) scale(.96)}
+html[data-scheme="light"] .gc-fnav{
+  color:var(--ink-hi); background:rgba(255,252,245,.76); border-color:rgba(120,104,80,.26);
+  box-shadow:0 2px 8px rgba(0,0,0,.08);
+}
+html[data-scheme="light"] .gc-fnav:hover{
+  color:#fff; background:rgba(var(--acc-rgb),.92); border-color:rgba(var(--acc-rgb),.96);
+}
