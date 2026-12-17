@@ -817,9 +817,18 @@ function openDetail(target, anchor){
       $('sh-sec-keys').innerHTML = '';
     }
 
-    $('sh-sec-full').innerHTML = d.content
+    var fullHtml = d.content
       ? '<div class="sect"><h4>FULL RECORD</h4><div class="prose">'+esc(d.content)+'</div></div>'
       : '';
+    if(d.sharedEntry && d.sharedEntry.content){
+      fullHtml += '<div class="sect"><details class="shared-base-fold">'+
+        '<summary style="cursor:pointer;font-size:12px;font-weight:600;color:var(--ink2);letter-spacing:.04em;user-select:none">'+
+          'SHARED BASE <span class="dim">形制通用基座 · '+esc(d.sharedEntry.name || ((d.family || '')+'·共用设定'))+'（点击展开）</span>'+
+        '</summary>'+
+        '<div class="prose" style="margin-top:8px">'+esc(d.sharedEntry.content)+'</div>'+
+      '</details></div>';
+    }
+    $('sh-sec-full').innerHTML = fullHtml;
 
     var L = ZB.ledger();
     var owned = L.roster.filter(function(r){ return r.name===d.name; });
