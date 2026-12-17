@@ -46,13 +46,17 @@
   function ledgerQuick() {
     const L = readLedger();
     let count = 0;
+    let kindCount = 0;
     const r = L.roster || {};
     const keys = Object.keys(r);
     for (let i = 0; i < keys.length; i += 1) {
       const q = Number(r[keys[i]]) || 0;
-      if (q > 0) count += q;
+      if (q > 0) {
+        count += q;
+        kindCount += 1;
+      }
     }
-    return { money: L.money, spent: L.spent, count: count };
+    return { money: L.money, spent: L.spent, count: count, kindCount: kindCount };
   }
 
   function ledger() {
@@ -66,7 +70,7 @@
       drawnCost += (r.drawn || 0) * LUCKY_COST;
     }
     return {
-      money: L.money, spent: L.spent, count: count, power: power, listed: listed,
+      money: L.money, spent: L.spent, count: count, kindCount: roster.length, power: power, listed: listed,
       drawnCost: drawnCost, drawnCount: (L.drawn ? Object.keys(L.drawn).reduce((a, k) => a + (Number(L.drawn[k]) || 0), 0) : 0),
       roster: roster,
     };
@@ -77,7 +81,7 @@
     const u = d.units[Number(i)];
     if (!u) return { ok: false, msg: '条目不存在' };
 
-    const qty = clamp(Math.floor(Number(n) || 1), 1, 9999);
+    const qty = clamp(Math.floor(Number(n) || 1), 1, 99999);
     const L = readLedger();
     if (u.unique) {
       const have = Number(L.roster[u.name]) || 0;

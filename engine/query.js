@@ -250,7 +250,7 @@
     return {
       i: i,
       name: u.name, work: u.work, form: u.form, family: u.family,
-      type: u.type, sub: u.sub, rank: u.rank || '', unique: !!u.unique, price: u.price, basePower: u.power, power: warRes.power,
+      type: u.type, sub: u.sub, rank: u.rank || '', unique: !!u.unique, org: u.org || null, price: u.price, basePower: u.power, power: warRes.power,
       powerBreakdown: typeof calcUnitPowerBreakdown === 'function' ? calcUnitPowerBreakdown(warRes.stats) : null,
       baseStats: u.stats, stats: warRes.stats, warBonus: warRes.bonusMap,
       body: u.body, bg: u.bg,

@@ -28,6 +28,28 @@ const _RE_FORM_IGNORE_TAIL = /^(?:限定|联动|活动|测试|隐藏|绝版|特�
 const _RE_UNIQUE = /(?:【唯一性】\s*|唯一性\s*[：:]\s*)YES\b/i;
 const _RE_SHARED_TYPE = /(?:【条目类型】\s*|(?:^|\n)\s*条目类型\s*[：:]\s*)(?:形制公共基座|共用设定|公共基座|原型共用设定|家族共用设定)/;
 const _RE_SHARED_TAIL = /(?:[·•・\-—–_:：\s\/]|^)(?:共用设定|公共基座|形制公共基座|原型共用设定|通用设定)\s*$/;
+const _RE_ORG_LINE = /(?:^|\n)\s*(?:【编制】\s*|编制\s*[：:]\s*)([^\n]+)/;
+const _RE_ORG_BAT = /营\s*([0-9][0-9,]*)/;
+const _RE_ORG_BRIG = /旅\s*([0-9][0-9,]*)/;
+const _RE_ORG_ARMY = /集团军\s*([0-9][0-9,]*)/;
+
+/** 提取条目中的营 / 旅 / 集团军编制人数 */
+function parseOrg(content) {
+  const m = _RE_ORG_LINE.exec(String(content || ''));
+  if (!m) return null;
+  const line = String(m[1] || '');
+  const pick = function (re) {
+    const h = re.exec(line);
+    if (!h) return 0;
+    const n = parseNum(h[1]);
+    return (n && n > 0) ? Math.floor(n) : 0;
+  };
+  const battalion = pick(_RE_ORG_BAT);
+  const brigade = pick(_RE_ORG_BRIG);
+  const army = pick(_RE_ORG_ARMY);
+  if (!battalion && !brigade && !army) return null;
+  return { battalion: battalion, brigade: brigade, army: army };
+}
 
 /** 识别「形制公共基座 / 共用设定」条目并提取所属原型与公共元信息 */
 function parseSharedBaseEntry(content, name) {
@@ -59,6 +81,7 @@ function parseSharedBaseEntry(content, name) {
     body: bm ? clean(bm[1]) : '',
     bg: bgm ? clean(bgm[1]) : '',
     unique: _RE_UNIQUE.test(text),
+    org: parseOrg(text),
   };
 }
 
@@ -309,6 +332,7 @@ function parseUnit(content, entryName, section) {
     sub: typeSub,
     rank,
     unique,
+    org: parseOrg(body),
     price,
     stats,
     power,

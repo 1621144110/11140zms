@@ -488,6 +488,7 @@ function attachSharedBaseEntries(units, sharedCands) {
     if (!u.body && cand.body) u.body = cand.body;
     if (!u.bg && cand.bg) u.bg = cand.bg;
     if (!u.unique && cand.unique) u.unique = true;
+    if (!u.org && cand.org) u.org = cand.org;
   }
 }
 
@@ -519,6 +520,7 @@ function buildIndex(entries, classMap) {
             body: sharedInfo.body,
             bg: sharedInfo.bg,
             unique: sharedInfo.unique,
+            org: sharedInfo.org || null,
           });
           continue;
         }
@@ -563,6 +565,7 @@ function buildIndex(entries, classMap) {
             body: sharedInfo.body,
             bg: sharedInfo.bg,
             unique: sharedInfo.unique,
+            org: sharedInfo.org || null,
           });
           continue;
         }
