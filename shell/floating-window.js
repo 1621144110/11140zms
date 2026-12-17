@@ -1012,7 +1012,7 @@ function bindFab(W, el) {
   });
 }
 
-/* 徽标 = 在役单位数；有编制才显示，避免空账本挂个 0 太吵 */
+/* 徽标 = 已召唤且未死亡的单位种类数（同单位不同形制计不同种类）；有编制才显示 */
 function syncFab() {
   try {
     const W = stWin();
@@ -1028,7 +1028,7 @@ function syncFab() {
       scheduleFabDock(W, el);
     }
     let n = 0;
-    try { n = ((Engine.ledgerQuick ? Engine.ledgerQuick() : Engine.ledger()) || {}).count || 0; } catch (e) { n = 0; }
+    try { const lq = (Engine.ledgerQuick ? Engine.ledgerQuick() : Engine.ledger()) || {}; n = (lq.kindCount != null ? lq.kindCount : lq.count) || 0; } catch (e) { n = 0; }
     el.classList.toggle('zb-has', n > 0);
     const badge = el.querySelector('.zb-fab-badge');
     if (badge) badge.textContent = n > 99 ? '99+' : String(n);
