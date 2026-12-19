@@ -252,13 +252,75 @@ const GUN_SKIN_PRESETS = [
   },
 ];
 
-/* 枪械定制不留日志（v2.9.0 起）：存档里也不再写 log 字段，
-   老存档带过来的 log 读的时候直接忽略，下一次写入就自然掉了。 */
+const GUN_SLOT_MAX = 4;
+const GUN_CARRY_ROLES = [
+  { id: 'main', name: '主手', hint: '主力配枪，双手持握或胸前战术挂带随时出枪。' },
+  { id: 'side', name: '副手', hint: '腰间或腿部快拔枪套，应急或近距突袭时瞬时拔出。' },
+  { id: 'back', name: '背负', hint: '战术背带负于背后，按战况切换使用（远狙 / 破门 / 重压制）。' },
+  { id: 'hidden', name: '暗藏', hint: '藏于风衣内衬、腋下或踝部隐蔽携行，非必要不显露。' },
+];
+
+/* 弹药 × 附魔「战术共鸣」词条：纯规则联动，覆盖全部 10 弹种与 10 附魔。 */
+const GUN_RESONANCES = [
+  { id: 'void_pierce', ammo: 'rsnp', enchant: 'force', name: '虚空穿凿',
+    desc: '超高初速钢钉叠力场贯通，无视常规装甲偏转与厚重掩体，连同灵能护盾一并贯穿。' },
+  { id: 'acid_core', ammo: 'rsnp', enchant: 'acid', name: '蚀骨穿芯',
+    desc: '硬质钢钉带入活体酸蚀符文，在装甲深处与内腔持续溶蚀扩孔。' },
+  { id: 'flesh_rot', ammo: 'rip', enchant: 'poison', name: '血肉溃散',
+    desc: '空腔破片撕裂表皮并瞬时灌注神经毒素，对软目标造成剧痛、失能与大面积溃败。' },
+  { id: 'wither_bloom', ammo: 'rip', enchant: 'necro', name: '枯萎绽放',
+    desc: '预制破片在创口内四散并携黯蚀余烬，令软组织迅速坏死且封死常规战地医疗。' },
+  { id: 'shock_dome', ammo: 'aphe', enchant: 'thunder', name: '内爆震穹',
+    desc: '延时穿甲爆破叠加环形音爆震波，在掩体与载具内腔引爆致命超压冲击。' },
+  { id: 'neural_arc', ammo: 'semp', enchant: 'bolt', name: '过载神经链',
+    desc: '电磁脉冲与蓝白高压电弧共振传导，瞬间瘫痪义体与机械集群并引发连锁短路。' },
+  { id: 'soul_seeker', ammo: 'sap', enchant: 'psychic', name: '猎魂导引',
+    desc: '微导引智能弹道锁死意识波动，绕过物理防御直击中枢引发剧烈恐惧或休克。' },
+  { id: 'melt_inferno', ammo: 'api', enchant: 'fire', name: '熔核炼狱',
+    desc: '钨合金穿甲纵火叠加凝固态以太火，贯穿装甲后引燃内腔并强制打断护盾再生。' },
+  { id: 'scorch_storm', ammo: 'aphei', enchant: 'fire', name: '焦土风暴',
+    desc: '穿爆燃三重毁伤叠以太烈焰，对装甲载具与工事形成毁灭性二次殉爆。' },
+  { id: 'melt_breach', ammo: 'aphei', enchant: 'acid', name: '溶甲爆裂',
+    desc: '穿爆燃破开外壳同时泼洒强酸黏液，持续瓦解重装护甲与掩体结构强度。' },
+  { id: 'blinding_halo', ammo: 'las', enchant: 'radiant', name: '致盲圣辉',
+    desc: '零后坐光速激光叠晨曦烈芒，灼盲视野并彻底破除隐形、光学迷彩与暗影潜行。' },
+  { id: 'thermal_shatter', ammo: 'pls', enchant: 'cold', name: '热胀脆裂',
+    desc: '过热等离子与极寒霜晶瞬间冷热对冲，令厚重装甲急剧脆化崩裂。' },
+  { id: 'annihilate_beam', ammo: 'pbr', enchant: 'force', name: '湮灭射流',
+    desc: '高能粒子束叠纯能量力场冲击，兼具极端贯穿力与无视偏转的毁灭动能。' },
+  { id: 'silent_decay', ammo: 'pbr', enchant: 'necro', name: '寂灭射线',
+    desc: '带电粒子射流裹挟死寂暗晕，沿弹道瓦解生机并留下难以修复的坏死焦痕。' },
+];
+
+/* 枪械定制不留日志（v2.9.0 起）；v2 升级为多槽位枪械栏（上限 4 把），兼容 v1 单枪存档。 */
+function gunSlotDefault(id, equipped, carry) {
+  return {
+    id: id || 'g1',
+    equipped: equipped !== false,
+    carry: carry || '',
+    name: '',
+    cat: '',
+    mode: '',
+    ammo: '',
+    enchant: '',
+    parts: {},
+    grade: '',
+    skin: '',
+    skinDesc: '',
+    skinPreset: '',
+    skins: [],
+    skinAt: 0,
+    builtAt: 0,
+  };
+}
 function gunDefault() {
-  return { v: 1, name: '', cat: '', mode: '', ammo: '', enchant: '', parts: {}, grade: '', skin: '', skinDesc: '', skinPreset: '', skins: [], skinAt: 0, builtAt: 0 };
+  return gunSlotDefault('g1', true, '');
+}
+function gunRootDefault() {
+  return { v: 2, activeId: 'g1', slots: [gunSlotDefault('g1', true, '')] };
 }
 
-/* 三张表都是固定枚举：认不出的 id 一律当没选。 */
+/* 固定枚举查询：认不出的 id 一律当没选。 */
 function gunPickDef(arr, id) {
   const k = clean(id);
   for (let i = 0; i < arr.length; i++) if (arr[i].id === k) return arr[i];
@@ -269,6 +331,15 @@ function gunModeDef(id) { return gunPickDef(GUN_MODES, id); }
 function gunAmmoDef(id) { return gunPickDef(GUN_AMMOS, id); }
 function gunGradeDef(id) { return gunPickDef(GUN_GRADES, id); }
 function gunEnchantDef(id) { return gunPickDef(GUN_ENCHANTS, id); }
+function gunCarryDef(id) { return gunPickDef(GUN_CARRY_ROLES, id); }
+function gunResonanceDef(ammoId, enchantId) {
+  const a = clean(ammoId), e = clean(enchantId);
+  if (!a || !e) return null;
+  for (let i = 0; i < GUN_RESONANCES.length; i++) {
+    if (GUN_RESONANCES[i].ammo === a && GUN_RESONANCES[i].enchant === e) return GUN_RESONANCES[i];
+  }
+  return null;
+}
 /* 配件按组取：group 是 GUN_PARTS 里的一项，id 是它 list 里的一个。
    注意 GUN_PARTS 用的是 key 不是 id，所以这里不能复用 gunPickDef。 */
 function gunPartGroup(key) {
@@ -285,10 +356,7 @@ function gunPartDef(key, id) {
    gunSkinNorm 只管形状（能读出来就算），存档回读走的也是它，所以不能在这儿
    卡太死，否则老存档会被判成坏数据。质检单开一道，只管副模型刚给的那批。      */
 
-/* 名字该是「涂装型号」，不是一句话。带句读、引号、换行的一律不是名字。
-   中英文标点都算：模型爱用哪套用哪套，别漏。 */
 const GUN_SKIN_PROSE = /[。！？；，、：""''「」『』《》〈〉…（）()\[\]【】\n\r"'！?;:,.]/;
-/* 模型偶尔会把「玩家要的是……需要做成四种……」这种分析当成第一条交上来。 */
 const GUN_SKIN_TALK = /^(?:玩家|用户|要求|需要|这(?:是|里|把|个)|下面|以下|好的|好的[，,]|首先|根据|为了让|我要|我们|风格(?:是|需要))/;
 function gunSkinBadName(name) {
   const s = clean(name);
@@ -297,13 +365,11 @@ function gunSkinBadName(name) {
   if (GUN_SKIN_TALK.test(s)) return true;
   return false;
 }
-/* 外观描写要成句：太短的多半是把挂件清单当描述了（「消音器、并联弹匣、握把等。」）。 */
 function gunSkinBadLook(look) {
   const s = clean(look);
   if (s.length < 24) return true;
   return false;
 }
-/* 一条皮肤够不够格。够格返回 null，不够格返回一句人话，方便拼进报错。 */
 function gunSkinWhy(o) {
   if (!o) return '读不出来';
   if (gunSkinBadName(o.name)) return '名字不像涂装型号（「' + String(o.name || '').slice(0, 16) + '」）';
@@ -311,8 +377,6 @@ function gunSkinWhy(o) {
   return null;
 }
 
-/* 皮肤是六个格子拼出来的：名称 / 风格标签 / 外观描写 / 换弹检视 / 开火枪口 / 风味文本。
-   老存档（v2.9.2 及之前）只有 name + desc，desc 那时就是外观描写，读进来落到 look 上。 */
 function gunSkinNorm(src) {
   if (!src || typeof src !== 'object') return null;
   const name = clean(src.name).slice(0, 24);
@@ -328,10 +392,8 @@ function gunSkinNorm(src) {
   return o;
 }
 
-/* 预设的 desc 用同一套拼法生成，这样面板提示、成文、摘要都不用为它单开一条路。 */
 GUN_SKIN_PRESETS.forEach(function (p) { p.desc = gunSkinDesc(p); });
 
-/* 六个格子拼成一段话：摘要、成文、「当前涂装」提示都读这一段。 */
 function gunSkinDesc(o) {
   const bits = [];
   if (o.tag) bits.push('［' + o.tag + '］');
@@ -342,8 +404,6 @@ function gunSkinDesc(o) {
   return bits.join(' ');
 }
 
-/* 模型没走 JSON、直接照抄了提示词里那套 markdown 时，从正文里把四段抠出来。
-   认的写法：### 选项 1：【名字】 / 选项 1：名字 / ## 【名字】，下面跟着那四行。 */
 function gunSkinFromMarkdown(raw) {
   const txt = String(raw || '').replace(/\r\n?/g, '\n');
   let blocks = txt.split(/\n(?=[ \t]*#{1,6}[ \t]*(?:选项|Option))/i);
@@ -372,7 +432,6 @@ function gunSkinFromMarkdown(raw) {
   return out;
 }
 
-/* 先按 JSON 收，收不到再按 markdown 抠。两条路都能走通，模型写哪种都不白跑一趟。 */
 function gunSkinParse(raw) {
   const txt = String(raw || '');
   let arr = [];
@@ -386,10 +445,14 @@ function gunSkinParse(raw) {
   return gunSkinFromMarkdown(txt);
 }
 
-function gunRead() {
-  const g = gunDefault();
-  const raw = getVar('chat', VAR_GUN);
+/* 规范化单把枪槽位对象（v1 单枪与 v2 槽位共用）。 */
+function gunSlotNorm(raw, fallbackId) {
+  const g = gunSlotDefault(fallbackId || 'g1', true, '');
   if (!raw || typeof raw !== 'object') return g;
+  const rid = clean(raw.id);
+  if (rid) g.id = rid.slice(0, 16);
+  g.equipped = raw.equipped === undefined ? true : !!raw.equipped;
+  const cr = gunCarryDef(raw.carry); if (cr) g.carry = cr.id;
   g.name = clean(raw.name).slice(0, GUN_NAME_MAX);
   const c = gunCatDef(raw.cat); if (c) g.cat = c.id;
   const m = gunModeDef(raw.mode); if (m) g.mode = m.id;
@@ -412,17 +475,12 @@ function gunRead() {
     if (o) g.skins.push(o);
   });
   if (!g.skins.length) { g.skin = ''; g.skinDesc = ''; }
-  /* 选中的那张如果还在，说明文字以它为准重算一遍：
-     这样老存档（只有 name + desc 的皮肤）读上来也会补成新的那段拼法。 */
   else {
     let sel = null;
     g.skins.forEach(function (x) { if (x.name === g.skin) sel = x; });
     if (sel) g.skinDesc = sel.desc;
     else { g.skin = ''; g.skinDesc = ''; }
   }
-  /* 预设与摇出来的那四张互不相干：预设自己就是一张完整的六格，
-     选中时把名字与说明按预设重写一遍，撤掉时退回没上漆的样子。
-     认不出的 id（存档来自更老的版本、或者手改坏了）当没选。 */
   if (g.skinPreset) {
     const p = gunSkinPresetDef(g.skinPreset);
     if (p) { g.skin = p.name; g.skinDesc = p.desc; }
@@ -433,7 +491,95 @@ function gunRead() {
   return g;
 }
 
-function gunWrite(g) { setVar('chat', VAR_GUN, g); }
+function gunNextId(slots) {
+  const used = {};
+  (slots || []).forEach(function (s) { if (s && s.id) used[s.id] = 1; });
+  for (let n = 1; n <= 99; n++) {
+    const id = 'g' + n;
+    if (!used[id]) return id;
+  }
+  return 'g' + Date.now();
+}
+
+function gunRootRead() {
+  const raw = getVar('chat', VAR_GUN);
+  if (!raw || typeof raw !== 'object') return gunRootDefault();
+  /* v2 多槽位结构 */
+  if (Array.isArray(raw.slots)) {
+    const slots = [];
+    const seen = {};
+    raw.slots.forEach(function (item, idx) {
+      if (slots.length >= GUN_SLOT_MAX) return;
+      const s = gunSlotNorm(item, 'g' + (idx + 1));
+      if (seen[s.id]) s.id = gunNextId(slots);
+      seen[s.id] = 1;
+      slots.push(s);
+    });
+    if (!slots.length) slots.push(gunSlotDefault('g1', true, ''));
+    const aid = clean(raw.activeId);
+    const activeOk = slots.some(function (s) { return s.id === aid; });
+    return { v: 2, activeId: activeOk ? aid : slots[0].id, slots: slots };
+  }
+  /* v1 单枪无损迁移 -> 落入 1 号槽位并设为已装备 */
+  const migrated = gunSlotNorm(raw, 'g1');
+  migrated.id = 'g1';
+  migrated.equipped = true;
+  return { v: 2, activeId: 'g1', slots: [migrated] };
+}
+
+function gunRootWrite(root) {
+  setVar('chat', VAR_GUN, root);
+}
+
+function gunFindSlot(root, id) {
+  const k = clean(id);
+  const slots = (root && Array.isArray(root.slots)) ? root.slots : [];
+  if (k) {
+    for (let i = 0; i < slots.length; i++) if (slots[i].id === k) return slots[i];
+  }
+  return null;
+}
+
+function gunActiveSlot(root) {
+  const r = root || gunRootRead();
+  return gunFindSlot(r, r.activeId) || r.slots[0];
+}
+
+/* 兼容旧调用：返回当前激活槽位；按 ID 查询请用 gunReadById。 */
+function gunRead() {
+  return gunActiveSlot(gunRootRead());
+}
+
+function gunReadById(id) {
+  const r = gunRootRead();
+  return gunFindSlot(r, id);
+}
+
+/* 返回所有已配齐的枪械，供自定义单位下拉选枪使用。 */
+function gunListReady() {
+  const r = gunRootRead();
+  const out = [];
+  r.slots.forEach(function (g, idx) {
+    if (!gunReady(g)) return;
+    const cat = gunCatDef(g.cat), mode = gunModeDef(g.mode), ammo = gunAmmoDef(g.ammo);
+    const cr = gunCarryDef(g.carry), res = gunResonanceDef(g.ammo, g.enchant);
+    out.push({
+      id: g.id,
+      idx: idx + 1,
+      name: g.name,
+      cat: cat ? cat.id : '',
+      catName: cat ? cat.name : '',
+      modeName: mode ? mode.name : '',
+      ammoCode: ammo ? ammo.code : '',
+      ammoName: ammo ? ammo.name : '',
+      carry: cr ? cr.id : '',
+      carryName: cr ? cr.name : '',
+      equipped: !!g.equipped,
+      resonanceName: res ? res.name : '',
+    });
+  });
+  return out;
+}
 
 /* 四项都选齐了才算配置完成。 */
 function gunReady(g) {
@@ -450,7 +596,6 @@ function gunWhy(g) {
   return '待补全必要参数：' + miss.join('、') + '。';
 }
 
-/* 把选中的配件拼成一句：「消音器 / 抑制器、加长弹匣、6-36× 高倍可变瞄准镜」。 */
 function gunPartLine(g) {
   const out = [];
   GUN_PARTS.forEach(function (p) {
@@ -459,7 +604,7 @@ function gunPartLine(g) {
   });
   return out.join('、');
 }
-/* 只有配件没有主配置时也要能说清，所以单独给一段。 */
+
 function gunPartList(g) {
   const out = [];
   GUN_PARTS.forEach(function (p) {
@@ -470,9 +615,52 @@ function gunPartList(g) {
 }
 
 function gunState() {
-  const g = gunRead();
-  const cat = gunCatDef(g.cat), mode = gunModeDef(g.mode), ammo = gunAmmoDef(g.ammo), en = gunEnchantDef(g.enchant);
+  const root = gunRootRead();
+  const g = gunActiveSlot(root);
+  const cat = gunCatDef(g.cat), mode = gunModeDef(g.mode), ammo = gunAmmoDef(g.ammo);
+  const en = gunEnchantDef(g.enchant), cr = gunCarryDef(g.carry);
+  const res = gunResonanceDef(g.ammo, g.enchant);
+  let equippedCount = 0;
+  let readyEquippedCount = 0;
+  const slots = root.slots.map(function (s, idx) {
+    const sc = gunCatDef(s.cat), sm = gunModeDef(s.mode), sa = gunAmmoDef(s.ammo);
+    const sg = gunGradeDef(s.grade), scr = gunCarryDef(s.carry);
+    const sr = gunResonanceDef(s.ammo, s.enchant);
+    const ready = gunReady(s);
+    if (s.equipped) {
+      equippedCount += 1;
+      if (ready) readyEquippedCount += 1;
+    }
+    return {
+      id: s.id,
+      idx: idx + 1,
+      name: s.name,
+      cat: sc ? sc.id : '',
+      catName: sc ? sc.name : '',
+      modeName: sm ? sm.name : '',
+      ammoCode: sa ? sa.code : '',
+      gradeName: sg ? sg.name : '',
+      carry: scr ? scr.id : '',
+      carryName: scr ? scr.name : '',
+      equipped: !!s.equipped,
+      ready: ready,
+      active: s.id === root.activeId,
+      resonanceName: sr ? sr.name : '',
+    };
+  });
   const out = {
+    v: 2,
+    activeId: root.activeId,
+    slotMax: GUN_SLOT_MAX,
+    equippedCount: equippedCount,
+    readyEquippedCount: readyEquippedCount,
+    slots: slots,
+    equipped: !!g.equipped,
+    carry: cr ? cr.id : '',
+    carryName: cr ? cr.name : '',
+    carryHint: cr ? cr.hint : '',
+    carryRoles: GUN_CARRY_ROLES.map(function (x) { return { id: x.id, name: x.name, hint: x.hint, on: x.id === g.carry }; }),
+    resonance: res ? { id: res.id, name: res.name, desc: res.desc } : null,
     on: gunReady(g),
     name: g.name,
     cat: cat ? cat.id : '',
@@ -540,9 +728,110 @@ function gunState() {
   out.why = out.on ? '' : gunWhy(g);
   return out;
 }
+
+/* 槽位管理：切换 / 新增 / 复制 / 删除 / 装备开关 */
+function gunSelect(id) {
+  const root = gunRootRead();
+  const hit = gunFindSlot(root, id);
+  if (!hit) return { ok: false, msg: '未找到指定枪械槽位。' };
+  root.activeId = hit.id;
+  gunRootWrite(root);
+  return { ok: true, id: hit.id, state: gunState() };
+}
+
+function gunNew() {
+  const root = gunRootRead();
+  if (root.slots.length >= GUN_SLOT_MAX) {
+    return { ok: false, msg: '枪械栏最多容纳 ' + GUN_SLOT_MAX + ' 把枪械。' };
+  }
+  const nid = gunNextId(root.slots);
+  const slot = gunSlotDefault(nid, true, '');
+  root.slots.push(slot);
+  root.activeId = nid;
+  gunRootWrite(root);
+  return { ok: true, id: nid, state: gunState() };
+}
+
+function gunCopy(id) {
+  const root = gunRootRead();
+  if (root.slots.length >= GUN_SLOT_MAX) {
+    return { ok: false, msg: '枪械栏已满（最多 ' + GUN_SLOT_MAX + ' 把），无法复制。' };
+  }
+  const src = gunFindSlot(root, id) || gunActiveSlot(root);
+  const nid = gunNextId(root.slots);
+  const clone = gunSlotNorm(JSON.parse(JSON.stringify(src)), nid);
+  clone.id = nid;
+  clone.equipped = true;
+  if (clone.name) {
+    const base = clone.name.replace(/\s*\d+$/, '').trim();
+    clone.name = (base + ' 2').slice(0, GUN_NAME_MAX);
+  }
+  root.slots.push(clone);
+  root.activeId = nid;
+  gunRootWrite(root);
+  return { ok: true, id: nid, state: gunState() };
+}
+
+function gunDel(id) {
+  const root = gunRootRead();
+  if (root.slots.length <= 1) {
+    return { ok: false, msg: '至少保留 1 个枪械槽位；如需清空请点「拆解归零」。' };
+  }
+  const target = gunFindSlot(root, id) || gunActiveSlot(root);
+  const idx = root.slots.indexOf(target);
+  if (idx < 0) return { ok: false, msg: '未找到指定枪械槽位。' };
+  root.slots.splice(idx, 1);
+  if (root.activeId === target.id) {
+    const next = root.slots[Math.min(idx, root.slots.length - 1)];
+    root.activeId = next.id;
+  }
+  gunRootWrite(root);
+  return { ok: true, state: gunState() };
+}
+
+function gunToggleEquip(id, want) {
+  const root = gunRootRead();
+  const target = gunFindSlot(root, id) || gunActiveSlot(root);
+  if (!target) return { ok: false, msg: '未找到指定枪械槽位。' };
+  target.equipped = (typeof want === 'boolean') ? want : !target.equipped;
+  gunRootWrite(root);
+  return { ok: true, id: target.id, equipped: target.equipped, state: gunState() };
+}
+
+function gunRandPick(arr) {
+  if (!arr || !arr.length) return null;
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+/* 纯随机补全当前枪械栏未选定项：已选定的不动，且枪名与内置涂装预设不参与随机。 */
+function gunRandom() {
+  const root = gunRootRead();
+  const g = gunActiveSlot(root);
+  let changed = 0;
+  if (!gunCatDef(g.cat)) { const x = gunRandPick(GUN_CATS); if (x) { g.cat = x.id; changed += 1; } }
+  if (!gunModeDef(g.mode)) { const x = gunRandPick(GUN_MODES); if (x) { g.mode = x.id; changed += 1; } }
+  if (!gunGradeDef(g.grade)) { const x = gunRandPick(GUN_GRADES); if (x) { g.grade = x.id; changed += 1; } }
+  if (!gunCarryDef(g.carry)) { const x = gunRandPick(GUN_CARRY_ROLES); if (x) { g.carry = x.id; changed += 1; } }
+  if (!gunAmmoDef(g.ammo)) { const x = gunRandPick(GUN_AMMOS); if (x) { g.ammo = x.id; changed += 1; } }
+  if (!gunEnchantDef(g.enchant)) { const x = gunRandPick(GUN_ENCHANTS); if (x) { g.enchant = x.id; changed += 1; } }
+  GUN_PARTS.forEach(function (p) {
+    if (!gunPartDef(p.key, g.parts[p.key])) {
+      const x = gunRandPick(p.list);
+      if (x) { g.parts[p.key] = x.id; changed += 1; }
+    }
+  });
+  if (!changed) {
+    return { ok: true, changed: 0, msg: '当前枪械栏各项均已选定，未作改动。', state: gunState() };
+  }
+  if (gunReady(g) && !g.builtAt) g.builtAt = Date.now();
+  gunRootWrite(root);
+  return { ok: true, changed: changed, state: gunState() };
+}
+
 /* 改哪一项就传哪一项；name 传空串等于清掉名字。 */
 function gunSet(patch) {
-  const g = gunRead();
+  const root = gunRootRead();
+  const g = gunActiveSlot(root);
   const o = patch && typeof patch === 'object' ? patch : {};
   if (Object.prototype.hasOwnProperty.call(o, 'name')) {
     g.name = clean(o.name).slice(0, GUN_NAME_MAX);
@@ -563,6 +852,13 @@ function gunSet(patch) {
     const en = gunEnchantDef(o.enchant);
     g.enchant = en ? en.id : '';
   }
+  if (Object.prototype.hasOwnProperty.call(o, 'carry')) {
+    const cr = gunCarryDef(o.carry);
+    g.carry = cr ? cr.id : '';
+  }
+  if (Object.prototype.hasOwnProperty.call(o, 'equipped')) {
+    g.equipped = !!o.equipped;
+  }
   if (Object.prototype.hasOwnProperty.call(o, 'part')) {
     const src = (o.part && typeof o.part === 'object') ? o.part : {};
     const grp = gunPartGroup(src.key);
@@ -577,17 +873,14 @@ function gunSet(patch) {
     g.grade = gd ? gd.id : '';
   }
   if (gunReady(g) && !g.builtAt) g.builtAt = Date.now();
-  gunWrite(g);
+  gunRootWrite(root);
   return { ok: true, state: gunState() };
 }
 
-/* 预设按 id 取：认不出的 id 一律当没选，跟三张固定枚举一个脾气。 */
 function gunSkinPresetDef(id) {
   return gunPickDef(GUN_SKIN_PRESETS, id);
 }
 
-/* 当前上漆的那一张。预设优先——两处都写了名字时会冲突，
-   而预设是玩家刚刚亲手点的，比摇出来的那四张更该作数。 */
 function gunSkinCur(g) {
   let hit = null;
   if (g && g.skinPreset) hit = gunSkinPresetDef(g.skinPreset);
@@ -596,9 +889,9 @@ function gunSkinCur(g) {
   return hit;
 }
 
-/* 从副模型给的四种里挑一种存下来。挑摇出来的那张就等于撤掉预设。 */
 function gunSkinPick(name) {
-  const g = gunRead();
+  const root = gunRootRead();
+  const g = gunActiveSlot(root);
   const k = clean(name);
   let hit = null;
   g.skins.forEach(function (x) { if (x.name === k) hit = x; });
@@ -606,20 +899,20 @@ function gunSkinPick(name) {
   g.skinPreset = '';
   g.skin = hit.name;
   g.skinDesc = hit.desc;
-  gunWrite(g);
+  gunRootWrite(root);
   return { ok: true, state: gunState() };
 }
 
-/* 套上一个预设 / 传空串撤掉。预设不占那四张的位置，随时能来回换。 */
 function gunSkinPreset(id) {
-  const g = gunRead();
+  const root = gunRootRead();
+  const g = gunActiveSlot(root);
   const k = clean(id);
   if (!k) {
     if (!g.skinPreset) return { ok: true, state: gunState() };
     g.skinPreset = '';
     g.skin = '';
     g.skinDesc = '';
-    gunWrite(g);
+    gunRootWrite(root);
     return { ok: true, state: gunState() };
   }
   const p = gunSkinPresetDef(k);
@@ -627,7 +920,7 @@ function gunSkinPreset(id) {
   g.skinPreset = p.id;
   g.skin = p.name;
   g.skinDesc = p.desc;
-  gunWrite(g);
+  gunRootWrite(root);
   return { ok: true, name: p.name, state: gunState() };
 }
 
@@ -689,15 +982,15 @@ function gunSkinPrompt(g) {
   return lines.join('\n');
 }
 
-function gunSkinText(req, cfg) {
+function gunSkinText(req, cfg, g) {
   const lines = [];
-  const g = gunRead();
+  const cur = g || gunRead();
   lines.push('【玩家对皮肤的要求】');
   lines.push(clean(req) ? clean(req).slice(0, 600) : '（没写具体要求，按这把枪的配置和下面的剧情自己发挥。）');
   lines.push('');
   lines.push('【已有的涂装】');
-  if (!g.skins.length) lines.push('- 还没有。');
-  else g.skins.forEach(function (x) { lines.push('- ' + x.name + '：' + x.desc); });
+  if (!cur.skins.length) lines.push('- 还没有。');
+  else cur.skins.forEach(function (x) { lines.push('- ' + x.name + '：' + x.desc); });
   lines.push('');
   lines.push('【最近剧情】');
   let slice = [];
@@ -712,9 +1005,11 @@ async function gunSkinGen(req) {
   if (!cfg.enabled) return { ok: false, msg: '副模型接口未启用：请先于「系统 → 模型同步」页面开启并配置接口。' };
   const guard = aiTransportReady(cfg);
   if (guard) return { ok: false, msg: guard };
-  const g = gunRead();
-  const sys = gunSkinPrompt(g);
-  const user = gunSkinText(req, cfg);
+  const initRoot = gunRootRead();
+  const targetId = initRoot.activeId;
+  const g0 = gunActiveSlot(initRoot);
+  const sys = gunSkinPrompt(g0);
+  const user = gunSkinText(req, cfg, g0);
   let raw = '';
   try {
     raw = cfg.transport === 'st'
@@ -723,7 +1018,6 @@ async function gunSkinGen(req) {
   } catch (e) {
     return { ok: false, msg: String(e && e.message ? e.message : e) };
   }
-  /* 六个格子 × 四项，比老版只有 name + desc 长得多：JSON 收不到就回头按 markdown 抠。 */
   const arr = gunSkinParse(raw);
   const skins = [];
   const seen = {};
@@ -733,22 +1027,18 @@ async function gunSkinGen(req) {
     const o = gunSkinNorm(src);
     if (!o) { rejects.push('读不出来'); return; }
     if (seen[o.name]) return;
-    /* 模型常把「玩家要的是……需要做成四种……」这类分析当第一条交上来，
-       名字带着句读、外观只是一串零件名——这种不能收，收了卡片就变成一段话。 */
     const why = gunSkinWhy(o);
     if (why) { rejects.push(why); return; }
     seen[o.name] = 1;
     skins.push(o);
   });
   if (!skins.length) {
-    /* 一条合格的都没有时，把被退掉的原因挑一条说给玩家听，
-       总比一句「再点一次」强：他知道是模型乱写，不是自己点错了。 */
     const tip = rejects.length ? '（异常原因：' + rejects[0] + '）' : '';
     return { ok: false, msg: '副模型本次未能生成有效涂装方案，请重试。' + tip };
   }
   const dropped = rejects.length;
-  /* 预设上着漆的时候重新摇一批，不该把预设顶掉：
-     摇出来的是备选，玩家没点就不算数。 */
+  const root = gunRootRead();
+  const g = gunFindSlot(root, targetId) || gunActiveSlot(root);
   const keep = g.skinPreset ? '' : g.skin;
   g.skins = skins;
   g.skinAt = Date.now();
@@ -761,28 +1051,38 @@ async function gunSkinGen(req) {
     if (still) { g.skin = still.name; g.skinDesc = still.desc; }
     else { g.skin = ''; g.skinDesc = ''; }
   }
-  gunWrite(g);
+  gunRootWrite(root);
   return { ok: true, added: skins.length, dropped: dropped, state: gunState() };
 }
 
+/* 拆解归零：只清空当前槽位，保留槽位 ID 与装备开关状态。 */
 function gunReset() {
-  const g = gunDefault();
-  gunWrite(g);
+  const root = gunRootRead();
+  const cur = gunActiveSlot(root);
+  const idx = root.slots.indexOf(cur);
+  const blank = gunSlotDefault(cur.id, cur.equipped, '');
+  if (idx >= 0) root.slots[idx] = blank;
+  gunRootWrite(root);
   return { ok: true, state: gunState() };
 }
 
-/* 只在配置齐了之后给一段能让主模型演的文字。 */
-function gunNarrate() {
-  const g = gunRead();
+/* 单把枪的演出文案 */
+function gunNarrateOne(g) {
   if (!gunReady(g)) return '';
   const cat = gunCatDef(g.cat), mode = gunModeDef(g.mode), ammo = gunAmmoDef(g.ammo);
+  const cr = gunCarryDef(g.carry);
   const bits = [];
-  bits.push('我取出「' + g.name + '」——一把' + cat.name + '，' + mode.name + '。');
+  const lead = cr ? ('我从' + cr.name + '位取出「' + g.name + '」') : ('我取出「' + g.name + '」');
+  bits.push(lead + '——一把' + cat.name + '，' + mode.name + '。');
   bits.push('弹膛里上的是 ' + ammo.code + '（' + ammo.name + '）：' + ammo.desc);
   const en = gunEnchantDef(g.enchant);
   if (en) {
     bits.push('弹头压着一道附魔——' + en.name + '（' + en.en + '）：' + en.look + '，' + en.lookDesc + '。');
     bits.push('· ' + en.mech + '：' + en.mechDesc);
+  }
+  const res = gunResonanceDef(g.ammo, g.enchant);
+  if (res) {
+    bits.push('· 战术共鸣【' + res.name + '】：' + res.desc);
   }
   const gd = gunGradeDef(g.grade);
   if (gd) bits.push('评级 ' + gd.name + '——' + gd.hint + '。');
@@ -806,18 +1106,31 @@ function gunNarrate() {
   return bits.join('\n');
 }
 
-function briefGunPart() {
-  let g = null;
-  try { g = gunRead(); } catch (e) { return []; }
-  if (!gunReady(g)) return [];
+function gunNarrate(allEquipped) {
+  if (allEquipped) {
+    const root = gunRootRead();
+    const list = root.slots.filter(function (s) { return s.equipped && gunReady(s); });
+    if (!list.length) return '';
+    return list.map(gunNarrateOne).join('\n\n');
+  }
+  return gunNarrateOne(gunRead());
+}
+
+function briefGunOneLines(g, headPrefix) {
   const cat = gunCatDef(g.cat), mode = gunModeDef(g.mode), ammo = gunAmmoDef(g.ammo);
+  const cr = gunCarryDef(g.carry);
   const out = [];
-  out.push('【专属枪械】「' + g.name + '」· ' + cat.name + ' · ' + mode.name);
+  let head = (headPrefix || '【专属枪械】') + '「' + g.name + '」';
+  if (cr) head += '[' + cr.name + ']';
+  head += ' · ' + cat.name + ' · ' + mode.name;
   const gd = gunGradeDef(g.grade);
-  if (gd) out[0] += ' · ' + gd.name;
+  if (gd) head += ' · ' + gd.name;
+  out.push(head);
   out.push('- 弹种：' + ammo.code + ' ' + ammo.name + '（' + ammo.desc + '）');
   const en = gunEnchantDef(g.enchant);
   if (en) out.push('- 附魔：' + en.name + '（' + en.en + '）· ' + en.look + '——' + en.mech + '：' + en.mechDesc);
+  const res = gunResonanceDef(g.ammo, g.enchant);
+  if (res) out.push('- 战术共鸣：【' + res.name + '】' + res.desc);
   const parts = gunPartList(g);
   if (parts.length) out.push('- 配件：' + parts.map(function (x) { return x.name; }).join('、'));
   if (g.skin) {
@@ -827,15 +1140,33 @@ function briefGunPart() {
     if (sk && sk.muzzle) out.push('  · 开火/枪口：' + sk.muzzle);
     if (sk && sk.flavor) out.push('  · 铭文：' + sk.flavor);
   }
-  return [out.join('\n')];
+  return out;
+}
+
+function briefGunPart() {
+  let root = null;
+  try { root = gunRootRead(); } catch (e) { return []; }
+  const equipped = root.slots.filter(function (s) { return s.equipped && gunReady(s); });
+  if (!equipped.length) return [];
+  if (equipped.length === 1) {
+    return [briefGunOneLines(equipped[0], '【专属枪械】').join('\n')];
+  }
+  const lines = ['【随身枪械】已装备 ' + equipped.length + ' 把'];
+  equipped.forEach(function (g, i) {
+    briefGunOneLines(g, (i + 1) + '. ').forEach(function (ln) { lines.push(ln); });
+  });
+  return [lines.join('\n')];
 }
 
 const gunApi = {
   state: gunState,
+  listReady: gunListReady,
   cats: function () { return GUN_CATS.map(function (x) { return { id: x.id, name: x.name, hint: x.hint }; }); },
   modes: function () { return GUN_MODES.map(function (x) { return { id: x.id, name: x.name, hint: x.hint }; }); },
   ammos: function () { return GUN_AMMOS.map(function (x) { return { id: x.id, code: x.code, name: x.name, desc: x.desc }; }); },
   grades: function () { return GUN_GRADES.map(function (x) { return { id: x.id, name: x.name, hint: x.hint }; }); },
+  carryRoles: function () { return GUN_CARRY_ROLES.map(function (x) { return { id: x.id, name: x.name, hint: x.hint }; }); },
+  resonances: function () { return GUN_RESONANCES.map(function (x) { return { id: x.id, ammo: x.ammo, enchant: x.enchant, name: x.name, desc: x.desc }; }); },
   parts: function () {
     return GUN_PARTS.map(function (p) {
       return { key: p.key, name: p.name, hint: p.hint, list: p.list.map(function (x) { return { id: x.id, name: x.name, desc: x.desc }; }) };
@@ -846,6 +1177,12 @@ const gunApi = {
       return { id: x.id, name: x.name, en: x.en, look: x.look, lookDesc: x.lookDesc, mech: x.mech, mechDesc: x.mechDesc };
     });
   },
+  select: gunSelect,
+  newSlot: gunNew,
+  copySlot: gunCopy,
+  delSlot: gunDel,
+  toggleEquip: gunToggleEquip,
+  random: gunRandom,
   set: gunSet,
   skin: gunSkinGen,
   skinPick: gunSkinPick,
