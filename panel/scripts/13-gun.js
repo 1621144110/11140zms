@@ -1,7 +1,33 @@
 /* ---------- 枪械定制 ---------- */
 function gunSafe(){
   try{ var s = ZB.gun.state(); if(s) return s; }catch(e){ swallow('user', '用户操作', e); }
-  return { on:false, name:'', cat:'', catName:'', mode:'', modeName:'', grade:'', gradeName:'', grades:[], ammo:'', ammoName:'', ammoCode:'', ammoDesc:'', skin:'', skinDesc:'', skins:[], cats:[], modes:[], ammos:[], why:'' };
+  return { activeId:'', slotMax:4, equippedCount:0, readyEquippedCount:0, slots:[], equipped:true, carry:'', carryName:'', carryHint:'', carryRoles:[], resonance:null, on:false, name:'', cat:'', catName:'', mode:'', modeName:'', grade:'', gradeName:'', grades:[], ammo:'', ammoName:'', ammoCode:'', ammoDesc:'', skin:'', skinDesc:'', skins:[], cats:[], modes:[], ammos:[], why:'' };
+}
+function gunSlotsHtml(s){
+  var h = '';
+  (s.slots || []).forEach(function(slot){
+    var cls = 'gslot' + (slot.active ? ' on' : '') + (slot.equipped ? '' : ' stowed');
+    var label = slot.name || ('槽位 ' + slot.idx);
+    var meta = [slot.carryName, slot.catName].filter(Boolean).join('·');
+    h += '<div class="' + cls + '" data-gslot="' + esc(slot.id) + '" role="button" tabindex="0">';
+    h += '<button type="button" class="gslot-eq' + (slot.equipped ? ' eq' : '') + '" data-geq="' + esc(slot.id) + '"'
+      + ' aria-label="' + (slot.equipped ? '装备中，点击收纳' : '已收纳，点击装备') + '"'
+      + ' title="' + (slot.equipped ? '装备中（点击收纳）' : '已收纳（点击装备）') + '"></button>';
+    h += '<span class="gslot-n">' + esc(label) + '</span>';
+    if(meta) h += '<span class="gslot-meta">' + esc(meta) + '</span>';
+    h += '</div>';
+  });
+  return h;
+}
+function gunResHtml(res){
+  if(!res) return '';
+  return '<div class="gun-res-hd"><b>战术共鸣 · ' + esc(res.name) + '</b></div>'
+    + '<div class="gun-res-desc">' + esc(res.desc) + '</div>';
+}
+function gunRefreshAll(){
+  renderGun();
+  renderBrief();
+  if(typeof renderUnits === 'function') renderUnits();
 }
 function gunFillSel(id, rows, cur, head){
   var el = $(id);
@@ -271,6 +297,21 @@ function gunFigHtml(s){
 }
 function renderGun(){
   var s = gunSafe();
+  var slots = s.slots || [];
+  var maxSlots = s.slotMax || 4;
+  if($('gun-slots')){
+    var ssig = slots.map(function(x){
+      return x.id + ':' + (x.active ? 1 : 0) + ':' + (x.equipped ? 1 : 0) + ':' + (x.name || '') + ':' + (x.carryName || '') + ':' + (x.catName || '');
+    }).join('|');
+    if($('gun-slots').getAttribute('data-sig') !== ssig){
+      $('gun-slots').innerHTML = gunSlotsHtml(s);
+      $('gun-slots').setAttribute('data-sig', ssig);
+    }
+  }
+  if($('gun-slot-cnt')) $('gun-slot-cnt').textContent = slots.length + ' / ' + maxSlots + ' · 装备 ' + (s.equippedCount || 0);
+  if($('btn-gun-new')) $('btn-gun-new').disabled = slots.length >= maxSlots;
+  if($('btn-gun-copy')) $('btn-gun-copy').disabled = slots.length >= maxSlots;
+  if($('btn-gun-del')) $('btn-gun-del').disabled = slots.length <= 1;
   var nm = $('gun-name');
   if(nm && document.activeElement !== nm) nm.value = s.name || '';
   var fig = $('gun-fig-box');
@@ -286,30 +327,44 @@ function renderGun(){
   gunFillSel('gun-cat', s.cats, s.cat, '（请选择种类）');
   gunFillSel('gun-mode', s.modes, s.mode, '（请选择模式）');
   gunFillSel('gun-grade', s.grades, s.grade, '（未评级）');
+  gunFillSel('gun-carry', s.carryRoles, s.carry, '（未定携带位）');
   gunFillSel('gun-ammo', s.ammos.map(function(x){ return { id:x.id, name: x.code + ' ' + x.name }; }), s.ammo, '（请选择弹种）');
-  /* 参数表七格：填了才亮主色，空着挂 .ph 走暗灰（v3.14.5） */
+  /* 参数表九格（3 行 × 4 列对称排版）：填了才亮主色，空着挂 .ph 走暗灰 */
   var setv = function(id, txt){
     var e = $(id); if(!e) return;
     txt = txt || '—'; e.textContent = txt;
     if(txt === '—') e.classList.add('ph'); else e.classList.remove('ph');
   };
   setv('gun-name-v', s.name);
+  setv('gun-carry-v', s.carryName);
   setv('gun-cat-v', s.catName);
   setv('gun-mode-v', s.modeName);
   setv('gun-grade-v', s.gradeName);
   setv('gun-ammo-v', s.ammoName ? (s.ammoCode + ' ' + s.ammoName) : '');
   setv('gun-ench-v', s.enchantName ? (s.enchantName + ' ' + (s.enchantEn || '')) : '');
   setv('gun-skin-v', s.skin);
+  setv('gun-res-v', s.resonance ? s.resonance.name : '');
+  var resHtml = gunResHtml(s.resonance);
+  ['gun-res-card', 'gun-ammo-res'].forEach(function(rid){
+    var el = $(rid);
+    if(!el) return;
+    el.innerHTML = resHtml;
+    el.style.display = resHtml ? '' : 'none';
+  });
   noteSet('gun-tip', s.on
-    ? '当前配置已就绪：<strong>' + esc(s.name) + '</strong> · ' + esc(s.catName) + ' · ' + esc(s.modeName)
-      + ' · 配装弹药 ' + esc(s.ammoCode) + '。'
+    ? '当前配置已就绪：<strong>' + esc(s.name) + '</strong>'
+      + (s.carryName ? (' [' + esc(s.carryName) + ']') : '')
+      + ' · ' + esc(s.catName) + ' · ' + esc(s.modeName)
+      + ' · 配装弹药 ' + esc(s.ammoCode)
+      + (s.equipped ? '（随身装备中）' : '（已收纳，点击槽位圆点可装备）')
     : esc(s.why || ''));
   if($('gun-body-tip')){
     var segs = [];
     if(s.catName) segs.push('<strong>' + esc(s.catName) + '</strong>　' + esc(s.catHint || ''));
     if(s.modeName) segs.push('<strong>' + esc(s.modeName) + '</strong>　' + esc(s.modeHint || ''));
     if(s.gradeName) segs.push('<strong>' + esc(s.gradeName) + '</strong>　' + esc(s.gradeHint || ''));
-    noteSet('gun-body-tip', segs.join('<br>')); 
+    if(s.carryName) segs.push('<strong>' + esc(s.carryName) + '</strong>　' + esc(s.carryHint || ''));
+    noteSet('gun-body-tip', segs.join('<br>'));
   }
   if($('gun-ammo-desc')){
     noteSet('gun-ammo-desc', s.ammoName
@@ -414,14 +469,14 @@ function renderGun(){
 var gunBusy = false;
 function gunSetRun(patch){
   try{ ZB.gun.set(patch); }catch(e){ toast('改不动：' + (e && e.message ? e.message : e), 'bad'); return; }
-  renderGun(); renderBrief();
+  gunRefreshAll();
 }
 /* 套预设 / 撤预设。预设是写死的六条文案，不走副模型，所以点完立刻见效。 */
 function gunPresetRun(id){
   var r = null;
   try{ r = ZB.gun.skinPreset(id || ''); }catch(e){ r = { ok:false, msg:String(e && e.message ? e.message : e) }; }
   if(!r || !r.ok){ toast((r && r.msg) || '没套上', 'bad'); renderGun(); return; }
-  renderGun(); renderBrief();
+  gunRefreshAll();
   toast(id ? ('上漆了：「' + (r.name || id) + '」') : '撤掉了预设', id ? 'ok' : '');
 }
 async function gunSkinRun(){
@@ -447,7 +502,66 @@ function bindGun(){
   if($('gun-cat')) $('gun-cat').addEventListener('change', function(){ gunSetRun({ cat: this.value }); });
   if($('gun-mode')) $('gun-mode').addEventListener('change', function(){ gunSetRun({ mode: this.value }); });
   if($('gun-grade')) $('gun-grade').addEventListener('change', function(){ gunSetRun({ grade: this.value }); });
+  if($('gun-carry')) $('gun-carry').addEventListener('change', function(){ gunSetRun({ carry: this.value }); });
   if($('gun-ammo')) $('gun-ammo').addEventListener('change', function(){ gunSetRun({ ammo: this.value }); });
+  if($('gun-slots')){
+    $('gun-slots').addEventListener('click', function(e){
+      var eqBtn = e.target.closest ? e.target.closest('[data-geq]') : null;
+      if(eqBtn){
+        e.stopPropagation();
+        var eid = eqBtn.getAttribute('data-geq') || '';
+        var er = null;
+        try{ er = ZB.gun.toggleEquip(eid); }catch(err){ er = { ok:false, msg:String(err && err.message ? err.message : err) }; }
+        if(!er || !er.ok){ toast((er && er.msg) || '切换失败', 'bad'); return; }
+        gunRefreshAll();
+        toast(er.equipped ? '已设为随身装备' : '已收纳至军械库', 'ok');
+        return;
+      }
+      var sl = e.target.closest ? e.target.closest('[data-gslot]') : null;
+      if(!sl) return;
+      var sid = sl.getAttribute('data-gslot') || '';
+      try{ ZB.gun.select(sid); }catch(err){ swallow('user', '用户操作', err); }
+      gunRefreshAll();
+    });
+  }
+  if($('btn-gun-new')){
+    $('btn-gun-new').addEventListener('click', function(){
+      var r = null;
+      try{ r = ZB.gun.newSlot(); }catch(e){ r = { ok:false, msg:String(e && e.message ? e.message : e) }; }
+      if(!r || !r.ok){ toast((r && r.msg) || '无法新增槽位', 'bad'); return; }
+      gunRefreshAll();
+      toast('已新增枪械槽位', 'ok');
+    });
+  }
+  if($('btn-gun-copy')){
+    $('btn-gun-copy').addEventListener('click', function(){
+      var r = null;
+      try{ r = ZB.gun.copySlot(); }catch(e){ r = { ok:false, msg:String(e && e.message ? e.message : e) }; }
+      if(!r || !r.ok){ toast((r && r.msg) || '无法复制槽位', 'bad'); return; }
+      gunRefreshAll();
+      toast('已复制当前枪械到新槽位', 'ok');
+    });
+  }
+  if($('btn-gun-del')){
+    $('btn-gun-del').addEventListener('click', async function(){
+      if(!await dlgConfirm('删除当前枪械槽位？')) return;
+      var r = null;
+      try{ r = ZB.gun.delSlot(); }catch(e){ r = { ok:false, msg:String(e && e.message ? e.message : e) }; }
+      if(!r || !r.ok){ toast((r && r.msg) || '无法删除槽位', 'bad'); return; }
+      gunRefreshAll();
+      toast('已删除枪械槽位', 'ok');
+    });
+  }
+  if($('btn-gun-rand')){
+    $('btn-gun-rand').addEventListener('click', function(){
+      var r = null;
+      try{ r = ZB.gun.random(); }catch(e){ r = { ok:false, msg:String(e && e.message ? e.message : e) }; }
+      if(!r || !r.ok){ toast((r && r.msg) || '随机失败', 'bad'); return; }
+      gunRefreshAll();
+      if(r.changed) toast('已纯随机补全 ' + r.changed + ' 项未选配置', 'ok');
+      else toast(r.msg || '当前各项均已选定，未作改动');
+    });
+  }
   if($('gun-part-rows')){
     $('gun-part-rows').addEventListener('click', function(e){
       var t = e.target.closest ? e.target.closest('[data-gpick]') : null;
@@ -469,7 +583,7 @@ function bindGun(){
       var r = null;
       try{ r = ZB.gun.skinPick(t.getAttribute('data-gskin-pick')); }catch(err){ r = { ok:false, msg:String(err && err.message ? err.message : err) }; }
       if(!r || !r.ok){ toast((r && r.msg) || '没选上', 'bad'); return; }
-      renderGun(); renderBrief();
+      gunRefreshAll();
       toast('上漆了', 'ok');
     });
   }
@@ -506,10 +620,10 @@ function bindGun(){
   }
   if($('btn-gun-reset')){
     $('btn-gun-reset').addEventListener('click', async function(){
-      if(!await dlgConfirm('清空这把枪的配置？配件、评级与涂装也一起没了。')) return;
+      if(!await dlgConfirm('清空当前槽位的枪械配置？配件、评级、携带位与涂装也一起归零。')) return;
       try{ ZB.gun.reset(); }catch(e){ swallow('user', '用户操作', e); }
-      renderGun(); renderBrief();
-      toast('枪械配置已清空', 'ok');
+      gunRefreshAll();
+      toast('当前枪械槽位已清空', 'ok');
     });
   }
   /* ---- 页签：只切显示，不重画 DOM，切回来时填了一半的输入框还在 ---- */
