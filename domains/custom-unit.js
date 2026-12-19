@@ -301,16 +301,33 @@ function customUnitPower(target) {
 }
 
 /* ---------- 横向联动摘要（专属枪械 / 亚空间星球） ---------- */
-function unitGunLinkInfo() {
+function unitGunLinkInfo(gunId) {
   try {
-    if (typeof gunRead !== 'function' || typeof gunReady !== 'function') return { ready: false, name: '', line: '' };
-    const g = gunRead();
-    if (!gunReady(g)) return { ready: false, name: '', line: '' };
-    const cat = typeof gunCatDef === 'function' ? gunCatDef(g.cat).name : '';
-    const ammo = typeof gunAmmoDef === 'function' ? gunAmmoDef(g.ammo) : null;
-    const parts = [g.name, cat, ammo ? (ammo.code + ' ' + ammo.name) : ''].filter(Boolean);
-    return { ready: true, name: g.name, line: '配发制式专属枪械「' + parts.join(' · ') + '」' };
-  } catch (e) { return { ready: false, name: '', line: '' }; }
+    const list = (typeof gunListReady === 'function') ? gunListReady() : [];
+    const want = clean(gunId || '');
+    let pick = null;
+    if (want) {
+      for (let i = 0; i < list.length; i++) if (list[i].id === want) { pick = list[i]; break; }
+    } else if (list.length) {
+      /* 兼容旧存档 linkGun:true 且无 linkGunId：优先取第一把已装备且就绪的枪，否则取第一把就绪的枪 */
+      for (let i = 0; i < list.length; i++) if (list[i].equipped) { pick = list[i]; break; }
+      if (!pick) pick = list[0];
+    }
+    if (!pick) return { ready: false, id: '', name: '', line: '', list: list };
+    const parts = [
+      pick.name,
+      pick.catName,
+      pick.ammoCode ? (pick.ammoCode + ' ' + pick.ammoName) : '',
+      pick.resonanceName ? ('共鸣·' + pick.resonanceName) : '',
+    ].filter(Boolean);
+    return {
+      ready: true,
+      id: pick.id,
+      name: pick.name,
+      line: '配发制式专属枪械「' + parts.join(' · ') + '」',
+      list: list,
+    };
+  } catch (e) { return { ready: false, id: '', name: '', line: '', list: [] }; }
 }
 
 function unitGaiaLinkInfo() {
@@ -338,6 +355,7 @@ function unitBlank() {
     roles: [],
     tags: [],
     linkGun: false,
+    linkGunId: '',
     linkGaia: false,
     priceManual: null,
     powerManual: null,
@@ -443,7 +461,8 @@ function unitNorm(raw) {
     if (tg && !seenTag[tg.name]) { seenTag[tg.name] = 1; u.tags.push(tg); }
   });
 
-  u.linkGun = !!raw.linkGun;
+  u.linkGunId = clean(raw.linkGunId || '');
+  u.linkGun = !!(raw.linkGun || u.linkGunId);
   u.linkGaia = !!raw.linkGaia;
   u.wbSync = !!raw.wbSync;
 
@@ -514,7 +533,7 @@ function unitState() {
   const test = typeof gaiaTestMode === 'function' ? gaiaTestMode() : false;
   const roster = unitRosterMap();
   const owned = u.name ? (Number(roster[u.name]) || 0) : 0;
-  const gunLink = unitGunLinkInfo();
+  const gunLink = unitGunLinkInfo(u.linkGunId);
   const gaiaLink = unitGaiaLinkInfo();
   const wbBooks = typeof customWbBookNames === 'function' ? customWbBookNames() : [];
 
@@ -537,8 +556,10 @@ function unitState() {
     roleNames: u.roles.map(function (id) { const d = unitRoleDef(id); return d ? d.name : ''; }).filter(Boolean),
     tags: u.tags.map(function (t) { return { name: t.name, desc: t.desc }; }),
     linkGun: !!u.linkGun,
+    linkGunId: u.linkGunId || (u.linkGun && gunLink.ready ? gunLink.id : ''),
     linkGaia: !!u.linkGaia,
     gunInfo: gunLink,
+    gunList: gunLink.list || [],
     gaiaInfo: gaiaLink,
     price: test ? 0 : calc.price,
     calcPrice: calc.price,
@@ -732,7 +753,13 @@ function unitSet(patch) {
     u.tags = u.tags.filter(function (x) { return x.name !== rm; });
   }
 
-  if (p.linkGun !== undefined) u.linkGun = !!p.linkGun;
+  if (p.linkGunId !== undefined) {
+    u.linkGunId = clean(p.linkGunId || '');
+    u.linkGun = !!u.linkGunId;
+  } else if (p.linkGun !== undefined) {
+    u.linkGun = !!p.linkGun;
+    if (!u.linkGun) u.linkGunId = '';
+  }
   if (p.linkGaia !== undefined) u.linkGaia = !!p.linkGaia;
   if (p.wbSync !== undefined) u.wbSync = !!p.wbSync;
 
@@ -1046,7 +1073,7 @@ function unitLoreText(u) {
     }).join('；'));
   }
   if (u.linkGun) {
-    const gl = unitGunLinkInfo();
+    const gl = unitGunLinkInfo(u.linkGunId);
     if (gl.ready) out.push('制式军械：' + gl.line);
   }
   if (u.linkGaia) {
@@ -1180,7 +1207,7 @@ function unitBrief() {
     rows.push(line);
     const tags = u.tags.map(function (t) { return t.name; });
     if (u.linkGun) {
-      const gl = unitGunLinkInfo();
+      const gl = unitGunLinkInfo(u.linkGunId);
       if (gl.ready) tags.push('制式枪:' + gl.name);
     }
     if (u.linkGaia) {
