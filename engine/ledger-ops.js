@@ -34,12 +34,29 @@
       rows.push({
         name: u.name, qty: qty, price: u.price, power: warRes.power, basePower: warRes.basePower,
         stats: warRes.stats, warBonus: warRes.bonusMap,
-        work: u.work, type: u.type, form: u.form, family: u.family, rank: u.rank || '', i: u.i,
+        work: u.work, type: u.type, form: u.form, family: u.family, rank: u.rank || '', unique: !!u.unique, i: u.i,
         drawn: dd,
       });
     }
     rows.sort((a, b) => (b.price * b.qty) - (a.price * a.qty));
     return rows;
+  }
+
+  /** 轻量账本摘要：只读余额与编制总数，不构建/排序 rosterRows、不计算盖亚加成，供悬浮球与快照热路径使用。 */
+  function ledgerQuick() {
+    const L = readLedger();
+    let count = 0;
+    let kindCount = 0;
+    const r = L.roster || {};
+    const keys = Object.keys(r);
+    for (let i = 0; i < keys.length; i += 1) {
+      const q = Number(r[keys[i]]) || 0;
+      if (q > 0) {
+        count += q;
+        kindCount += 1;
+      }
+    }
+    return { money: L.money, spent: L.spent, count: count, kindCount: kindCount };
   }
 
   function ledger() {
@@ -53,20 +70,34 @@
       drawnCost += (r.drawn || 0) * LUCKY_COST;
     }
     return {
-      money: L.money, spent: L.spent, count: count, power: power, listed: listed,
+      money: L.money, spent: L.spent, count: count, kindCount: roster.length, power: power, listed: listed,
       drawnCost: drawnCost, drawnCount: (L.drawn ? Object.keys(L.drawn).reduce((a, k) => a + (Number(L.drawn[k]) || 0), 0) : 0),
       roster: roster,
     };
   }
 
-  function recruit(i, n) {
+  function recruit(i, n, couponRate) {
     const d = must();
     const u = d.units[Number(i)];
     if (!u) return { ok: false, msg: '条目不存在' };
 
-    const qty = Math.max(1, Math.min(9999, Math.floor(Number(n) || 1)));
+    const qty = clamp(Math.floor(Number(n) || 1), 1, 99999);
     const L = readLedger();
-    const cost = (u.price || 0) * qty;
+    if (u.unique) {
+      const have = Number(L.roster[u.name]) || 0;
+      if (have >= 1) {
+        return { ok: false, msg: '「' + u.name + '」为唯一单位，当前编制已持有，无法重复招募' };
+      }
+      if (qty > 1) {
+        return { ok: false, msg: '「' + u.name + '」为唯一单位，同时最多只能招募 1 个' };
+      }
+    }
+    const rawCost = (u.price || 0) * qty;
+    const disc = (couponRate && rawCost > 0 && typeof couponPreview === 'function')
+      ? couponPreview(rawCost, couponRate)
+      : { ok: true, used: false, raw: rawCost, final: rawCost, saved: 0, rate: 0 };
+    if (!disc.ok) return { ok: false, msg: disc.msg };
+    const cost = disc.final;
 
     if (cost > L.money) {
       return { ok: false, msg: '资金不足：需要 ' + fmtMoney(cost) + ' CR，持有 ' + fmtMoney(L.money) + ' CR' };
@@ -75,15 +106,21 @@
     L.money -= cost;
     L.spent += cost;
     L.roster[u.name] = (Number(L.roster[u.name]) || 0) + qty;
-    writeLedger(L);
-    return { ok: true, cost: cost, money: L.money, qty: qty };
+    const commitRecruit = function () {
+      writeLedger(L);
+      if (disc.used && typeof couponConsume === 'function') couponConsume(disc.rate, disc.saved);
+    };
+    if (typeof batchVars === 'function') batchVars('chat', commitRecruit);
+    else commitRecruit();
+    try { recruitWbSyncSoon({}); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
+    return { ok: true, cost: cost, rawCost: rawCost, saved: disc.saved, couponRate: disc.rate, money: L.money, qty: qty };
   }
 
-  function recruitByName(name, n) {
+  function recruitByName(name, n, couponRate) {
     const d = must();
     const u = unitInIndex(d, name);
     if (!u) return { ok: false, msg: '该单位已不在世界书中' };
-    return recruit(u.i, n);
+    return recruit(u.i, n, couponRate);
   }
 
   function refund(name, n) {
@@ -112,9 +149,10 @@
     L.spent = Math.max(0, L.spent - back);
     writeLedger(L);
     legionPrune();
-    try { if (typeof presencePrune === 'function') presencePrune(); } catch (e) {}
-    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) {}
-    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) {}
+    try { if (typeof presencePrune === 'function') presencePrune(); } catch (e) { swallow('noisy', '清理在场态残留', e); }
+    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) { swallow('noisy', '同步自建单位世界书', e); }
+    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) { swallow('noisy', '同步盖亚世界书', e); }
+    try { recruitWbSyncSoon({}); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
     return { ok: true, refund: back, money: L.money, qty: take, drawQty: drawTake };
   }
 
@@ -152,9 +190,10 @@
     L.drawn = {};
     writeLedger(L);
     legionPrune();
-    try { if (typeof presencePrune === 'function') presencePrune(); } catch (e) {}
-    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) {}
-    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) {}
+    try { if (typeof presencePrune === 'function') presencePrune(); } catch (e) { swallow('noisy', '清理在场态残留', e); }
+    try { if (typeof unitSyncSoon === 'function') unitSyncSoon({}); } catch (e) { swallow('noisy', '同步自建单位世界书', e); }
+    try { if (typeof gaiaWbSyncSoon === 'function') gaiaWbSyncSoon({}); } catch (e) { swallow('noisy', '同步盖亚世界书', e); }
+    try { recruitWbSyncSoon({}); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
     return { refund: back, money: L.money };
   }
 
@@ -170,8 +209,11 @@
     if (L.money < cost) {
       return { ok: false, msg: '资金不足：抽奖需要 ' + fmtMoney(cost) + ' CR，持有 ' + fmtMoney(L.money) + ' CR' };
     }
-    const pool = d.units;
-    if (!pool.length) return { ok: false, msg: '当前数据库里没有可抽取的单位' };
+    const roster = (L && L.roster && typeof L.roster === 'object') ? L.roster : {};
+    const pool = d.units.filter(function (x) {
+      return !(x && x.unique && (Number(roster[x.name]) || 0) > 0);
+    });
+    if (!pool.length) return { ok: false, msg: '当前数据库里没有可抽取的单位（唯一单位均已持有）' };
 
     // opt.pick 只在测试里用，正常调用一律走随机
     const u = typeof o.pick === 'function' ? o.pick(pool) : pool[Math.floor(Math.random() * pool.length)];
@@ -182,6 +224,7 @@
     L.roster[u.name] = (Number(L.roster[u.name]) || 0) + 1;
     bumpDrawn(L, u.name, 1);
     writeLedger(L);
+    try { recruitWbSyncSoon({}); } catch (e) { swallow('noisy', '同步招募世界书开关', e); }
     try { syncFab(); } catch(e){ swallow('noisy', '摆放浮窗', e); }
 
     return {

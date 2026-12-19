@@ -30,11 +30,7 @@ function battleCampDefault(ix) {
 }
 
 function readBattle() {
-  let raw = null;
-  try {
-    const bag = getVariables({ type: 'chat' });
-    raw = bag ? bag[VAR_BATTLE] : null;
-  } catch (e) { raw = null; }
+  const raw = getVar('chat', VAR_BATTLE);
   const o = raw && typeof raw === 'object' ? raw : {};
   const list = Array.isArray(o.camps) ? o.camps : [];
   const camps = [];
@@ -220,7 +216,7 @@ function battlePool() {
         type: '自定义单位', work: cu.origin || '自建编制', form: '原版', price: cuPr,
       });
     });
-  } catch (e) {}
+  } catch (e) { swallow('noisy', '读取自建单位列表', e); }
   if (d) {
     const rest = d.units.filter(function (u) { return !seen[u.name]; })
       .slice()

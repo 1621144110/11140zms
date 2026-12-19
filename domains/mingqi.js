@@ -265,32 +265,12 @@ function mingqiCleanPicks(raw) {
 
 function mingqiRead() {
   const p = mingqiDefault();
-  let raw = null;
-  try { raw = getVariables({ type: 'chat' })[VAR_MINGQI]; } catch (e) { raw = null; }
+  const raw = getVar('chat', VAR_MINGQI);
   if (!raw || typeof raw !== 'object') return p;
-  const rows = Array.isArray(raw.people) ? raw.people.slice(0, MINGQI_PEOPLE_MAX) : [];
-  const kept = [];
-  const used = {};
-  rows.forEach(function (row) {
-    if (!row || typeof row !== 'object') return;
-    let id = clean(row.id);
-    if (!id || used[id]) {
-      let n = 1;
-      while (used['p' + n]) n += 1;
-      id = 'p' + n;
-    }
-    used[id] = 1;
-    kept.push({
-      id: id,
-      name: String(row.name == null ? '' : row.name).replace(/\s+/g, ' ').trim().slice(0, MINGQI_NAME_MAX),
-      picks: mingqiCleanPicks(row.picks),
-    });
+  return applyPeopleState(p, raw, MINGQI_PEOPLE_MAX, MINGQI_NAME_MAX, function (base, row) {
+    base.picks = mingqiCleanPicks(row.picks);
+    return base;
   });
-  if (kept.length) p.people = kept;
-  const act = Math.floor(Number(raw.act));
-  p.act = (act >= 0 && act < p.people.length) ? act : 0;
-  p.at = Number(raw.at) || 0;
-  return p;
 }
 
 function mingqiWrite(p) { setVar('chat', VAR_MINGQI, p); }
@@ -340,10 +320,6 @@ function mingqiWanted(p) {
   return out;
 }
 
-/* 写书的统一入口在 custom-wb.js（customWbWriter），此处保留别名兼容旧引用。 */
-function mingqiWriter() {
-  return customWbWriter();
-}
 
 /* 按勾选重写书。opts.allOff 就是「全部关掉」，此时谁都不开。 */
 async function mingqiSync(opts) {

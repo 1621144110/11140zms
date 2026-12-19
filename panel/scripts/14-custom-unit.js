@@ -199,9 +199,9 @@ function unitCartRun(){
   catch(e){ toast('加入购物车失败：' + (e && e.message ? e.message : e), 'err'); return; }
   if(!r || r.ok === false){ toast((r && r.msg) || '加入购物车失败', 'err'); return; }
   toast('已加入购物车：「' + s.name + '」×' + r.qty + '（' + fmt(s.price || 0) + ' CR）', 'ok');
-  try{ syncCartBadge(); }catch(e){}
+  try{ syncCartBadge(); }catch(e){ swallow('noisy', '刷新购物车角标', e); }
   if(state.pane === 'p-cart') renderCart();
-  try{ renderBrief(); }catch(e){}
+  try{ renderBrief(); }catch(e){ swallow('noisy', '刷新编制摘要', e); }
 }
 async function unitLoadRun(){
   var bag = null;

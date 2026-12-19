@@ -151,11 +151,6 @@ function renderPillar(){
       box.setAttribute('data-sig', fsig);
     }
   }
-  if($('pil-func-tip')){
-    noteSet('pil-func-tip', (s.funcCount || 0)
-      ? '已挂 <strong>' + String(s.funcCount) + '</strong> 条。'
-      : '');
-  }
 }
 function pilSetRun(patch){
   try{ ZB.pillar.set(patch); }catch(e){ toast('改不动：' + (e && e.message ? e.message : e), 'bad'); return; }

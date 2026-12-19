@@ -24,7 +24,7 @@ const BRIEF_POS_LABEL = {
 const BRIEF_PROBE = {};
 
 function briefPad(n) {
-  let s = String(Math.max(0, Math.min(999, Math.floor(Number(n) || 0))));
+  let s = String(clamp(Math.floor(Number(n) || 0), 0, 999));
   while (s.length < 3) s = '0' + s;
   return s;
 }
@@ -66,8 +66,7 @@ function wbLabel(list) {
 
 function readSettings() {
   try {
-    const bag = getVariables({ type: 'script' });
-    const raw = unwrapStore(VAR_SETTINGS, bag ? bag[VAR_SETTINGS] : null).data;
+    const raw = unwrapStore(VAR_SETTINGS, getVar('script', VAR_SETTINGS)).data;
     if (raw && typeof raw === 'object') {
       return {
         inject: raw.inject !== false,
@@ -76,10 +75,10 @@ function readSettings() {
            worldbook 仍只记第一本，老版本读它不会一本都认不出。 */
         worldbooks: Array.isArray(raw.worldbooks) ? raw.worldbooks.filter(n => typeof n === 'string') : [],
         win: raw.win && typeof raw.win === 'object' ? raw.win : null,
-        theme: typeof raw.theme === 'string' && raw.theme ? raw.theme : 'tactical',
+        theme: typeof raw.theme === 'string' && raw.theme ? raw.theme : 'obsidian',
         themeCss: typeof raw.themeCss === 'string' ? raw.themeCss : '',
-        themeScheme: (raw.theme === 'berrycream' || raw.theme === 'minepink') ? 'light' : (raw.themeScheme === 'light' ? 'light' : 'dark'),
-        style: (typeof raw.style === 'string' && raw.style && raw.style !== 'default') ? raw.style : 'liquid',
+        themeScheme: (raw.theme === 'porcelain') ? 'light' : (raw.themeScheme === 'light' ? 'light' : 'dark'),
+        style: '',
         ai: raw.ai && typeof raw.ai === 'object' ? raw.ai : null,
         classify: raw.classify && typeof raw.classify === 'object' ? raw.classify : null,
         prompts: readPromptBag(raw.prompts),
@@ -103,8 +102,13 @@ function readSettings() {
         mingqiAuto: raw.mingqiAuto !== false,
         crestAuto: raw.crestAuto !== false,
         unitsAuto: raw.unitsAuto !== false,
+        playAuto: raw.playAuto !== false,
         gaiaBooks: Array.isArray(raw.gaiaBooks) ? raw.gaiaBooks.filter(n => typeof n === 'string' && n) : [],
         gaiaAuto: raw.gaiaAuto !== false,
+        recruitWbAuto: raw.recruitWbAuto !== false,
+        skinCycle: raw.skinCycle === true,
+        skinCycleRandom: raw.skinCycle === true && raw.skinCycleRandom === true,
+        skinCycleInterval: ([1, 3, 5, 10].indexOf(Number(raw.skinCycleInterval)) >= 0 ? Number(raw.skinCycleInterval) : 1),
         /* v3.7.0 界面偏好：密度与性能档。
            存在设置里而不是聊天变量里——换聊天以后界面手感不该跟着变。 */
         density: raw.density === 'compact' ? 'compact' : 'comfortable',
@@ -113,7 +117,7 @@ function readSettings() {
       };
     }
   } catch(e){ swallow('invariant', '读写聊天变量', e); }
-  return { inject: true, worldbook: '', worldbooks: [], win: null, theme: 'tactical', themeCss: '', themeScheme: 'dark', style: 'liquid', ai: null, classify: null, prompts: {}, loanText: '', cartText: '', stockText: '', stockAuto: true, brief: readBrief(null), battleText: '', customBooks: [], mingqiBooks: [], augAuto: true, gaiaTest: false, augTest: false, pillarAuto: true, mingqiAuto: true, crestAuto: true, unitsAuto: true, gaiaBooks: [], gaiaAuto: true, density: 'comfortable', perf: 'auto', checkpointMode: 'auto' };
+  return { inject: true, worldbook: '', worldbooks: [], win: null, theme: 'obsidian', themeCss: '', themeScheme: 'dark', style: '', ai: null, classify: null, prompts: {}, loanText: '', cartText: '', stockText: '', stockAuto: true, brief: readBrief(null), battleText: '', customBooks: [], mingqiBooks: [], augAuto: true, gaiaTest: false, augTest: false, pillarAuto: true, mingqiAuto: true, crestAuto: true, unitsAuto: true, playAuto: true, gaiaBooks: [], gaiaAuto: true, recruitWbAuto: true, skinCycle: false, skinCycleRandom: false, skinCycleInterval: 1, density: 'comfortable', perf: 'auto', checkpointMode: 'auto' };
 }
 
 /* v3.7.0：只写界面偏好，别的字段原样带回去。
@@ -136,7 +140,7 @@ function writeSettings(S) {
      A 账本（AI_SYSTEM_BASE）· C 集团产能（groupSystemText）；股市行情改由本地引擎推进，不再进提示词
    另外还有一条独立的「分类解析」（CLASS_SYS，存在分类库里）。
    每一段都留了一个覆盖位：空串＝用内置原文，非空＝整段替换。
-   覆盖值存进全局设置（和主题、风格同一个地方），换聊天也还在。 */
+   覆盖值存进全局设置（和主题同一个地方），换聊天也还在。 */
 const PROMPT_LIMIT = 20000;
 
 function readPromptBag(raw) {

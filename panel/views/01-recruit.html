@@ -3,26 +3,34 @@
       <div class="ph">
         <div class="ph-tx">
           <h2><span class="ph-n">01</span>招募档案</h2>
-          <p>检索、筛选与比对单位建制档案；点击卡片查阅详目，点击右侧 ＋ 列入采购清单。</p>
         </div>
       </div>
       <div class="toolbar-card">
         <div class="row">
-          <input class="inp grow" id="q" placeholder="检索：名称 / 关键词 / 背景 / 拼音">
+          <input class="inp grow" id="q" aria-label="检索单位：名称、关键词、背景或拼音" placeholder="检索：名称 / 关键词 / 背景 / 拼音">
           <select class="sel" id="f-work" aria-label="作品筛选"><option value="">全部作品</option></select>
           <select class="sel" id="f-type" aria-label="类型筛选"><option value="">全部类型</option></select>
+          <select class="sel" id="f-rank" aria-label="兵种层级筛选"><option value="">全部层级</option></select>
         </div>
         <div class="row">
-          <input class="inp" id="f-min" type="number" placeholder="价格下限" style="width:104px">
-          <input class="inp" id="f-max" type="number" placeholder="价格上限" style="width:104px">
+          <input class="inp" id="f-min" type="number" aria-label="价格下限" placeholder="价格下限" style="width:104px">
+          <input class="inp" id="f-max" type="number" aria-label="价格上限" placeholder="价格上限" style="width:104px">
           <select class="sel" id="f-sort" aria-label="排序方式">
             <option value="price-asc">价格 ↑</option>
             <option value="price-desc">价格 ↓</option>
             <option value="name">名称</option>
             <option value="power-desc">战力 ↓</option>
           </select>
-          <label class="chip" style="cursor:pointer"><input type="checkbox" id="f-afford" style="margin:0 3px 0 0">仅显示买得起</label>
+          <label class="chip" style="cursor:pointer"><input type="checkbox" id="f-afford" aria-label="过滤超出当前预算的目标单位" style="margin:0 3px 0 0">过滤超额目标</label>
+          <label class="chip" style="cursor:pointer"><input type="checkbox" id="f-has-forms" aria-label="仅显示有形制的单位" style="margin:0 3px 0 0">形制</label>
+          <label class="chip" style="cursor:pointer"><input type="checkbox" id="f-has-img" aria-label="仅显示有外观图的单位" style="margin:0 3px 0 0">有图</label>
+          <label class="chip" style="cursor:pointer"><input type="checkbox" id="f-unique" aria-label="仅显示唯一单位" style="margin:0 3px 0 0">唯一</label>
           <button class="btn" id="btn-reset">重置</button>
+          <div class="rec-layout-sw" id="rec-layout-sw" role="group" aria-label="列表布局切换">
+            <button type="button" class="rec-lbtn on" data-cols="1" title="单列排布（1行1列）" aria-pressed="true">1列</button>
+            <button type="button" class="rec-lbtn" data-cols="2" title="双列排布（1行2列）" aria-pressed="false">2列</button>
+            <button type="button" class="rec-lbtn" data-cols="3" title="图鉴橱窗（立绘卡片网格）" aria-pressed="false">图鉴</button>
+          </div>
         </div>
       </div>
       <div id="luckyout"></div>

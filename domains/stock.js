@@ -309,10 +309,6 @@ function stockRandNormal() {
   return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
 }
 
-function stockClamp(v, lo, hi) {
-  return Math.max(lo, Math.min(hi, v));
-}
-
 /** 价格统一收成两位小数、不小于 1。 */
 function stockPrice(v, fallback) {
   let n = Number(v);
@@ -467,11 +463,7 @@ function readMarket() {
     warHist: [],
   };
   let dirty = false;
-  let raw = null;
-  try {
-    const bag = getVariables({ type: 'chat' });
-    raw = bag ? bag[VAR_STOCKS] : null;
-  } catch(e){ swallow('invariant', '读写聊天变量', e); }
+  const raw = getVar('chat', VAR_STOCKS);
 
   if (raw && typeof raw === 'object') {
     m.tick = Math.max(0, Math.floor(Number(raw.tick) || 0));
@@ -481,7 +473,7 @@ function readMarket() {
     if (raw.macro && typeof raw.macro === 'object') {
       ['warfare', 'magic', 'greed', 'harmony'].forEach(function (k) {
         const v = Number(raw.macro[k]);
-        m.macro[k] = isFinite(v) ? stockClamp(v, 0, 100) : m.macro[k];
+        m.macro[k] = isFinite(v) ? clamp(v, 0, 100) : m.macro[k];
       });
     }
     if (Array.isArray(raw.events)) {
@@ -517,7 +509,7 @@ function readMarket() {
       m.trend = {
         round: Math.max(0, Math.floor(Number(raw.trend.round) || 0)),
         pct: Math.round((Number(raw.trend.pct) || 0) * 100) / 100,
-        bias: Math.max(-1, Math.min(1, Number(raw.trend.bias) || 0)),
+        bias: clamp(Number(raw.trend.bias) || 0, -1, 1),
         at: Number(raw.trend.at) || 0,
       };
     }
@@ -563,10 +555,10 @@ function readMarket() {
             const h0 = (Array.isArray(x.hist) && x.hist.length) ? Number(x.hist[0].price) : 0;
             return stockPrice(h0 > 0 ? h0 : x.price, 100);
           })(),
-          bias: Math.max(-1, Math.min(1, Number(x.bias) || 0)),
+          bias: clamp(Number(x.bias) || 0, -1, 1),
           momentum: Number(x.momentum) || 0,
           cyclePhase: Number(x.cyclePhase) || 0,
-          bubbleHeat: isFinite(Number(x.bubbleHeat)) ? stockClamp(Number(x.bubbleHeat), 0, 100) : 20,
+          bubbleHeat: isFinite(Number(x.bubbleHeat)) ? clamp(Number(x.bubbleHeat), 0, 100) : 20,
           changePct: Number(x.changePct) || 0,
           mine: !!x.mine,
           hold: Math.max(0, Math.floor(Number(x.hold) || 0)),
@@ -981,7 +973,7 @@ function stockMaxQty(code) {
   if (!(price > 0)) return { ok: false, qty: 0, msg: '「' + c.name + '」没有报价' };
   const cash = stockCash();
   const room = Math.max(0, Math.floor((Number(c.shares) || 0) - (Number(c.hold) || 0)));
-  const qty = Math.max(0, Math.min(Math.floor(cash / price), room));
+  const qty = clamp(Math.floor(cash / price), 0, room);
   return {
     ok: qty > 0, qty: qty, price: price, room: room,
     cash: Math.round(cash * 100) / 100,
@@ -1042,7 +1034,7 @@ function stockPlayerContext(m) {
     (f.pos || []).forEach(function (p) {
       const dir = p.dir === 'short' ? -1 : 1;
       const size = Math.min(1, (Number(p.notional) || 0) / 5e9);
-      ctx.netExposure[p.code] = stockClamp((ctx.netExposure[p.code] || 0) + dir * size, -1, 1);
+      ctx.netExposure[p.code] = clamp((ctx.netExposure[p.code] || 0) + dir * size, -1, 1);
       levSum += Number(p.lev) || 1;
       levN += 1;
     });
@@ -1055,7 +1047,7 @@ function stockPlayerContext(m) {
 function stockMacroTick(m, conf) {
   const ctx = stockPlayerContext(m);
   const drift = function (val, bias) {
-    return stockClamp(val + (50 - val) * 0.03 + stockRandNormal() * 2.5 + bias, 0, 100);
+    return clamp(val + (50 - val) * 0.03 + stockRandNormal() * 2.5 + bias, 0, 100);
   };
   m.macro.warfare = drift(Number(m.macro.warfare) || 40, conf.chaosDriftPerTick);
   m.macro.magic = drift(Number(m.macro.magic) || 40, conf.chaosDriftPerTick);
@@ -1083,7 +1075,7 @@ function stockSpawnNews(m, conf) {
   const tpl = pool[Math.floor(Math.random() * pool.length)];
   if (tpl.macroDelta) {
     ['warfare', 'magic', 'greed', 'harmony'].forEach(function (k) {
-      if (tpl.macroDelta[k]) m.macro[k] = stockClamp((m.macro[k] || 0) + tpl.macroDelta[k], 0, 100);
+      if (tpl.macroDelta[k]) m.macro[k] = clamp((m.macro[k] || 0) + tpl.macroDelta[k], 0, 100);
     });
   }
   const fake = !!(tpl.canBeFake && Math.random() < conf.fakeNewsChance);
@@ -1179,7 +1171,7 @@ function stockTick() {
         if (laggedWarfare > 65) ret += 0.0045;
         break;
       case 'bubble':
-        c.bubbleHeat = stockClamp(
+        c.bubbleHeat = clamp(
           (Number(c.bubbleHeat) || 20) + (m.macro.greed - 48) * 0.12 + (ret > 0 ? 3 : -2),
           0, 100
         );
@@ -1219,15 +1211,15 @@ function stockTick() {
         break;
     }
 
-    ret = stockClamp(ret, -0.15, 0.15);
-    const close = stockPrice(stockClamp(open * (1 + ret), base * 0.20, base * 3.50), open);
+    ret = clamp(ret, -0.15, 0.15);
+    const close = stockPrice(clamp(open * (1 + ret), base * 0.20, base * 3.50), open);
     const bodyHigh = Math.max(open, close);
     const bodyLow = Math.min(open, close);
     const wickBase = open * (Number(c.baseVol) || 0.0075) * conf.volMultiplier * conf.wickMultiplier * extraWick;
     const upper = Math.abs(stockRandNormal()) * wickBase * 0.65;
     const lower = Math.abs(stockRandNormal()) * wickBase * 0.65;
     const high = Math.max(bodyHigh, Math.round((bodyHigh + upper) * 100) / 100);
-    const low = Math.max(0.01, Math.min(bodyLow, Math.round((bodyLow - lower) * 100) / 100));
+    const low = clamp(Math.round((bodyLow - lower) * 100) / 100, 0.01, bodyLow);
 
     const pct = open > 0 ? (close / open - 1) * 100 : 0;
     const candle = { t: m.tick, time: stockClockName(m.tick), o: open, h: high, l: low, c: close };
@@ -1236,7 +1228,7 @@ function stockTick() {
     c.at = now;
     c.changePct = base > 0 ? Math.round((close / base - 1) * 10000) / 100 : 0;
     c.momentum = (Number(c.momentum) || 0) * 0.55 + (pct / 100) * 0.45;
-    c.bias = stockClamp(pct / 15, -1, 1);
+    c.bias = clamp(pct / 15, -1, 1);
     c.hist = (c.hist || []).concat([{ round: m.tick, price: close }]).slice(-STOCK_HIST_MAX);
     c.candles = (c.candles || []).concat([candle]).slice(-24);
     candles[c.code] = candle;
@@ -1261,7 +1253,7 @@ function stockTick() {
   const ixPct = prevIx > 0 ? (ix.v / prevIx - 1) * 100 : 0;
   m.trend = {
     round: m.tick, at: now, pct: Math.round(ixPct * 100) / 100,
-    bias: stockClamp(ixPct / 3, -1, 1),
+    bias: clamp(ixPct / 3, -1, 1),
   };
   if (alerts.length) {
     alerts.forEach(function (s) {
@@ -1586,12 +1578,6 @@ function setStockAuto(on) {
   return S.stockAuto;
 }
 
-/** 兼容旧接口：每轮自动推进一根 K 线。 */
-function stockAutoTick() {
-  const S = readSettings();
-  if (S.stockAuto === false) return { ok: false, msg: '自动更新已关闭' };
-  return stockTick();
-}
 
 const STOCK_TEXT_DEFAULT = '该回合<user>在招募书股市的最终操作，仅为说明用途，禁止在正文中出现相关内容。' + "\n" + '{chg}';
 

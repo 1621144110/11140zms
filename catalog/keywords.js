@@ -67,7 +67,7 @@ function rosterKeyScan() {
             }
           });
         }
-      } catch (e) {}
+      } catch (e) { swallow('noisy', '过滤在场单位关键词', e); }
       names = Object.keys(allow);
     }
     if (!names.length) return '';

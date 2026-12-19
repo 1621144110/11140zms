@@ -24,8 +24,8 @@ function syncCartBadge(){
 function addToCart(name, n, opt){
   var o = opt || {};
   var r = ZB.cart.add(name, n || 1);
-  if(!r.ok){ toast(r.msg || '加入购物车失败', 'err'); return r; }
-  toast('已加入购物车：' + (n||1) + ' × ' + name, 'ok');
+  if(!r.ok){ toast(r.msg || '加入待命序列失败', 'err'); return r; }
+  toast('已加入待命序列：' + (n||1) + ' × ' + name, 'ok');
   syncCartBadge();
   if(state.pane === 'p-cart') renderCart();
   try{ renderBrief(); }catch(e){ swallow('noisy', '刷新界面', e); }
@@ -36,14 +36,57 @@ function addToCart(name, n, opt){
 
 /* 四格统计 + 一条状态提示。提示只说明「接下来会发生什么」，不拦操作：
    真正的门在 engine 的 cartGate（加车）和 cartCheckout（结算）里。 */
-function renderCart(){
+function renderCart(rollFrom){
   if(!HOST_OK) return;
   var r = cartSafe();
+  var rawTotal = (r.rawTotal != null) ? r.rawTotal : r.total;
+  var armed = (r.couponRate && rawTotal > 0) ? r.couponRate : 0;
+  var payTotal = r.total;
+  var saved = (r.saved != null) ? r.saved : Math.max(0, rawTotal - payTotal);
+
   $('c-cnt').textContent = fmt(r.count);
-  $('c-total').textContent = fmt(r.total);
+  var totEl = $('c-total');
+  if(armed && saved > 0){
+    totEl.innerHTML = (typeof couponMiniPillHtml === 'function' ? couponMiniPillHtml(armed) : '')
+      + '<span id="c-tot-num">' + fmt(payTotal) + '</span>'
+      + '<span class="cp-save-line">−' + fmt(saved) + ' CR</span>';
+    if(typeof rollFrom === 'number' && typeof couponRollPrice === 'function'){
+      couponRollPrice($('c-tot-num'), rollFrom, payTotal, '');
+    }
+    var clr = totEl.querySelector('[data-cp-clear]');
+    if(clr) clr.addEventListener('click', function(){
+      if(ZB && ZB.coupons) ZB.coupons.armCart(0);
+      renderCart();
+      try{ renderBrief(); }catch(e){}
+    });
+  } else {
+    totEl.textContent = fmt(payTotal);
+  }
   $('c-cash').textContent = fmt(r.money);
-  $('c-after').textContent = fmt(r.money - r.total);
-  $('c-after').parentNode.classList.toggle('warn', !r.enough && r.count > 0);
+  $('c-after').textContent = fmt(r.money - payTotal);
+  $('c-after').parentNode.classList.toggle('warn', (r.money - payTotal) < 0 && r.count > 0);
+
+  var payBtn = $('btn-cart-pay');
+  if(payBtn){
+    payBtn.disabled = !r.items.length || !!(r.missing && r.missing.length);
+  }
+
+  var cpSlot = $('cart-cp-slot');
+  if(cpSlot && typeof renderCouponStrip === 'function'){
+    if(rawTotal > 0){
+      renderCouponStrip(cpSlot, {
+        armed: armed,
+        targetEl: totEl,
+        onPick: function(rate, animated){
+          if(ZB && ZB.coupons) ZB.coupons.armCart(rate);
+          renderCart(animated ? payTotal : null);
+          try{ renderBrief(); }catch(e){}
+        }
+      });
+    } else {
+      cpSlot.innerHTML = '';
+    }
+  }
 
   var out = $('cartout');
   if(r.missing && r.missing.length){
@@ -77,17 +120,19 @@ function renderCart(){
   list.innerHTML = r.items.map(function(it){
     var bits = [it.work, it.type].filter(Boolean).join(' · ');
     var form = (it.form && it.form !== '原版') ? '<span class="chip vio">' + esc(it.form) + '</span>' : '';
+    var uniqCh = it.unique ? '<span class="chip amber" title="唯一单位：同时仅可持有 1 个">唯一</span>' : '';
     var freeCh = it.free ? '<span class="chip acc" title="从集团仓库提出来的，0 CR 随单结算，结算时从仓库存量里扣">提取</span>' : '';
     var cusCh = it.custom ? '<span class="chip amber" title="自己捏的单位，不在世界书里，按一口价结算">自建</span>' : '';
-    return '<div class="citem" data-n="' + esc(it.name) + '"' + (it.free ? ' data-free="1"' : '') + (it.custom ? ' data-cus="1"' : '') + '>'
+    var upDis = (it.unique && it.qty >= 1) ? ' disabled title="唯一单位最多 1 个"' : ' title="加 1"';
+    return '<div class="citem" data-n="' + esc(it.name) + '"' + (it.free ? ' data-free="1"' : '') + (it.custom ? ' data-cus="1"' : '') + (it.unique ? ' data-uniq="1"' : '') + '>'
       +   '<div class="ci-main">'
-      +     '<div class="ci-name">' + esc(it.name) + ' ' + form + freeCh + cusCh + '</div>'
+      +     '<div class="ci-name">' + esc(it.name) + ' ' + form + uniqCh + freeCh + cusCh + '</div>'
       +     '<div class="ci-meta">' + esc(it.free ? ('仓库提取' + (it.unit ? ' · ' + it.unit : '') + ' · 0 CR') : (bits + ' · 单价 ' + fmt(it.price) + ' CR')) + '</div>'
       +   '</div>'
       +   '<div class="ci-qty">'
       +     '<button data-a="dn" title="减 1">−</button>'
-      +     '<input value="' + it.qty + '" title="直接改数量" style="width:' + Math.max(36, 14 + 7 * String(it.qty).length) + 'px">'
-      +     '<button data-a="up" title="加 1">+</button>'
+      +     '<input value="' + it.qty + '"' + (it.unique ? ' max="1"' : '') + ' title="直接改数量" style="width:' + Math.max(36, 14 + 7 * String(it.qty).length) + 'px">'
+      +     '<button data-a="up"' + upDis + '>+</button>'
       +   '</div>'
       +   '<div class="ci-sum">' + fmt(it.cost) + ' CR</div>'
       +   '<button class="ci-del" data-a="del" title="移除">✕</button>'
@@ -121,7 +166,7 @@ function renderCart(){
     row.querySelector('[data-a="del"]').addEventListener('click', function(){
       if(isCus){ try{ ZB.cart.removeUnit(name); }catch(e){ ZB.cart.remove(name); } }
       else ZB.cart.remove(name);
-      toast('已移出购物车', 'ok');
+      toast('已移出待命序列', 'ok');
       syncCartBadge();
       renderCart();
       try{ renderBrief(); }catch(e){ swallow('noisy', '刷新界面', e); }
@@ -140,7 +185,7 @@ function renderCart(){
 
 function copyCartText(){
   var r = cartSafe();
-  if(!r.items.length){ toast('购物车是空的', 'err'); return; }
+  if(!r.items.length){ toast('待命序列为空', 'err'); return; }
   var txt = ZB.cart.text(r.items, r.total, r.money - r.total);
   try{
     if(navigator.clipboard && navigator.clipboard.writeText){
@@ -167,7 +212,7 @@ function cartTplPreview(){
   }catch(e){
     txt = '预览失败：' + (e && e.message ? e.message : e);
   }
-  pre.textContent = txt || '（购物车是空的，先往车里放几个单位再看效果）';
+  pre.textContent = txt || '（待命序列为空，先添加目标单位再预览效果）';
 }
 
 function cartTplOpen(open){
@@ -186,6 +231,20 @@ function cartTplVisible(){
   return !!(box && box.style.display !== 'none');
 }
 
+if($('btn-cart-pay')) $('btn-cart-pay').addEventListener('click', function(){
+  if(!HOST_OK) return;
+  var r = ZB.cart.checkout();
+  if(!r || !r.ok){ toast((r && r.msg) || '结算失败', 'err'); return; }
+  state.lastCheckout = r;
+  refreshCash();
+  syncCartBadge();
+  try{ if(typeof syncCouponBadge === 'function') syncCouponBadge(); }catch(e){}
+  renderCart();
+  try{ renderRoster(); }catch(e){}
+  try{ renderBrief(); }catch(e){}
+  try{ search(); }catch(e){}
+  toast('已完成整编 ' + fmt(r.count) + ' 单位（−' + fmt(r.total) + ' CR）', 'ok');
+});
 if($('btn-cart-edit')) $('btn-cart-edit').addEventListener('click', function(){
   cartTplOpen(!cartTplVisible());
 });
@@ -216,14 +275,14 @@ if($('btn-cart-tpl-close')) $('btn-cart-tpl-close').addEventListener('click', fu
 
 if($('btn-cart-copy')) $('btn-cart-copy').addEventListener('click', copyCartText);
 if($('btn-cart-clear')) $('btn-cart-clear').addEventListener('click', function(){
-  if(!cartSafe().count) { toast('购物车已经是空的', 'err'); return; }
+  if(!cartSafe().count) { toast('待命序列已清空', 'err'); return; }
   dlgConfirm('车里 ' + fmt(cartSafe().count) + ' 件、合计 ' + fmt(cartSafe().total)
-    + ' CR，清空后要重新挑一遍。', { title: '清空购物车？', okText: '清空',
+    + ' CR，清空后要重新挑一遍。', { title: '清空待命序列？', okText: '清空',
     cancelText: '算了', danger: true }).then(function(ok){
     if(!ok) return;
     ZB.cart.clear();
     state.lastCheckout = null;
-    toast('购物车已清空', 'ok');
+    toast('待命序列已清空', 'ok');
     syncCartBadge();
     renderCart();
     try{ renderBrief(); }catch(e){ swallow('noisy', '刷新界面', e); }

@@ -84,12 +84,6 @@ function mapOfRecord(rec) {
   return n ? out : null;
 }
 
-/** buildIndex 用的 { 单位名: 作品名 }；内建方式、或这本书没对应记录，返回 null */
-function classMapFor(wb) {
-  const st = classStore();
-  if (st.mode === 'builtin') return null;
-  return mapOfRecord(classRecord(wb, st.mode));
-}
 
 /**
  * v3.13.0：多本库的分类记录。

@@ -96,11 +96,3 @@
       }),
     };
   }
-
-  /** 清空计数与缓冲。只给测试和「导出诊断后重置」用，业务代码不要调。 */
-  function errClear() {
-    ERR_LOG.length = 0;
-    for (const k of Object.keys(ERR_SEEN)) delete ERR_SEEN[k];
-    for (const k of ERR_KINDS) ERR_COUNT[k] = 0;
-    ERR_TOTAL = 0;
-  }

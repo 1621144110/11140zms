@@ -220,7 +220,7 @@
     const isCustom = !!clean(classStore().prompt);
     const user = '单位清单（共 ' + names.length + ' 条）：\n' + names.join('\n');
     // 一条一行的 JSON 输出，按条数估预算；推理模型还要额外留思考空间
-    const maxTokens = Math.max(2000, Math.min(32000, Math.round(names.length * 14) + 2000));
+    const maxTokens = clamp(Math.round(names.length * 14) + 2000, 2000, 32000);
     const model = cfg.model || cfg.proxyPreset || '(酒馆后端)';
     const promptTag = isCustom ? 'custom' : 'default';
 

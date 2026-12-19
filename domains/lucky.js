@@ -93,11 +93,14 @@ async function fillAndSend(text) {
   }
 }
 
-/** 抽一次，然后把结果填进输入框发出去。 */
+/** 抽一次，仅把结果填入输入框（不自动发送，也不触发 AI 回复）。 */
 async function luckyAndSend(opt) {
   const r = Engine.lucky(opt);
   if (!r.ok) return r;
   const text = luckyText(r.unit, r.cost);
-  const sent = await fillAndSend(text);
-  return Object.assign({}, r, { text: text, sent: sent });
+  const filled = fillBox(text, true);
+  return Object.assign({}, r, {
+    text: text,
+    sent: Object.assign({ mode: 'fill' }, filled || { ok: false }),
+  });
 }

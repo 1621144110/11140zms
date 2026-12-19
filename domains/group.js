@@ -123,7 +123,7 @@ const GROUP_LEVEL_MAX = 99;   // 只挡手滑输入，不是真实上限
 function groupLevelOf(g, name) {
   const raw = g && g.level ? g.level[name] : null;
   const n = Math.floor(Number(raw) || GROUP_LEVEL_MIN);
-  return Math.max(GROUP_LEVEL_MIN, Math.min(GROUP_LEVEL_MAX, n));
+  return clamp(n, GROUP_LEVEL_MIN, GROUP_LEVEL_MAX);
 }
 
 /** 从 cur 级升到 want 级的钱：单价 × (cur+1 + … + want) × 座数，与「升到 n 级花 单价 × n」一致 */
@@ -138,7 +138,7 @@ function groupLevelCost(price, qty, cur, want) {
 }
 
 /** 升级某栋建筑到 want 级。钱不够整笔拒绝，不会扣半截。 */
-function groupUpgrade(name, want) {
+function groupUpgrade(name, want, couponRate) {
   const nm = clean(name);
   if (!nm) return { ok: false, msg: '没指定是哪栋建筑' };
   const b = groupBuildings().find(function (x) { return x.name === nm; });
@@ -151,7 +151,12 @@ function groupUpgrade(name, want) {
   if (to > GROUP_LEVEL_MAX) return { ok: false, msg: '最高 ' + GROUP_LEVEL_MAX + ' 级' };
   if (to <= cur) return { ok: false, msg: '已经是 ' + cur + ' 级了，只能往上调' };
 
-  const cost = groupLevelCost(b.price, b.qty, cur, to);
+  const rawCost = groupLevelCost(b.price, b.qty, cur, to);
+  const disc = (couponRate && rawCost > 0 && typeof couponPreview === 'function')
+    ? couponPreview(rawCost, couponRate)
+    : { ok: true, used: false, raw: rawCost, final: rawCost, saved: 0, rate: 0 };
+  if (!disc.ok) return { ok: false, msg: disc.msg };
+  const cost = disc.final;
   const L = readLedger();
   if (cost > L.money) {
     return {
@@ -161,10 +166,14 @@ function groupUpgrade(name, want) {
   }
   L.money = Math.max(0, L.money - cost);
   L.spent += cost;
-  writeLedger(L);
-
   g.level[nm] = to;
-  writeGroup(g);
+  const commitUpg = function () {
+    writeLedger(L);
+    writeGroup(g);
+    if (disc.used && typeof couponConsume === 'function') couponConsume(disc.rate, disc.saved);
+  };
+  if (typeof batchVars === 'function') batchVars('chat', commitUpg);
+  else commitUpg();
   try { syncFab(); } catch(e){ swallow('noisy', '摆放浮窗', e); }
   return {
     ok: true, name: nm, from: cur, level: to, cost: cost, money: L.money,
@@ -325,7 +334,7 @@ function groupSellFactor(firm) {
     if (!c || !(Number(c.price) > 0)) return 1;
     const f = Number(c.price) / STOCK_IPO_PRICE;
     if (!isFinite(f) || f <= 0) return 1;
-    return Math.max(GROUP_SELL_MIN, Math.min(GROUP_SELL_MAX, Math.round(f * 100) / 100));
+    return clamp(Math.round(f * 100) / 100, GROUP_SELL_MIN, GROUP_SELL_MAX);
   } catch (e) { return 1; }
 }
 
@@ -372,7 +381,7 @@ function groupSetSale(mat, firm, ratio) {
   if (!groupFirmOk(f)) return { ok: false, msg: '「' + f + '」不是你的上市公司，先去股市上市' };
   // 允许填 60 当 60% 用，也允许填 0.6
   const rr = r > 1 ? r / 100 : r;
-  g.sale[k] = { ratio: Math.max(0, Math.min(1, rr)), firm: f };
+  g.sale[k] = { ratio: clamp(rr, 0, 1), firm: f };
   writeGroup(g);
   return { ok: true, mat: k, firm: f, ratio: g.sale[k].ratio, state: groupState() };
 }
@@ -587,11 +596,7 @@ function isBuilding(u) {
 /* ---------- 集团状态（仓库 / 回合 / 流水） ---------- */
 function readGroup() {
   const g = { on: true, round: 0, at: 0, store: {}, log: [], first: {}, line: {}, sale: {}, level: {}, learn: {} };
-  let raw = null;
-  try {
-    const bag = getVariables({ type: 'chat' });
-    raw = bag ? bag[VAR_GROUP] : null;
-  } catch(e){ swallow('invariant', '读写聊天变量', e); }
+  const raw = getVar('chat', VAR_GROUP);
   if (raw && typeof raw === 'object') {
     g.on = raw.on !== false;
     g.round = Math.max(0, Math.floor(Number(raw.round) || 0));
@@ -628,7 +633,7 @@ function readGroup() {
       Object.keys(raw.sale).forEach(function (k) {
         const v = raw.sale[k];
         if (!v || typeof v !== 'object') return;
-        const r = Math.max(0, Math.min(1, Number(v.ratio) || 0));
+        const r = clamp(Number(v.ratio) || 0, 0, 1);
         const firm = clean(v.firm);
         if (!firm) return;
         g.sale[k] = { ratio: r, firm: firm };
@@ -639,7 +644,7 @@ function readGroup() {
       Object.keys(raw.level).forEach(function (k) {
         const lv = Math.floor(Number(raw.level[k]));
         if (!isFinite(lv) || lv <= GROUP_LEVEL_MIN) return;   // 1 级是默认值，不必存
-        g.level[k] = Math.max(GROUP_LEVEL_MIN, Math.min(GROUP_LEVEL_MAX, lv));
+        g.level[k] = clamp(lv, GROUP_LEVEL_MIN, GROUP_LEVEL_MAX);
       });
     }
     // AI 评估的 1 级产能：建筑名 -> {items:[{mat,n,unit}], cur, note, ts}
@@ -659,7 +664,7 @@ function readGroup() {
         if (!items.length) return;
         g.learn[k] = {
           items: items,
-          cur: Math.max(0, Math.min(1e12, Number(v.cur) || 0)),
+          cur: clamp(Number(v.cur) || 0, 0, 1e12),
           note: String(v.note || '').slice(0, 120),
           ts: Number(v.ts) || 0,
         };
@@ -708,7 +713,7 @@ function writeGroup(g) {
   Object.keys(g.sale || {}).forEach(function (k) {
     const v = g.sale[k];
     if (!v || !v.firm) return;
-    const r = Math.max(0, Math.min(1, Number(v.ratio) || 0));
+    const r = clamp(Number(v.ratio) || 0, 0, 1);
     if (r <= 0) return;                         // 比例归零等于关掉这条渠道
     sale[k] = { ratio: r, firm: v.firm };
   });
@@ -716,7 +721,7 @@ function writeGroup(g) {
   Object.keys(g.level || {}).forEach(function (k) {
     const lv = Math.floor(Number(g.level[k]));
     if (!isFinite(lv) || lv <= GROUP_LEVEL_MIN) return;   // 1 级不落盘
-    level[k] = Math.max(GROUP_LEVEL_MIN, Math.min(GROUP_LEVEL_MAX, lv));
+    level[k] = clamp(lv, GROUP_LEVEL_MIN, GROUP_LEVEL_MAX);
   });
   const learn = {};
   Object.keys(g.learn || {}).forEach(function (k) {
@@ -846,7 +851,7 @@ function parseGroupPlan(src) {
     plan.learn.push({
       name: nm,
       items: items,
-      cur: Math.max(0, Math.min(1e12, Number(x.cur) || 0)),
+      cur: clamp(Number(x.cur) || 0, 0, 1e12),
       note: clean(x.note || x.reason || '').slice(0, 120),
     });
   });
