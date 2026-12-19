@@ -297,7 +297,7 @@
       }).join('\n');
       const linkNotes = [];
       if (cu.linkGun && typeof unitGunLinkInfo === 'function') {
-        const gi = unitGunLinkInfo();
+        const gi = unitGunLinkInfo(cu.linkGunId);
         if (gi && gi.line) linkNotes.push(gi.line);
       }
       if (cu.linkGaia && typeof unitGaiaLinkInfo === 'function') {

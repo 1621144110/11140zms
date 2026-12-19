@@ -383,9 +383,10 @@ function bindUnits(){
       if(hit) unitRun(function(){ return ZB.units.set({ toggleTag: { name: hit.name, desc: hit.desc } }); });
     });
   }
-  if($('un-link-gun')){
-    $('un-link-gun').addEventListener('change', function(){
-      unitRun(function(){ return ZB.units.set({ linkGun: !!$('un-link-gun').checked }); });
+  if($('un-link-gun-sel')){
+    $('un-link-gun-sel').addEventListener('change', function(){
+      var gid = $('un-link-gun-sel').value || '';
+      unitRun(function(){ return ZB.units.set({ linkGunId: gid }); });
     });
   }
   if($('un-link-gaia')){
