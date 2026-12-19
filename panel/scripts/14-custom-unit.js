@@ -9,8 +9,8 @@ function unitSafe(){
     unitCache = {
       on:false, tabs:[], name:'', origin:'', cry:'', bio:'', theme:'any', scale:'squad', tier:'t2',
       roles:[], roleNames:[], tags:[], themes:[], scales:[], tiers:[], roleDefs:[], tagPool:[], presets:[],
-      wbPresets:[], wbBooks:[], wbAuto:true, wbSync:false, linkGun:false, linkGaia:false,
-      gunInfo:{}, gaiaInfo:{}, price:0, autoPrice:0, priceManual:null, power:0, autoPower:0, off:0, def:0, mainDpm:0, dps:0, powerManual:null,
+      wbPresets:[], wbBooks:[], wbAuto:true, wbSync:false, linkGun:false, linkGunId:'', linkGaia:false,
+      gunInfo:{}, gunList:[], gaiaInfo:{}, price:0, autoPrice:0, priceManual:null, power:0, autoPower:0, off:0, def:0, mainDpm:0, dps:0, powerManual:null,
       owned:0, testMode:false, max:12
     };
   }
@@ -103,11 +103,26 @@ function renderUnits(){
     }).join('');
   }
 
-  if($('un-link-gun')){
-    $('un-link-gun').checked = !!s.linkGun;
+  if($('un-link-gun-sel')){
+    var gsel = $('un-link-gun-sel');
+    var glist = Array.isArray(s.gunList) ? s.gunList : [];
+    var curGid = s.linkGun ? String(s.linkGunId || '') : '';
+    var gsig = glist.map(function(x){ return x.id + ':' + x.name + ':' + (x.carryName || '') + ':' + (x.equipped ? 1 : 0); }).join('|') + '||' + curGid;
+    if(gsel.getAttribute('data-sig') !== gsig){
+      var gh = '<option value="">' + (glist.length ? '不配发' : '不配发（需先在枪械栏配齐）') + '</option>';
+      glist.forEach(function(g){
+        var meta = [g.carryName, g.catName, g.ammoCode].filter(Boolean).join(' · ');
+        gh += '<option value="' + esc(g.id) + '">' + esc(g.name) + (meta ? '（' + esc(meta) + '）' : '') + '</option>';
+      });
+      if(curGid && !glist.some(function(g){ return g.id === curGid; })){
+        gh += '<option value="' + esc(curGid) + '">原配枪械已移除或未就绪</option>';
+      }
+      gsel.innerHTML = gh;
+      gsel.setAttribute('data-sig', gsig);
+    }
+    gsel.value = curGid;
     if($('un-link-gun-lbl')){
-      var gi = s.gunInfo || {};
-      $('un-link-gun-lbl').textContent = gi.ready ? ('配发定制枪械：「' + gi.name + '」（+15% 战力与造价）') : '配发定制枪械（需先在枪械定制命名）';
+      $('un-link-gun-lbl').textContent = (s.linkGun && s.gunInfo && s.gunInfo.ready) ? '配发枪械（+15% 战力/造价）' : '配发枪械';
     }
   }
   if($('un-link-gaia')){

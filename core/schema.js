@@ -38,7 +38,7 @@ const STORE_SCHEMA = {
   zb_ai_log: { ver: 1, note: '副模型调用记录' },
   zb_gaia: { ver: 1, note: '星球改造进度（自带独立版本号 GAIA_VER=3，兼容继承 v2）' },
   zb_aug: { ver: 1, note: '义体改造' },
-  zb_gun: { ver: 1, note: '专属枪械' },
+  zb_gun: { ver: 1, note: '专属枪械（多槽位 v2，兼容继承 v1 单枪）' },
   zb_pillar: { ver: 1, note: '龙阳天柱' },
   zb_units: { ver: 1, note: '自定义单位（自带独立版本号 UNIT_VER=2，兼容继承 v1）' },
   zb_units_saved: { ver: 1, note: '自定义单位模板（脚本变量，自带 UNIT_VER=2）' },

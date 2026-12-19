@@ -84,3 +84,76 @@ html[data-scheme="light"] .gpart-thumb{
   object-fit:contain; display:block; pointer-events:none;
 }
 .gpart-main{flex:1 1 auto; min-width:0}
+
+/* 枪械栏顶部多槽位条（最多 4 把，自由增删 + 装备开关） */
+.gunbar{
+  display:flex; align-items:center; justify-content:space-between;
+  gap:8px; flex-wrap:wrap; margin-bottom:10px;
+}
+.gslots{
+  display:flex; align-items:center; gap:6px; flex-wrap:wrap; flex:1 1 auto; min-width:0;
+}
+.gslot{
+  display:inline-flex; align-items:center; gap:6px;
+  padding:4px 9px 4px 6px; border-radius:6px;
+  border:1px solid var(--line2); background:rgba(var(--bg-rgb),.32);
+  color:var(--fg); font-size:11.5px; cursor:pointer;
+  transition:border-color .15s, background .15s;
+}
+.gslot:hover{ border-color:var(--line3); background:rgba(var(--bg-rgb),.5); }
+.gslot.on{
+  border-color:rgba(var(--acc-rgb),.75);
+  background:rgba(var(--acc-rgb),.12);
+}
+.gslot.stowed .gslot-n{ opacity:.62; }
+.gslot-eq{
+  appearance:none; width:16px; height:16px; padding:0; border-radius:999px;
+  border:1.5px solid var(--line3); background:transparent; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center;
+  flex:0 0 auto; transition:border-color .15s, background .15s;
+}
+.gslot-eq::after{
+  content:''; width:6px; height:6px; border-radius:999px;
+  background:transparent; transition:background .15s;
+}
+.gslot-eq.eq{
+  border-color:rgba(var(--acc-rgb),.9);
+  background:rgba(var(--acc-rgb),.16);
+}
+.gslot-eq.eq::after{ background:var(--acc); }
+.gslot-n{ font-weight:600; max-width:118px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gslot-meta{
+  font-size:10px; color:var(--dim);
+  padding:1px 5px; border-radius:4px;
+  background:rgba(var(--line2-rgb,128,128,128),.14);
+}
+.gunbar-act{
+  display:inline-flex; align-items:center; gap:5px; flex-wrap:wrap;
+}
+.gunbar-cnt{
+  font-size:10.5px; color:var(--dim); margin-right:2px; font-variant-numeric:tabular-nums;
+}
+.gico{
+  width:13px; height:13px; stroke:currentColor; fill:none;
+  stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
+  vertical-align:-2px; margin-right:3px; flex:0 0 auto;
+}
+
+/* 参数条第 3 行：涂装与共鸣各占两格，保持四列对齐 */
+.gunstat > .gstat-wide{ grid-column:span 2; }
+
+/* 弹药 × 附魔「战术共鸣」提示卡 */
+.gun-res-card{
+  margin-top:8px; padding:7px 10px; border-radius:6px;
+  border:1px solid rgba(var(--acc-rgb),.42);
+  background:linear-gradient(90deg, rgba(var(--acc-rgb),.11), rgba(var(--acc-rgb),0) 75%), rgba(var(--bg-rgb),.32);
+  font-size:11.5px; line-height:1.48;
+}
+.gun-res-hd{
+  display:flex; align-items:center; gap:6px; margin-bottom:2px;
+}
+.gun-res-hd b{ color:var(--acc); font-size:12px; }
+.gun-res-desc{ color:var(--dim); font-size:11px; }
+
+/* 自定义单位配发枪械下拉 */
+#un-link-gun-sel{ min-width:170px; max-width:260px; font-size:11px; padding:3px 7px; }
