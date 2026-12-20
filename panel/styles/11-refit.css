@@ -1,0 +1,82 @@
+/* ====================== 单位模块化改装（Refit）面板样式 ====================== */
+.refit-wrap{display:flex;flex-direction:column;gap:14px}
+.refit-slot{display:flex;flex-direction:column;gap:8px}
+.refit-slot-hd{
+  display:flex;align-items:center;gap:8px;
+  font-size:13px;font-weight:600;color:var(--txt-hi);letter-spacing:.02em;
+}
+.refit-slot-hd::before{
+  content:"";display:inline-block;width:3px;height:14px;border-radius:2px;
+  background:var(--cool);flex:0 0 3px;
+}
+.refit-slot-mode{
+  font-size:11px;font-weight:500;color:var(--dim);
+}
+.refit-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+}
+@media (max-width:640px){
+  .refit-grid{grid-template-columns:1fr}
+}
+.refit-opt{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  width:100%;text-align:left;cursor:pointer;
+  padding:10px 12px;border-radius:var(--radius-md);
+  background:var(--panel);border:1px solid var(--line);
+  color:var(--txt2);font-family:var(--font-ui);font-size:12.5px;line-height:1.45;
+  transition:border-color .15s ease,background-color .15s ease,color .15s ease;
+}
+.refit-opt:hover{
+  background:var(--hover);border-color:var(--line2);color:var(--txt);
+}
+.refit-opt.on{
+  background:rgba(var(--cool-rgb),.11);
+  border-color:rgba(var(--cool-rgb),.62);
+  color:var(--cool);
+}
+.refit-opt-main{
+  display:flex;flex-direction:column;gap:4px;min-width:0;flex:1;
+}
+.refit-opt-lbl{
+  font-weight:500;word-break:break-word;
+}
+.refit-opt-stats{
+  display:flex;flex-wrap:wrap;gap:4px;
+}
+.refit-stat-pill{
+  font-family:var(--font-num);font-size:10.5px;line-height:1.3;
+  padding:1px 5px;border-radius:4px;
+  background:rgba(var(--ok-rgb),.12);color:var(--ok-fg);
+  border:1px solid rgba(var(--ok-rgb),.28);
+}
+.refit-stat-pill.neg{
+  background:rgba(var(--red-rgb),.12);color:var(--red-fg);
+  border-color:rgba(var(--red-rgb),.28);
+}
+.refit-opt-pr{
+  flex:0 0 auto;white-space:nowrap;
+  font-family:var(--font-num);font-size:11.5px;font-weight:600;
+  color:var(--acc);letter-spacing:.02em;
+}
+.refit-opt-pr.std{
+  color:var(--warn);font-family:var(--font-ui);font-weight:600;
+}
+.refit-sum-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  padding:7px 10px;border-radius:var(--radius-sm);
+  background:var(--bg2);border:1px solid var(--line3);
+  font-size:11.5px;color:var(--txt2);
+}
+.refit-sum-bar b{color:var(--acc);font-family:var(--font-num)}
+.refit-reset{
+  background:transparent;border:1px solid var(--line2);color:var(--txt2);
+  border-radius:var(--radius-sm);padding:2px 8px;font-size:11px;cursor:pointer;
+}
+.refit-reset:hover{border-color:var(--acc-bd);color:var(--txt)}
+.rcard .r-refit{
+  font-size:10.5px;color:var(--cool);line-height:1.35;margin-top:2px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.citem .ci-refit{
+  font-size:11px;color:var(--cool);margin-top:2px;
+}

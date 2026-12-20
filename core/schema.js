@@ -45,6 +45,7 @@ const STORE_SCHEMA = {
   zb_fx: { ver: 1, note: '股市 FX 终端' },
   zb_presence: { ver: 1, note: '场景预设与在场态分层（随行在场 / 战区驻防 / 亚空间待命）' },
   zb_checkpoints: { ver: 1, note: '楼层快照与删楼/分支回溯存档' },
+  zb_refit: { ver: 1, note: '单位改装方案变体注册表（同型号多配置并存）' },
 };
 
 /* 迁移登记表：{ 存储名: { 起始版本: (原始值) => 新值 } }。

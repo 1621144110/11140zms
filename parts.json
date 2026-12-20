@@ -39,6 +39,7 @@
     "domains/custom-unit.js",
     "domains/presence.js",
     "domains/skin-cycle.js",
+    "domains/refit.js",
     "domains/coupons.js",
     "domains/checkpoints.js",
     "shell/fx-terminal.js",

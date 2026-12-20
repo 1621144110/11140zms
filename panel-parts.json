@@ -17,7 +17,8 @@
     "panel/styles/07-outfit.css",
     "panel/styles/08-forms-gallery.css",
     "panel/styles/09-gun-art.css",
-    "panel/styles/10-recruit-gallery.css"
+    "panel/styles/10-recruit-gallery.css",
+    "panel/styles/11-refit.css"
   ],
   "views": [
     "panel/views/00-shell.html",
