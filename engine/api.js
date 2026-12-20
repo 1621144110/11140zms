@@ -16,6 +16,12 @@
     lifecycle: lifecycleStats,
     meta: meta, search: search, detail: detail, detailByName: detailByName, families: families, family: familyByKey,
     ledger: ledger, ledgerQuick: ledgerQuick, recruit: recruit, recruitByName: recruitByName, refund: refund,
+    refit: {
+      preview: refitPreview,
+      convert: refitConvert,
+      baseName: refitBaseName,
+      prune: refitPrune,
+    },
     legions: {
       state: legionState, create: legionCreate, rename: legionRename, remove: legionRemove,
       add: legionAdd, setQty: legionSetQty, setLeader: legionSetLeader, prune: legionPrune,

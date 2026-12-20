@@ -251,15 +251,22 @@ function assemble(units, rules) {
  */
 function unitInIndex(d, name) {
   if (!d || !Array.isArray(d.units)) return null;
-  if (d.byName && typeof d.byName.get === 'function') return d.byName.get(name) || null;
-  return d.units.find(function (u) { return u.name === name; }) || null;
+  let hit = null;
+  if (d.byName && typeof d.byName.get === 'function') hit = d.byName.get(name) || null;
+  else hit = d.units.find(function (u) { return u.name === name; }) || null;
+  if (!hit && typeof name === 'string' && name.indexOf('〔') >= 0 && typeof refitBaseName === 'function') {
+    const base = refitBaseName(name);
+    if (base && base !== name) {
+      if (d.byName && typeof d.byName.get === 'function') hit = d.byName.get(base) || null;
+      else hit = d.units.find(function (u) { return u.name === base; }) || null;
+    }
+  }
+  return hit;
 }
 
 /** 名字在不在库里。同上，走表或走扫，语义一致。 */
 function hasUnitInIndex(d, name) {
-  if (!d || !Array.isArray(d.units)) return false;
-  if (d.byName && typeof d.byName.has === 'function') return d.byName.has(name);
-  return d.units.some(function (u) { return u.name === name; });
+  return !!unitInIndex(d, name);
 }
 
 const _SKIN_DOT_RE = /[·・•∙⋅﹒．.‧]/g;

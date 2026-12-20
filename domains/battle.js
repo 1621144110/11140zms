@@ -66,15 +66,16 @@ function battleCampStats(camp) {
   try { d = Engine.index(); } catch (e) { d = null; }
   const roster = battleRosterMap();
   const rows = (camp.rows || []).map(function (r) {
-    const u = d ? unitInIndex(d, r.name) : null;
+    const ref = (d && typeof refitResolve === 'function') ? refitResolve(d, r.name) : null;
+    const u = ref ? ref.u : (d ? unitInIndex(d, r.name) : null);
     /* 自定义单位不在世界书里，但它确实在编制里：给一口价，别标成「世界书里没有」。 */
     const cu = u ? null : customUnitDef(r.name);
     const cuPrice = cu ? (typeof customUnitPrice === 'function' ? customUnitPrice(cu) : CUSTOM_UNIT_PRICE) : 0;
     const cuPower = cu ? (typeof customUnitPower === 'function' ? customUnitPower(cu) : 0) : 0;
-    const uPower = u ? (typeof gaiaWarApplyStats === 'function' ? gaiaWarApplyStats(u.stats, u.power).power : u.power) : 0;
+    const uPower = ref ? ref.power : (u ? (typeof gaiaWarApplyStats === 'function' ? gaiaWarApplyStats(u.stats, u.power).power : u.power) : 0);
     return {
       name: r.name, qty: r.qty,
-      price: u ? u.price : cuPrice, power: u ? uPower : cuPower,
+      price: ref ? ref.price : (u ? u.price : cuPrice), power: u ? uPower : cuPower,
       type: u ? u.type : (cu ? '自定义单位' : '未知'),
       work: u ? u.work : (cu ? (cu.origin || '自建编制') : '（世界书里没有）'),
       form: u ? u.form : '原版', missing: !u && !cu,
