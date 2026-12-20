@@ -23,9 +23,9 @@ function syncCartBadge(){
 /** 加车。列表卡片和详情弹层共用；成功后统一刷徽标 + 当前页。 */
 function addToCart(name, n, opt){
   var o = opt || {};
-  var r = ZB.cart.add(name, n || 1);
+  var r = ZB.cart.add(name, n || 1, o.refitPicks);
   if(!r.ok){ toast(r.msg || '加入待命序列失败', 'err'); return r; }
-  toast('已加入待命序列：' + (n||1) + ' × ' + name, 'ok');
+  toast('已加入待命序列：' + (n||1) + ' × ' + (r.name || name), 'ok');
   syncCartBadge();
   if(state.pane === 'p-cart') renderCart();
   try{ renderBrief(); }catch(e){ swallow('noisy', '刷新界面', e); }
@@ -123,10 +123,12 @@ function renderCart(rollFrom){
     var uniqCh = it.unique ? '<span class="chip amber" title="唯一单位：同时仅可持有 1 个">唯一</span>' : '';
     var freeCh = it.free ? '<span class="chip acc" title="从集团仓库提出来的，0 CR 随单结算，结算时从仓库存量里扣">提取</span>' : '';
     var cusCh = it.custom ? '<span class="chip amber" title="自己捏的单位，不在世界书里，按一口价结算">自建</span>' : '';
+    var refCh = it.isRefit ? '<span class="chip cool" title="改装方案：'+esc(it.refitSummary || '')+'">改装</span>' : '';
     var upDis = (it.unique && it.qty >= 1) ? ' disabled title="唯一单位最多 1 个"' : ' title="加 1"';
     return '<div class="citem" data-n="' + esc(it.name) + '"' + (it.free ? ' data-free="1"' : '') + (it.custom ? ' data-cus="1"' : '') + (it.unique ? ' data-uniq="1"' : '') + '>'
       +   '<div class="ci-main">'
-      +     '<div class="ci-name">' + esc(it.name) + ' ' + form + uniqCh + freeCh + cusCh + '</div>'
+      +     '<div class="ci-name">' + esc(it.baseName || it.name) + ' ' + form + refCh + uniqCh + freeCh + cusCh + '</div>'
+      +     (it.isRefit && it.refitSummary ? ('<div class="ci-refit">改装：' + esc(it.refitSummary) + (it.refitCost > 0 ? (' (+' + fmt(it.refitCost) + ' CR/台)') : '') + '</div>') : '')
       +     '<div class="ci-meta">' + esc(it.free ? ('仓库提取' + (it.unit ? ' · ' + it.unit : '') + ' · 0 CR') : (bits + ' · 单价 ' + fmt(it.price) + ' CR')) + '</div>'
       +   '</div>'
       +   '<div class="ci-qty">'

@@ -43,8 +43,9 @@ function renderRoster(){
     var pm = prsMeta[pst] || prsMeta.present;
     return '<div class="rcard'+(l?' lent':'')+'" draggable="true" data-unit="'+esc(r.name)+'" title="点击查看单位设定 · 按住拖到右侧军团里即可编入">'+
       '<span class="rq">×'+r.qty+'</span>'+
-      '<div class="rn">'+esc(r.name)+'</div>'+
-      '<div class="rt">'+esc(r.type)+(r.form!=='原版' ? ' · '+esc(r.form) : '')+'</div>'+
+      '<div class="rn">'+esc(r.baseName || r.name)+'</div>'+
+      '<div class="rt">'+esc(r.type)+(r.form!=='原版' ? ' · '+esc(r.form) : '')+(r.isRefit ? ' · 改装' : '')+'</div>'+
+      (r.isRefit && r.refitSummary ? '<div class="r-refit" title="'+esc(r.refitDetail || r.refitSummary)+'">'+esc(r.refitSummary)+'</div>' : '')+
       (l ? '<div class="rl">军团借调 '+l+'</div>' : '')+
       '<div class="rmeta">'+
         '<div class="rp">'+fmt(r.price*r.qty)+' CR</div>'+
