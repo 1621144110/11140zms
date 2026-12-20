@@ -180,15 +180,22 @@
     let total = 0, count = 0;
     for (const name of Object.keys(cart)) {
       const qty = cart[name];
-      const u = unitInIndex(d, name);
+      const ref = typeof refitResolve === 'function' ? refitResolve(d, name) : null;
+      const u = ref ? ref.u : unitInIndex(d, name);
       if (!u) { missing.push({ name: name, qty: qty }); continue; }
-      const cost = (u.price || 0) * qty;
+      const unitPrice = ref ? ref.price : (u.price || 0);
+      const cost = unitPrice * qty;
       total += cost;
       count += qty;
       items.push({
-        name: u.name, qty: qty, price: u.price || 0, cost: cost,
+        name: name, baseName: u.name, qty: qty,
+        price: unitPrice, basePrice: u.price || 0,
+        refitCost: ref ? ref.refitCost : 0,
+        isRefit: !!(ref && ref.isRefit),
+        refitSummary: ref ? ref.summary : '',
+        cost: cost,
         type: u.type, work: u.work, form: u.form, family: u.family,
-        unique: !!u.unique, power: u.power, i: u.i,
+        unique: !!u.unique, power: ref ? ref.power : u.power, i: u.i,
       });
     }
     items.sort((a, b) => b.cost - a.cost);
@@ -325,31 +332,40 @@
     return { ok: true, total: r.total, money: money };
   }
 
-  function cartUniqueError(d, nm, wantQty, ledgerOverride) {
+  function cartUniqueError(d, nm, wantQty, ledgerOverride, cartOverride) {
     const u = unitInIndex(d, nm);
     if (!u || !u.unique) return '';
     const L = ledgerOverride || readLedger();
-    const have = (L && L.roster) ? (Number(L.roster[u.name]) || 0) : 0;
+    const have = (L && L.roster)
+      ? (typeof refitOwnedCount === 'function' ? refitOwnedCount(L.roster, u.name) : (Number(L.roster[u.name]) || 0))
+      : 0;
     if (have >= 1) return '「' + u.name + '」为唯一单位，当前编制已持有，无法重复招募';
-    if (wantQty > 1) return '「' + u.name + '」为唯一单位，同时最多只能招募 1 个';
+    const inCart = (cartOverride && typeof refitOwnedCount === 'function')
+      ? refitOwnedCount(cartOverride, u.name)
+      : wantQty;
+    if (wantQty > 1 || inCart > 1) return '「' + u.name + '」为唯一单位，同时最多只能招募 1 个';
     return '';
   }
 
-  function cartAdd(name, n) {
+  function cartAdd(name, n, refitPicks) {
     const nm = String(name || '').trim();
     if (!nm) return { ok: false, msg: '没有指定单位' };
     const d = must();
-    if (!hasUnitInIndex(d, nm)) return { ok: false, msg: '该单位不在当前数据库' };
+    const u = unitInIndex(d, nm);
+    if (!u) return { ok: false, msg: '该单位不在当前数据库' };
+    const targetKey = (refitPicks !== undefined && typeof refitRegisterVariant === 'function')
+      ? refitRegisterVariant(u, refitPicks)
+      : nm;
     const qty = cartQty(n, 1);
     const cart = readCart();
     const next = Object.assign({}, cart);
-    next[nm] = (Number(cart[nm]) || 0) + qty;
-    const uErr = cartUniqueError(d, nm, next[nm]);
+    next[targetKey] = (Number(cart[targetKey]) || 0) + qty;
+    const uErr = cartUniqueError(d, targetKey, next[targetKey], null, next);
     if (uErr) return { ok: false, msg: uErr, cart: cartList() };
     const gate = cartGate(next);
     if (!gate.ok) return gate;
     writeCart(next);
-    return { ok: true, name: nm, qty: next[nm], cart: cartList() };
+    return { ok: true, name: targetKey, qty: next[targetKey], cart: cartList() };
   }
 
   function cartSet(name, qty) {
@@ -362,12 +378,13 @@
     else next[nm] = n;
     // 只在「加量」时过闸门；减量/移除永远放行
     if (n > (cart[nm] || 0)) {
-      const uErr = cartUniqueError(must(), nm, n);
+      const uErr = cartUniqueError(must(), nm, n, null, next);
       if (uErr) return { ok: false, msg: uErr, cart: cartList() };
       const gate = cartGate(next);
       if (!gate.ok) return gate;
     }
     writeCart(next);
+    if (n <= 0) { try { if (typeof refitPrune === 'function') refitPrune(); } catch (e) {} }
     return { ok: true, cart: cartList() };
   }
 
@@ -431,7 +448,7 @@
     const LChk = readLedger();
     for (const it of r.items) {
       if (it.free || it.custom) continue;
-      const uErr = cartUniqueError(dChk, it.name, it.qty, LChk);
+      const uErr = cartUniqueError(dChk, it.name, it.qty, LChk, cart);
       if (uErr) return { ok: false, msg: uErr + '，请先从待命序列调整或移除' };
     }
     const rawTotal = r.total;

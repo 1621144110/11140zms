@@ -50,6 +50,17 @@ function briefRosterPart() {
   const filtered = typeof presenceIsFiltered === 'function' && presenceIsFiltered();
   const fmtUnitLine = function (r) {
     let line = '- ' + r.name + ' ×' + r.qty + '（' + r.work + '，' + r.form + '，单价 ' + fmtMoney(r.price) + '）';
+    if (r.isRefit && r.refitDetail) {
+      line += '｜改装：' + r.refitDetail;
+      if (r.refitBonus && Object.keys(r.refitBonus).length) {
+        const rbTxt = Object.keys(r.refitBonus).map(function (k) {
+          const b = r.refitBonus[k];
+          const sgn = b.delta >= 0 ? '+' : '';
+          return k + ' ' + fmtMoney(b.after) + '(' + sgn + fmtMoney(b.delta) + ')';
+        }).join(' / ');
+        line += '｜改装战力 ' + fmtMoney(r.power) + (rbTxt ? ('｜' + rbTxt) : '');
+      }
+    }
     if (!r.custom && r.warBonus && Object.keys(r.warBonus).length) {
       const bTxt = Object.keys(r.warBonus).map(function (k) {
         return k + ' ' + fmtMoney(r.warBonus[k].buffed) + '(+' + r.warBonus[k].pct + '%)';
@@ -176,6 +187,7 @@ function briefCartPart() {
         return;
       }
       out.push('- ' + it.name + ' ×' + it.qty + '（' + it.work + '，' + it.form
+        + (it.isRefit && it.refitSummary ? ('，改装：' + it.refitSummary) : '')
         + '，单价 ' + fmtMoney(it.price) + '，小计 ' + fmtMoney(it.cost) + '）');
     });
     if (live.items.length > 24) out.push('- ……另有 ' + (live.items.length - 24) + ' 种');

@@ -223,7 +223,7 @@
     };
   }
 
-  function detail(i) {
+  function detail(i, opt) {
     const d = must();
     const u = d.units[i];
     if (!u) throw new Error('条目不存在');
@@ -243,16 +243,36 @@
       ? fam.forms.map(formRow)
       : [formRow(i)];
 
-    const warRes = typeof gaiaWarApplyStats === 'function'
-      ? gaiaWarApplyStats(u.stats, u.power)
-      : { basePower: u.power, power: u.power, stats: u.stats, bonusMap: {} };
+    const refOpt = opt && typeof opt === 'object' ? opt : null;
+    const ref = typeof refitCalc === 'function' ? refitCalc(u, refOpt ? refOpt.picks : null) : null;
+    const warRes = ref
+      ? { basePower: ref.basePower, power: ref.power, stats: ref.stats, bonusMap: ref.warBonus }
+      : (typeof gaiaWarApplyStats === 'function'
+        ? gaiaWarApplyStats(u.stats, u.power)
+        : { basePower: u.power, power: u.power, stats: u.stats, bonusMap: {} });
+
+    const activeKey = (refOpt && refOpt.variantKey) ? refOpt.variantKey : (ref ? ref.key : u.name);
 
     return {
       i: i,
-      name: u.name, work: u.work, form: u.form, family: u.family,
-      type: u.type, sub: u.sub, rank: u.rank || '', unique: !!u.unique, org: u.org || null, price: u.price, basePower: u.power, power: warRes.power,
-      powerBreakdown: typeof calcUnitPowerBreakdown === 'function' ? calcUnitPowerBreakdown(warRes.stats) : null,
+      name: activeKey,
+      baseName: u.name,
+      work: u.work, form: u.form, family: u.family,
+      type: u.type, sub: u.sub, rank: u.rank || '', unique: !!u.unique, org: u.org || null,
+      basePrice: u.price,
+      price: ref ? ref.price : u.price,
+      origPower: u.power,
+      basePower: warRes.basePower,
+      power: warRes.power,
+      powerBreakdown: ref ? ref.powerBreakdown : (typeof calcUnitPowerBreakdown === 'function' ? calcUnitPowerBreakdown(warRes.stats) : null),
       baseStats: u.stats, stats: warRes.stats, warBonus: warRes.bonusMap,
+      refits: Array.isArray(u.refits) ? u.refits : [],
+      isRefit: !!(ref && ref.isRefit),
+      refitKey: activeKey,
+      refitPicks: ref ? ref.picks : {},
+      refitCost: ref ? ref.refitCost : 0,
+      refitSummary: ref ? ref.summary : '',
+      refitBonus: ref ? ref.refitBonus : {},
       body: u.body, bg: u.bg,
       keys: atomicKeys(u),
       keysNeeded: activationKeys(u),
@@ -271,6 +291,36 @@
     };
   }
 
+  function refitPreview(unitRef, picks) {
+    const d = must();
+    const u = (typeof unitRef === 'number' || /^\d+$/.test(String(unitRef)))
+      ? d.units[Number(unitRef)]
+      : unitInIndex(d, String(unitRef || ''));
+    if (!u) return { ok: false, msg: '条目不存在' };
+    if (typeof refitCalc !== 'function') return { ok: false, msg: '改装模块未就绪' };
+    const r = refitCalc(u, picks);
+    return {
+      ok: true,
+      key: r.key,
+      baseName: r.baseName,
+      isRefit: r.isRefit,
+      picks: r.picks,
+      pickedItems: r.pickedItems,
+      basePrice: r.basePrice,
+      refitCost: r.refitCost,
+      price: r.price,
+      origPower: r.origPower,
+      basePower: r.basePower,
+      power: r.power,
+      powerBreakdown: r.powerBreakdown,
+      stats: r.stats,
+      refitBonus: r.refitBonus,
+      warBonus: r.warBonus,
+      summary: r.summary,
+      detailSummary: r.detailSummary,
+    };
+  }
+
   /** 按单位名称查详情（优先当前世界书条目；找不到时回落自定义单位与编制/军团摘要）。 */
   function detailByName(name) {
     const nm = String(name || '').trim();
@@ -278,8 +328,9 @@
     let d = null;
     try { d = must(); } catch (e) { d = null; }
     if (d) {
-      const u = unitInIndex(d, nm);
-      if (u) return detail(u.i);
+      const v = typeof refitGetVariant === 'function' ? refitGetVariant(nm) : null;
+      const u = unitInIndex(d, v ? v.base : nm);
+      if (u) return detail(u.i, v ? { variantKey: nm, picks: v.picks } : null);
     }
     const cu = typeof customUnitDef === 'function' ? customUnitDef(nm) : null;
     if (cu && typeof unitCalc === 'function') {
