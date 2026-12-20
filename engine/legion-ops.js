@@ -74,16 +74,19 @@
     const S = readLegions();
     const list = S.list.map(function (lg) {
       const rows = lg.rows.map(function (r) {
-        const u = d ? unitInIndex(d, r.name) : null;
+        const ref = (d && typeof refitResolve === 'function') ? refitResolve(d, r.name) : null;
+        const u = ref ? ref.u : (d ? unitInIndex(d, r.name) : null);
         const cu = u ? null : customUnitDef(r.name);
         const have = Number(L.roster[r.name]) || 0;
-        const warPow = u ? (typeof gaiaWarApplyStats === 'function' ? gaiaWarApplyStats(u.stats, u.power).power : u.power)
-          : (cu ? (typeof customUnitPower === 'function' ? customUnitPower(cu) : 0) : 0);
+        const warPow = ref ? ref.power
+          : (u ? (typeof gaiaWarApplyStats === 'function' ? gaiaWarApplyStats(u.stats, u.power).power : u.power)
+            : (cu ? (typeof customUnitPower === 'function' ? customUnitPower(cu) : 0) : 0));
         const cuPr = cu ? (typeof customUnitPrice === 'function' ? customUnitPrice(cu) : CUSTOM_UNIT_PRICE) : 0;
         return {
           name: r.name, qty: r.qty, have: have, over: r.qty > have,
           type: u ? u.type : (cu ? '自定义单位' : '未知'), work: u ? u.work : (cu ? (cu.origin || '自建编制') : '（世界书里没有）'),
-          form: u ? u.form : '原版', price: u ? u.price : cuPr, power: warPow,
+          form: u ? u.form : '原版', price: ref ? ref.price : (u ? u.price : cuPr), power: warPow,
+          isRefit: !!(ref && ref.isRefit), refitSummary: ref ? ref.summary : '',
           missing: !u && !cu, leaderOk: legionLeaderOk(u || cu), isLeader: r.name === lg.leader,
         };
       });

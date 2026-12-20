@@ -127,6 +127,196 @@ function parseOutfitIndex(content) {
   return out;
 }
 
+
+const _RE_REFIT_HEAD = /(?:^|\n)\s*(?:【(?:可选改装|改装方案|载具改装|单位改装|武装改装|模块化改装)】|(?:可选改装|改装方案|载具改装|单位改装|武装改装)\s*[：:])\s*(?:\r?\n|$)/;
+const _RE_REFIT_STOP = /^\s*【[^【】\n]{1,24}】\s*$/;
+const _RE_REFIT_BULLET = /^(?:[-•·*●▪▸▹▶]|\d+[.、）)])\s*(.+)$/;
+const _RE_REFIT_SLOT_LEAD = /^[▎▍▌▋▊▉|｜#＃\s]+/;
+const _RE_REFIT_MODE = /[·•・\s（(]*(单选|多选)[）)]*\s*$/;
+const _RE_REFIT_DEFAULT = /(?:^|[\s|｜（(【\[,，])(?:标配|默认|免费|原厂|\+0(?:\s*(?:CR|PTS|点))?)(?:$|[\s|｜）)】\],，])/i;
+const _RE_REFIT_COST_SEG = /^(?:价格\s*)?[+＋]?\s*([0-9][0-9,]*)\s*(?:CR|PTS|点|信用点)?$/i;
+const _RE_REFIT_COST_INLINE = /[（(\[]\s*(?:价格\s*)?[+＋]\s*([0-9][0-9,]*)\s*(?:CR|PTS|点|信用点)?\s*[）)\]]/i;
+const _RE_REFIT_SHORT_TAG = /(?:简称|短名)\s*[=＝:：]\s*([^|｜\]）)\s]+)/;
+
+let _RE_REFIT_STAT_CACHE = null;
+function _getRefitStatRegex() {
+  if (!_RE_REFIT_STAT_CACHE) {
+    _RE_REFIT_STAT_CACHE = new RegExp('(' + ALL_STAT_ORDER.join('|') + ')\\s*([+＋\\-−])\\s*([0-9][0-9,]*(?:\\.\\d+)?)(%?)', 'g');
+  }
+  return _RE_REFIT_STAT_CACHE;
+}
+
+function _refitMakeShort(label, explicitShort) {
+  if (explicitShort) return clean(explicitShort).slice(0, 14);
+  let s = clean(label || '');
+  s = s.replace(/^[加换升配安]装\s*/, '').replace(/^(?:标准|标配|顶配|重装)\s*/, '');
+  const paren = s.search(/[（(【\[]/);
+  if (paren > 1) s = s.slice(0, paren).trim();
+  s = s.replace(/[！!。，,；;]+$/, '').trim();
+  if (!s) s = clean(label || '').slice(0, 12);
+  if (s.length > 14) s = s.slice(0, 14);
+  return s;
+}
+
+function _parseRefitStats(seg) {
+  if (!seg) return null;
+  const re = _getRefitStatRegex();
+  re.lastIndex = 0;
+  let stats = null;
+  let m;
+  while ((m = re.exec(seg))) {
+    const k = m[1];
+    const sign = (m[2] === '-' || m[2] === '−') ? -1 : 1;
+    const val = Number(String(m[3] || '').replace(/,/g, ''));
+    const isPct = m[4] === '%';
+    if (!isFinite(val) || val === 0) continue;
+    if (!stats) stats = {};
+    if (!stats[k]) stats[k] = { add: 0, pct: 0 };
+    if (isPct) stats[k].pct += sign * val;
+    else stats[k].add += sign * val;
+  }
+  return stats;
+}
+
+/**
+ * 解析单位正文中的「【可选改装】/【改装方案】」区块。
+ * 返回 [{ title, mode: 'single'|'multi', options: [{ label, short, cost, isDefault, stats }] }]
+ */
+function parseRefits(content) {
+  const text = String(content || '');
+  const hm = _RE_REFIT_HEAD.exec(text);
+  if (!hm) return [];
+  const lines = text.slice(hm.index + hm[0].length).split(/\r?\n/);
+  const slots = [];
+  let cur = null;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const raw = lines[i].trim();
+    if (!raw) continue;
+    if (_RE_REFIT_STOP.test(raw)) break;
+
+    const bm = _RE_REFIT_BULLET.exec(raw);
+    if (bm) {
+      if (!cur) {
+        cur = { title: '通用改装', mode: 'single', options: [] };
+        slots.push(cur);
+      }
+      let itemBody = bm[1].trim();
+      if (!itemBody) continue;
+
+      let explicitShort = '';
+      const sm = _RE_REFIT_SHORT_TAG.exec(itemBody);
+      if (sm) {
+        explicitShort = clean(sm[1]);
+        itemBody = itemBody.replace(sm[0], '').trim();
+      }
+
+      const segs = itemBody.split(/\s*[|｜]\s*/).map(function (x) { return x.trim(); }).filter(Boolean);
+      let label = segs[0] || itemBody;
+      let cost = 0;
+      let isDefault = false;
+      let stats = null;
+
+      for (let si = 1; si < segs.length; si += 1) {
+        const seg = segs[si];
+        if (_RE_REFIT_DEFAULT.test(seg)) {
+          isDefault = true;
+          cost = 0;
+          continue;
+        }
+        const cm = _RE_REFIT_COST_SEG.exec(seg);
+        if (cm) {
+          cost = Math.max(0, Math.floor(parseNum(cm[1]) || 0));
+          continue;
+        }
+        const st = _parseRefitStats(seg);
+        if (st) {
+          stats = stats || {};
+          Object.keys(st).forEach(function (k) {
+            if (!stats[k]) stats[k] = { add: 0, pct: 0 };
+            stats[k].add += st[k].add;
+            stats[k].pct += st[k].pct;
+          });
+          continue;
+        }
+        label += ' · ' + seg;
+      }
+
+      // 兼容不写竖线、直接在行内用（+170 CR）和 [护甲+15] 的写法
+      if (segs.length === 1) {
+        if (_RE_REFIT_DEFAULT.test(label)) {
+          isDefault = true;
+          label = label.replace(/[（(\[]\s*(?:标配|默认|免费|原厂)\s*[）)\]]/g, '').trim();
+        }
+        const ci = _RE_REFIT_COST_INLINE.exec(label);
+        if (ci) {
+          cost = Math.max(0, Math.floor(parseNum(ci[1]) || 0));
+          label = (label.slice(0, ci.index) + label.slice(ci.index + ci[0].length)).trim();
+        }
+        const brRe = /\[([^\]]+)\]/g;
+        let brm;
+        while ((brm = brRe.exec(label))) {
+          const st2 = _parseRefitStats(brm[1]);
+          if (st2) {
+            stats = stats || {};
+            Object.keys(st2).forEach(function (k) {
+              if (!stats[k]) stats[k] = { add: 0, pct: 0 };
+              stats[k].add += st2[k].add;
+              stats[k].pct += st2[k].pct;
+            });
+            label = (label.slice(0, brm.index) + label.slice(brm.index + brm[0].length)).trim();
+            brRe.lastIndex = 0;
+          }
+        }
+      }
+
+      label = clean(label.replace(/[|｜\s]+$/, ''));
+      if (!label) continue;
+      cur.options.push({
+        label: label,
+        short: _refitMakeShort(label, explicitShort),
+        cost: cost,
+        isDefault: isDefault,
+        stats: stats,
+      });
+      continue;
+    }
+
+    // 否则识别为槽位标题行
+    let head = raw.replace(_RE_REFIT_SLOT_LEAD, '').replace(/[：:]\s*$/, '').trim();
+    if (!head || head.length > 40) {
+      if (slots.length) break;
+      continue;
+    }
+    let mode = 'single';
+    const mm = _RE_REFIT_MODE.exec(head);
+    if (mm) {
+      mode = mm[1] === '多选' ? 'multi' : 'single';
+      head = head.slice(0, mm.index).trim();
+    }
+    head = clean(head.replace(/^\[|\]$/g, ''));
+    if (!head) continue;
+    cur = { title: head, mode: mode, options: [] };
+    slots.push(cur);
+  }
+
+  // 过滤空槽位，并确保单选槽必有一个 isDefault
+  const valid = [];
+  for (let i = 0; i < slots.length; i += 1) {
+    const sl = slots[i];
+    if (!sl.options || !sl.options.length) continue;
+    if (sl.mode === 'single') {
+      let hasDef = sl.options.some(function (o) { return o.isDefault; });
+      if (!hasDef) {
+        const zeroIdx = sl.options.findIndex(function (o) { return o.cost === 0; });
+        sl.options[zeroIdx >= 0 ? zeroIdx : 0].isDefault = true;
+      }
+    }
+    valid.push(sl);
+  }
+  return valid;
+}
+
 let _RE_STAT_CACHE = null;
 let _RE_EXTRA_CACHE = null;
 function _getStatRegex() {
@@ -342,5 +532,6 @@ function parseUnit(content, entryName, section) {
     imgs: extractImages(body),
     baseLegend: extractRawLegend(body),
     outfitIndex: parseOutfitIndex(body),
+    refits: parseRefits(body),
   };
 }

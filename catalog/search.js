@@ -115,7 +115,8 @@ function searchIndex(d, opt) {
       family: u.family, price: u.price, power: u.power, bg: u.bg,
       formN: u._formN || (famN && famN[u.work + '|' + u.family]) || 1,
       unique: !!u.unique,
-      owned: Number(roster[u.name]) || 0,
+      refitN: (u.refits && u.refits.length) || 0,
+      owned: typeof refitOwnedCount === 'function' ? refitOwnedCount(roster, u.name) : (Number(roster[u.name]) || 0),
       img: (u.imgs && u.imgs.length) ? u.imgs[0] : '',
       imgN: (u.imgs && u.imgs.length) || 0,
     };
