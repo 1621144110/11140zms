@@ -153,6 +153,7 @@ function search(){
             '<span class="c-name">'+esc(u.name)+'</span>'+
             (u.img ? '<span class="c-imgmark" title="鼠标停在条目上看外观图">图</span>' : '')+
             (u.unique ? '<span class="chip amber" title="唯一单位：同时仅可持有 1 个">唯一</span>' : '')+
+            (u.refitN>0 ? '<span class="chip cool" title="含 '+u.refitN+' 组可自定义改装槽位">改装</span>' : '')+
             (u.formN>1 ? '<span class="chip vio" title="同家族还有别的形制，点开这条看在 FORMS 里换">'+u.formN+' 形制</span>' : '')+
             '<span class="chip acc2">'+esc(u.type)+'</span>'+
             (u.rank ? '<span class="chip '+rankChipCls(u.rank)+'" title="兵种层级">'+esc(u.rank)+'</span>' : '')+
@@ -713,6 +714,7 @@ function openDetail(target, anchor){
           '<div id="sh-forms-body"></div>'+
         '</div>'
       : '')+
+    '<div id="sh-sec-refit"></div>'+
     '<div id="sh-sec-full"></div>'+
     '<div id="sh-sec-cp"></div>';
 
@@ -721,24 +723,39 @@ function openDetail(target, anchor){
     i = curI;
     state.detail = d;
 
-    $('sh-name').textContent = d.name;
+    var sourceKey = d.refitKey || d.name;
+    var baseUnitName = d.baseName || d.name;
+    var refitPicks = {};
+    if(d.refitPicks && typeof d.refitPicks === 'object'){
+      Object.keys(d.refitPicks).forEach(function(k){
+        var v = d.refitPicks[k];
+        refitPicks[k] = Array.isArray(v) ? v.slice() : v;
+      });
+    }
+
+    $('sh-name').textContent = baseUnitName;
     var ipName = d.work ? String(d.work).trim() : '';
     $('sh-form').textContent = ipName || '未知IP';
     $('sh-form').className = 'chip ' + (ipName ? 'acc' : 'sec');
 
     var rankCls = rankChipCls(d.rank);
-    var pTip = d.powerBreakdown ? ('进攻分 ' + d.powerBreakdown.off + ' × 生存分 ' + d.powerBreakdown.def
-      + (d.powerBreakdown.mainDpmStat ? ('（主DPM：' + d.powerBreakdown.mainDpmStat + ' ' + fmt(d.powerBreakdown.mainDpm) + '）') : '')) : '';
 
-    $('sh-sec-id').innerHTML = '<div class="sect"><h4>IDENTITY</h4><div class="row" style="gap:5px">'+
-      '<span class="chip acc">'+esc(d.type)+'</span>'+
-      (d.sub ? '<span class="chip">'+esc(d.sub)+'</span>' : '')+
-      (d.rank ? '<span class="chip '+rankCls+'" title="精英度等级">'+esc(d.rank)+'</span>' : '')+
-      (d.unique ? '<span class="chip amber" title="唯一单位：同时仅可持有 1 个">唯一</span>' : '')+
-      '<span class="chip amber">'+fmt(d.price)+' CR</span>'+
-      '<span class="chip'+(d.power > d.basePower ? ' acc' : '')+'"'+(pTip ? ' title="'+esc(pTip)+'"' : '')+'>战力 '+fmt(d.power)+((d.basePower != null && d.power > d.basePower) ? (' (原 '+fmt(d.basePower)+')') : '')+'</span>'+
-      (d.body ? '<span class="chip">'+esc(d.body)+'</span>' : '')+
-    '</div></div>';
+    function renderIdSection(){
+      var pTip = d.powerBreakdown ? ('进攻分 ' + d.powerBreakdown.off + ' × 生存分 ' + d.powerBreakdown.def
+        + (d.powerBreakdown.mainDpmStat ? ('（主DPM：' + d.powerBreakdown.mainDpmStat + ' ' + fmt(d.powerBreakdown.mainDpm) + '）') : '')) : '';
+      var origPow = d.origPower != null ? d.origPower : d.basePower;
+      var powBoosted = origPow != null && d.power > origPow;
+      $('sh-sec-id').innerHTML = '<div class="sect"><h4>IDENTITY</h4><div class="row" style="gap:5px">'+
+        '<span class="chip acc">'+esc(d.type)+'</span>'+
+        (d.sub ? '<span class="chip">'+esc(d.sub)+'</span>' : '')+
+        (d.rank ? '<span class="chip '+rankCls+'" title="精英度等级">'+esc(d.rank)+'</span>' : '')+
+        (d.unique ? '<span class="chip amber" title="唯一单位：同时仅可持有 1 个">唯一</span>' : '')+
+        '<span class="chip amber">'+fmt(d.price)+' CR'+(d.refitCost > 0 ? (' (含改装 +'+fmt(d.refitCost)+')') : '')+'</span>'+
+        '<span class="chip'+(powBoosted ? ' acc' : '')+'"'+(pTip ? ' title="'+esc(pTip)+'"' : '')+'>战力 '+fmt(d.power)+(powBoosted ? (' (原 '+fmt(origPow)+')') : '')+'</span>'+
+        (d.body ? '<span class="chip">'+esc(d.body)+'</span>' : '')+
+      '</div></div>';
+    }
+    renderIdSection();
 
     $('sh-sec-bg').innerHTML = d.bg
       ? '<div class="sect"><h4>BRIEFING</h4><div class="prose">'+esc(d.bg)+'</div></div>'
@@ -785,15 +802,26 @@ function openDetail(target, anchor){
       $('sh-sec-img').innerHTML = '';
     }
 
-    if(d.stats && Object.keys(d.stats).length){
-      var wb = d.warBonus || {};
-      var wKeys = Object.keys(wb);
-      var wNote = wKeys.length ? ('<div class="note" style="margin-top:4px;color:var(--acc)">神国战争赐福生效中：'
-        + wKeys.map(function(k){ return esc(k) + ' +' + wb[k].pct + '%(原' + fmt(wb[k].base) + ')'; }).join(' · ') + '</div>') : '';
-      $('sh-sec-stats').innerHTML = '<div class="sect"><h4>PARAMETERS</h4><div class="stats">'+statBars(d.stats)+'</div>'+wNote+'</div>';
-    } else {
-      $('sh-sec-stats').innerHTML = '';
+    function renderStatsSection(){
+      if(d.stats && Object.keys(d.stats).length){
+        var rb = d.refitBonus || {};
+        var rKeys = Object.keys(rb);
+        var rNote = rKeys.length ? ('<div class="note" style="margin-top:4px;color:var(--cool)">改装数值联动：'
+          + rKeys.map(function(k){
+              var b = rb[k];
+              var sgn = b.delta >= 0 ? '+' : '';
+              return esc(k) + ' ' + sgn + fmt(b.delta) + (b.pct ? (' ('+(b.pct>0?'+':'')+b.pct+'%)') : '') + ' → ' + fmt(b.after);
+            }).join(' · ') + '</div>') : '';
+        var wb = d.warBonus || {};
+        var wKeys = Object.keys(wb);
+        var wNote = wKeys.length ? ('<div class="note" style="margin-top:4px;color:var(--acc)">神国战争赐福生效中：'
+          + wKeys.map(function(k){ return esc(k) + ' +' + wb[k].pct + '%(原' + fmt(wb[k].base) + ')'; }).join(' · ') + '</div>') : '';
+        $('sh-sec-stats').innerHTML = '<div class="sect"><h4>PARAMETERS</h4><div class="stats">'+statBars(d.stats)+'</div>'+rNote+wNote+'</div>';
+      } else {
+        $('sh-sec-stats').innerHTML = '';
+      }
     }
+    renderStatsSection();
 
     if(d.keys && d.keys.length){
       var need = d.keysNeeded || [];
@@ -831,9 +859,12 @@ function openDetail(target, anchor){
     $('sh-sec-full').innerHTML = fullHtml;
 
     var L = ZB.ledger();
-    var owned = L.roster.filter(function(r){ return r.name===d.name; });
+    var ownedExact = L.roster.filter(function(r){ return r.name === sourceKey; });
+    var ownedExactQty = ownedExact.length ? (Number(ownedExact[0].qty) || 0) : 0;
+    var ownedExactPrice = ownedExact.length ? (Number(ownedExact[0].price) || 0) : (Number(d.price) || 0);
+    var ownedBaseAny = L.roster.filter(function(r){ return r.name === baseUnitName || r.baseName === baseUnitName; });
     var isUnique = !!d.unique;
-    var uniqueOwned = isUnique && owned.length > 0;
+    var uniqueOwned = isUnique && ownedBaseAny.length > 0;
     var canRecruit = i != null || !!d.custom;
     if(typeof cpArmed === 'object') cpArmed.recruit = 0;
     $('sh-sec-cp').innerHTML = (canRecruit && !uniqueOwned && d.price > 0)
@@ -866,15 +897,33 @@ function openDetail(target, anchor){
               '<span id="rec-cp-meta"></span>'+
               (i!=null ? '<button class="btn" id="btn-cart-add" title="加入待命序列，稍后统一整编">＋ 待命</button>' : ''))
         : '<span class="chip sec">仅查看已收录摘要</span>')+
+      '<button class="btn" id="btn-refit-conv" style="display:none" title="将编制中现有该配置单位按差价改装为当前所选方案"></button>'+
       '<span class="spacer" style="flex:1"></span>'+
       '<span class="chip">余额 '+fmt(L.money)+' CR</span>'+
-      (owned.length ? '<button class="btn dang" id="btn-sell">遣散 1</button>' : '');
+      (ownedExactQty > 0 ? '<button class="btn dang" id="btn-sell">遣散 1</button>' : '');
 
-    if(canRecruit && !uniqueOwned){
-      var qn = $('q-n');
-      var qMax = isUnique ? 1 : 99999;
-      function qv(){ var n = parseInt(qn.value,10); if(!n||n<1) n=1; if(n>qMax) n=qMax; qn.value=n; return n; }
-      function syncRecPrice(rollFrom){
+    var qn = $('q-n');
+    var qMax = isUnique ? 1 : 99999;
+    function qv(){
+      if(!qn) return 1;
+      var n = parseInt(qn.value,10); if(!n||n<1) n=1; if(n>qMax) n=qMax; qn.value=n; return n;
+    }
+    function syncConvertBtn(){
+      var convBtn = $('btn-refit-conv');
+      if(!convBtn) return;
+      var curKey = d.refitKey || baseUnitName;
+      if(ownedExactQty > 0 && i != null && curKey !== sourceKey){
+        var take = Math.min(qv(), ownedExactQty);
+        var diff = ((Number(d.price) || 0) - ownedExactPrice) * take;
+        var diffTxt = diff === 0 ? '0 CR' : ((diff > 0 ? '+' : '−') + fmt(Math.abs(diff)) + ' CR');
+        convBtn.textContent = '改装在役 ×' + take + ' (' + diffTxt + ')';
+        convBtn.style.display = '';
+      } else {
+        convBtn.style.display = 'none';
+      }
+    }
+    function syncRecPrice(rollFrom){
+      if(canRecruit && !uniqueOwned){
         var n = qv();
         var raw = (Number(d.price) || 0) * n;
         var rate = (typeof cpArmed === 'object') ? cpArmed.recruit : 0;
@@ -896,21 +945,150 @@ function openDetail(target, anchor){
           }
         }
       }
-      function syncRecStrip(){
-        var slot = $('rec-cp-slot');
-        if(!slot || typeof renderCouponStrip !== 'function' || !(d.price > 0)) return;
-        renderCouponStrip(slot, {
-          armed: cpArmed.recruit,
-          targetEl: $('btn-buy'),
-          onPick: function(rate, animated){
-            var prevRaw = (Number(d.price) || 0) * qv();
-            var prevCur = (cpArmed.recruit && ZB && ZB.coupons) ? ZB.coupons.calc(prevRaw, cpArmed.recruit).final : prevRaw;
-            cpArmed.recruit = rate;
-            syncRecPrice(animated ? prevCur : null);
-            syncRecStrip();
+      syncConvertBtn();
+    }
+    function syncRecStrip(){
+      var slot = $('rec-cp-slot');
+      if(!slot || typeof renderCouponStrip !== 'function' || !(d.price > 0)) return;
+      renderCouponStrip(slot, {
+        armed: cpArmed.recruit,
+        targetEl: $('btn-buy'),
+        onPick: function(rate, animated){
+          var prevRaw = (Number(d.price) || 0) * qv();
+          var prevCur = (cpArmed.recruit && ZB && ZB.coupons) ? ZB.coupons.calc(prevRaw, cpArmed.recruit).final : prevRaw;
+          cpArmed.recruit = rate;
+          syncRecPrice(animated ? prevCur : null);
+          syncRecStrip();
+        }
+      });
+    }
+
+    function fmtRefitStatPills(st){
+      if(!st || typeof st !== 'object') return '';
+      var ks = Object.keys(st);
+      if(!ks.length) return '';
+      return '<div class="refit-opt-stats">' + ks.map(function(k){
+        var o = st[k];
+        if(!o) return '';
+        var bits = [];
+        if(o.add) bits.push((o.add > 0 ? '+' : '−') + fmt(Math.abs(o.add)));
+        if(o.pct) bits.push((o.pct > 0 ? '+' : '−') + Math.abs(o.pct) + '%');
+        if(!bits.length) return '';
+        var neg = (o.add < 0 || (!o.add && o.pct < 0));
+        return '<span class="refit-stat-pill'+(neg?' neg':'')+'">'+esc(k)+' '+bits.join(' / ')+'</span>';
+      }).join('') + '</div>';
+    }
+
+    function renderRefitSection(){
+      var box = $('sh-sec-refit');
+      if(!box) return;
+      var slots = Array.isArray(d.refits) ? d.refits : [];
+      if(!slots.length || i == null){
+        box.innerHTML = '';
+        return;
+      }
+      var sumBar = (d.isRefit || d.refitCost > 0)
+        ? '<div class="refit-sum-bar"><span>已选改装：<b>'+esc(d.refitSummary || '自定义')+'</b> · 单车加价 <b>+'+fmt(d.refitCost || 0)+' CR</b></span>'+
+          '<button type="button" class="refit-reset" id="btn-refit-reset">恢复标配</button></div>'
+        : '';
+      var html = '<div class="sect"><h4>MODULAR REFIT <span class="dim">载具 / 单位改装 · 单车加价</span></h4><div class="refit-wrap">' +
+        slots.map(function(sl, si){
+          var isMulti = sl.mode === 'multi';
+          var curVal = refitPicks[sl.title];
+          var optsHtml = (sl.options || []).map(function(opt, oi){
+            var on = false;
+            if(isMulti){
+              on = Array.isArray(curVal) && curVal.indexOf(oi) >= 0;
+            } else {
+              on = curVal === undefined ? !!opt.isDefault : (curVal === oi);
+            }
+            var prHtml = (opt.isDefault && !opt.cost)
+              ? '<span class="refit-opt-pr std">标配</span>'
+              : '<span class="refit-opt-pr">'+(opt.cost > 0 ? ('+'+fmt(opt.cost)+' CR') : '免费')+'</span>';
+            return '<button type="button" class="refit-opt'+(on?' on':'')+'" data-rsi="'+si+'" data-roi="'+oi+'">'+
+              '<span class="refit-opt-main"><span class="refit-opt-lbl">'+esc(opt.label)+'</span>'+fmtRefitStatPills(opt.stats)+'</span>'+
+              prHtml+
+            '</button>';
+          }).join('');
+          return '<div class="refit-slot">'+
+            '<div class="refit-slot-hd"><span>'+esc(sl.title)+'</span><span class="refit-slot-mode">· '+(isMulti?'多选':'单选')+'</span></div>'+
+            '<div class="refit-grid">'+optsHtml+'</div>'+
+          '</div>';
+        }).join('') +
+        sumBar +
+      '</div></div>';
+      box.innerHTML = html;
+
+      box.querySelectorAll('.refit-opt[data-rsi]').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          var si = Number(btn.getAttribute('data-rsi'));
+          var oi = Number(btn.getAttribute('data-roi'));
+          var sl = slots[si];
+          if(!sl) return;
+          if(sl.mode === 'multi'){
+            var arr = Array.isArray(refitPicks[sl.title]) ? refitPicks[sl.title].slice() : [];
+            var pos = arr.indexOf(oi);
+            if(pos >= 0) arr.splice(pos, 1);
+            else arr.push(oi);
+            arr.sort(function(a,b){ return a - b; });
+            if(arr.length) refitPicks[sl.title] = arr;
+            else delete refitPicks[sl.title];
+          } else {
+            var opt = sl.options && sl.options[oi];
+            if(opt && opt.isDefault) delete refitPicks[sl.title];
+            else refitPicks[sl.title] = oi;
           }
+          applyRefitPreview();
+        });
+      });
+      var rst = $('btn-refit-reset');
+      if(rst){
+        rst.addEventListener('click', function(){
+          refitPicks = {};
+          applyRefitPreview();
         });
       }
+    }
+
+    function applyRefitPreview(){
+      if(i == null || !ZB || !ZB.refit || typeof ZB.refit.preview !== 'function') return;
+      var pv = ZB.refit.preview(i, refitPicks);
+      if(!pv || !pv.ok) return;
+      d.price = pv.price;
+      d.refitCost = pv.refitCost;
+      d.isRefit = pv.isRefit;
+      d.refitKey = pv.key;
+      d.refitSummary = pv.summary;
+      d.refitBonus = pv.refitBonus;
+      d.warBonus = pv.warBonus;
+      d.stats = pv.stats;
+      d.basePower = pv.basePower;
+      d.power = pv.power;
+      d.powerBreakdown = pv.powerBreakdown;
+      renderIdSection();
+      renderStatsSection();
+      renderRefitSection();
+      syncRecPrice();
+      syncRecStrip();
+    }
+
+    renderRefitSection();
+    syncConvertBtn();
+
+    if($('btn-refit-conv')){
+      $('btn-refit-conv').addEventListener('click', function(){
+        var take = Math.min(qv(), ownedExactQty);
+        if(!(take > 0)) return;
+        var res = ZB.refit.convert(sourceKey, refitPicks, take);
+        if(!res || !res.ok){ toast((res && res.msg) || '改装失败', 'err'); return; }
+        var dTxt = res.totalDiff === 0 ? '差价 0 CR'
+          : (res.totalDiff > 0 ? ('−' + fmt(res.totalDiff) + ' CR') : ('+' + fmt(Math.abs(res.totalDiff)) + ' CR'));
+        toast('已改装 ' + res.qty + ' × ' + res.toKey + '（' + dTxt + '）', 'ok');
+        refreshCash(); renderRoster(); closeSheet(); search();
+      });
+    }
+
+    if(canRecruit && !uniqueOwned){
       syncRecStrip();
       $('q-dn').addEventListener('click', function(){ qn.value = Math.max(1, qv()-1); syncRecPrice(); });
       $('q-up').addEventListener('click', function(){ qn.value = Math.min(qMax, qv()+1); syncRecPrice(); });
@@ -927,26 +1105,26 @@ function openDetail(target, anchor){
       $('btn-buy').addEventListener('click', function(){
         var n = qv();
         var useRate = (typeof cpArmed === 'object') ? cpArmed.recruit : 0;
-        var r = i != null ? ZB.recruit(i, n, useRate) : ZB.recruitByName(d.name, n, useRate);
+        var r = i != null ? ZB.recruit(i, n, useRate, refitPicks) : ZB.recruitByName(d.name, n, useRate, refitPicks);
         if(!r.ok){ toast(r.msg,'err'); return; }
         if(typeof cpArmed === 'object') cpArmed.recruit = 0;
         if(typeof syncCouponBadge === 'function') syncCouponBadge();
-        toast('已招募 '+n+' × '+d.name+'（-'+fmt(r.cost)+' CR）','ok');
+        toast('已招募 '+n+' × '+(r.name || d.name)+'（-'+fmt(r.cost)+' CR）','ok');
         refreshCash(); renderRoster(); closeSheet(); search();
       });
       if($('btn-cart-add')){
         $('btn-cart-add').addEventListener('click', function(){
           var n = qv();
-          addToCart(d.name, n, { bump:true });
+          addToCart(baseUnitName, n, { bump:true, refitPicks: refitPicks });
           closeSheet();
         });
       }
     }
-    if(owned.length){
+    if(ownedExactQty > 0){
       $('btn-sell').addEventListener('click', function(){
-        var r = ZB.refund(d.name, 1);
+        var r = ZB.refund(sourceKey, 1);
         if(!r.ok){ toast(r.msg,'err'); return; }
-        toast('已遣散 1 × '+d.name+'（+'+fmt(r.refund)+' CR）','ok');
+        toast('已遣散 1 × '+sourceKey+'（+'+fmt(r.refund)+' CR）','ok');
         refreshCash(); renderRoster(); closeSheet(); search();
       });
     }
