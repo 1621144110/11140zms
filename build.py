@@ -46,9 +46,6 @@ RUNTIME_ZB_TOKENS = {
 
 LAZY_VIEW_TEMPLATES = {
     "panel/views/05-gaia.html": "tpl-p-gaia",
-    "panel/views/07-check.html": "tpl-p-check",
-    "panel/views/08-battle.html": "tpl-p-battle",
-    "panel/views/09-sync.html": "tpl-p-sync",
 }
 
 OVERLAY_SEL_RE = re.compile(r"(sh-bg|dlg-bg|pop|modal|overlay|backdrop|toast)", re.I)
@@ -205,25 +202,28 @@ def optimize_panel_views(html: str) -> str:
 
 def optimize_panel_js(js: str) -> str:
     """构建期无侵入脚本优化：懒挂载守卫、详情中文标签、股市增量缓存、编制内联微字号抬升。"""
+    # 1. 详情弹窗全大写英文装饰头改中文
     js = js.replace("<h4>IDENTITY</h4>", "<h4>基础档案</h4>")
     js = js.replace('<h4 class="img-hd">APPEARANCE', '<h4 class="img-hd">外观图鉴')
     js = js.replace("<h4>PARAMETERS</h4>", "<h4>属性参数</h4>")
     js = js.replace('<h4>KEYS <span class="dim">世界书触发词</span></h4>', "<h4>世界书触发词</h4>")
     js = js.replace("font-size:10px", "font-size:12px")
 
+    # 2. 守卫懒挂载页签的启动期绑定（首次打开对应页签时由 00b-perf-lazy.js 触发）
     js = js.replace(
-        "bindSearch();\nbindAi();\nbindCheckpoints();\nbindAiPrompts();\nbindWbPick();\nbindClass();\nbindBrief();\nbindBattle();\nbindGaia();",
-        "bindSearch();\nif($('p-sync')){bindAi();bindCheckpoints();bindAiPrompts();}\nif($('p-check')){bindWbPick();bindClass();bindBrief();}\nif($('p-battle')){bindBattle();}\nif($('p-gaia')){bindGaia();}",
+        "bindBattle();\nbindGaia();",
+        "bindBattle();\nif($('p-gaia')){bindGaia();}",
     )
     js = js.replace(
-        "bindAug(); bindGun(); bindUnits(); bindPillar(); bindCrest(); bindMingqi();\nif($('btn-lucky')) $('btn-lucky').addEventListener('click', doLucky);\nrenderCheckIdle();",
-        "if($('p-gaia')){bindAug();bindGun();bindUnits();bindPillar();bindCrest();bindMingqi();}\nif($('btn-lucky')) $('btn-lucky').addEventListener('click', doLucky);\nif($('p-check')) renderCheckIdle();",
+        "bindAug(); bindGun(); bindUnits(); bindPillar(); bindCrest(); bindMingqi();",
+        "if($('p-gaia')){bindAug();bindGun();bindUnits();bindPillar();bindCrest();bindMingqi();}",
     )
     js = js.replace(
         "  bindOutfit();\n\n  if($('gaia-test-mode')){\n    $('gaia-test-mode').addEventListener('change', function(){\n      setTimeout(function(){\n        try{ renderOutfit(); }catch(e){}\n      }, 0);\n    });\n  }",
         "  window.__zbMountOutfitDom = function(){\n    mountDom();\n    bindOutfit();\n    var gt = $('gaia-test-mode');\n    if(gt && !gt._ofBound){\n      gt._ofBound = true;\n      gt.addEventListener('change', function(){ setTimeout(function(){ try{ renderOutfit(); }catch(e){} }, 0); });\n    }\n  };\n  if($('p-gaia')) window.__zbMountOutfitDom();",
     )
 
+    # 3. 股市 stkPatchPrices() 增量缓存：未变化行跳过 SVG 与持仓 HTML 重建
     js = js.replace(
         "    var spk = n.querySelector('.sk-spark');\n    var rowCs = stockCandles(it.code);\n    if(spk) spk.innerHTML = stockSpark(rowCs.length ? rowCs : it.candles, it.hist);",
         "    var spk = n.querySelector('.sk-spark');\n    if(spk){\n      var rowCs = stockCandles(it.code);\n      var srcCs = rowCs.length ? rowCs : it.candles;\n      var lastC = (srcCs && srcCs.length) ? srcCs[srcCs.length - 1] : null;\n      var spkSig = (srcCs ? srcCs.length : 0) + ':' + (lastC ? (lastC.c + ':' + lastC.h + ':' + lastC.l) : it.price);\n      if(spk._lastSig !== spkSig){ spk._lastSig = spkSig; spk.innerHTML = stockSpark(srcCs, it.hist); }\n    }",
@@ -359,6 +359,7 @@ def replace_required(template: str, token: str, value: str, template_name: str) 
 
 def to_js_string_literal(text: str) -> str:
     encoded = json.dumps(text, ensure_ascii=False)
+    # 防止内联脚本或老旧 JS 解析器被 </script> 或行分隔符截断
     encoded = encoded.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     encoded = re.sub(r"</script", r"<\\/script", encoded, flags=re.IGNORECASE)
     return encoded
@@ -415,6 +416,7 @@ def build_engine_js(src: Path, engine_manifest: dict, panel_html: str, minify: b
 
     out = out.replace("__ZB_PANEL_HTML__", to_js_string_literal(panel_html))
 
+    # 检查是否存在未替换的构建占位符
     leftovers = sorted(
         {
             m.group(0)
