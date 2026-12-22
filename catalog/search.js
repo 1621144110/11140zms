@@ -31,13 +31,19 @@ function searchIndex(d, opt) {
   const roster = (L && L.roster && typeof L.roster === 'object') ? L.roster : {};
   const afford = !!o.afford;
 
+  // 勾选【形制】或指定形制时展开全部形制卡片；带关键词搜索时也扫描全形制池，
+  // 再按家族决定：仅命中特定形制时直接展示该形制，命中基座时折叠回代表形制。
+  const expandForms = allForms || hasForms || !!form;
+  const scanAll = expandForms || !!kw;
+  const collapseByFam = !!kw && !expandForms;
+
   const hasPre = !!(d.sortedBase && d.sortedAll);
   let pool;
   if (hasPre) {
-    if (!allForms && work && d.byWorkBase && d.byWorkBase[work]) {
+    if (!scanAll && work && d.byWorkBase && d.byWorkBase[work]) {
       pool = d.byWorkBase[work][sort] || d.byWorkBase[work]['price-asc'];
     } else {
-      const pools = allForms ? d.sortedAll : d.sortedBase;
+      const pools = scanAll ? d.sortedAll : d.sortedBase;
       pool = pools[sort] || pools['price-asc'];
     }
   } else {
@@ -47,7 +53,7 @@ function searchIndex(d, opt) {
   const wantStart = page * pageSize;
   const wantEnd = wantStart + pageSize;
   const hasFilter = !!(kw || type || rank || form || hasForms || hasImg || onlyUnique || min != null || max != null || afford
-    || (!hasPre && !allForms) || ((allForms || !hasPre) && work));
+    || (!hasPre && !scanAll) || ((scanAll || !hasPre) && work));
   let total = 0;
   let pageUnits;
 
@@ -57,13 +63,14 @@ function searchIndex(d, opt) {
     const start = Math.min(wantStart, total);
     pageUnits = pool.slice(start, start + pageSize);
   } else {
-    const hits = hasPre ? null : [];
-    pageUnits = hasPre ? [] : null;
+    const rawHits = (hasPre && !collapseByFam) ? null : [];
+    const baseMatchedFam = collapseByFam ? new Set() : null;
+    pageUnits = (hasPre && !collapseByFam) ? [] : null;
     const hay = d.hay;
     const py = d.py;
     for (let idx = 0, len = pool.length; idx < len; idx++) {
       const u = pool[idx];
-      if (!hasPre && !allForms && !u._isBase && u.form !== '原版') continue;
+      if (!hasPre && !scanAll && !u._isBase && u.form !== '原版') continue;
       if (work && u.work !== work) continue;
       if (type && u.type !== type) continue;
       if (rank && (u.rank || '') !== rank) continue;
@@ -82,18 +89,36 @@ function searchIndex(d, opt) {
         }
         if (!hit) continue;
       }
-      if (hasPre) {
+      if (collapseByFam) {
+        const fk = u._famKey || (u.work + '|' + u.family);
+        if (u._isBase || u.form === '原版') baseMatchedFam.add(fk);
+        rawHits.push(u);
+      } else if (hasPre) {
         if (total >= wantStart && total < wantEnd) pageUnits.push(u);
         total++;
       } else {
-        hits.push(u);
+        rawHits.push(u);
       }
     }
-    if (!hasPre) {
-      if (sort === 'price-asc') hits.sort((a, b) => a.price - b.price);
-      else if (sort === 'price-desc') hits.sort((a, b) => b.price - a.price);
-      else if (sort === 'name') hits.sort((a, b) => ZH_COLLATOR.compare(a.name, b.name));
-      else if (sort === 'power-desc') hits.sort((a, b) => b.power - a.power);
+    if (collapseByFam || !hasPre) {
+      let hits = rawHits;
+      if (collapseByFam && hits.length) {
+        const collapsed = [];
+        for (let hi = 0; hi < hits.length; hi++) {
+          const u = hits[hi];
+          const fk = u._famKey || (u.work + '|' + u.family);
+          if (!baseMatchedFam.has(fk) || u._isBase || u.form === '原版') {
+            collapsed.push(u);
+          }
+        }
+        hits = collapsed;
+      }
+      if (!hasPre) {
+        if (sort === 'price-asc') hits.sort((a, b) => a.price - b.price);
+        else if (sort === 'price-desc') hits.sort((a, b) => b.price - a.price);
+        else if (sort === 'name') hits.sort((a, b) => ZH_COLLATOR.compare(a.name, b.name));
+        else if (sort === 'power-desc') hits.sort((a, b) => b.power - a.power);
+      }
       total = hits.length;
       const start = Math.min(wantStart, total);
       pageUnits = hits.slice(start, start + pageSize);

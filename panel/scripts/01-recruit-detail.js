@@ -158,7 +158,7 @@ function search(){
             '<span class="chip acc2">'+esc(u.type)+'</span>'+
             (u.rank ? '<span class="chip '+rankChipCls(u.rank)+'" title="兵种层级">'+esc(u.rank)+'</span>' : '')+
           '</div>'+
-          '<div class="c-meta">'+esc(u.work)+' · '+esc(u.family)+'</div>'+
+          '<div class="c-meta">'+esc(u.work)+' · '+esc(u.family)+(u.form && u.form!=='原版' && String(u.name||'').indexOf(u.form)<0 ? ' · '+esc(u.form) : '')+'</div>'+
           (u.bg ? '<div class="c-bg">'+esc(u.bg)+'</div>' : '')+
         '</div>'+
         '<div class="c-val">'+

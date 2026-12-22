@@ -208,7 +208,7 @@
           '<span class="gc-name" title="'+esc(u.name)+'">'+esc(u.name)+'</span>'+
           '<span class="gc-price">'+fmt(u.price)+' CR</span>'+
         '</div>'+
-        '<div class="gc-meta" title="'+esc(u.work+' · '+u.type)+'">'+esc(u.work)+' · '+esc(u.type)+'</div>'+
+        '<div class="gc-meta" title="'+esc(u.work+' · '+u.type+(u.form && u.form!=='原版' && String(u.name||'').indexOf(u.form)<0 ? ' · '+u.form : ''))+'">'+esc(u.work)+' · '+esc(u.type)+(u.form && u.form!=='原版' && String(u.name||'').indexOf(u.form)<0 ? ' · '+esc(u.form) : '')+'</div>'+
       '</div>'+
       '<div class="gc-act">'+
         '<div class="gc-qtybox'+(isUnique?' locked':'')+'">'+
