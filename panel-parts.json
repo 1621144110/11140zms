@@ -18,7 +18,8 @@
     "panel/styles/08-forms-gallery.css",
     "panel/styles/09-gun-art.css",
     "panel/styles/10-recruit-gallery.css",
-    "panel/styles/11-refit.css"
+    "panel/styles/11-refit.css",
+    "panel/styles/12-perf-readability.css"
   ],
   "views": [
     "panel/views/00-shell.html",
@@ -36,6 +37,7 @@
   ],
   "scripts": [
     "panel/scripts/00-core-ui.js",
+    "panel/scripts/00b-perf-lazy.js",
     "panel/scripts/01-recruit-detail.js",
     "panel/scripts/02-cart.js",
     "panel/scripts/03-stock-helpers.js",

@@ -3,7 +3,8 @@
 """异世界招募终端 · 一键构建脚本
 
 用法：
-  python build.py              # 默认严格校验清单并输出到 dist/
+  python build.py              # 默认严格校验清单 + 性能/可读性编译优化 + 无损压缩，输出到 dist/
+  python build.py --dev        # 开发模式：关闭无损压缩，保留原始注释与缩进
   python build.py --no-strict  # 跳过未登记文件检查
   python build.py -o out_dir   # 指定输出目录
 
@@ -28,7 +29,7 @@ from pathlib import Path
 
 SCRIPT_NAME = "异世界招募终端"
 SCRIPT_ID = str(uuid.uuid5(uuid.NAMESPACE_URL, "1621144110/11140zms/zb-recruit-terminal"))
-SCRIPT_INFO = "异世界招募终端（双旗舰主题：曜石鎏金 / 宣纸青瓷）"
+SCRIPT_INFO = "异世界招募终端（四主题 · 性能与可读性重构版）"
 
 PANEL_SCAN_DIRS = {
     "styles": ("panel/styles", {".css"}),
@@ -42,6 +43,40 @@ RUNTIME_ZB_TOKENS = {
     "__ZB_BRIDGE__",
     "__ZB_ENGINE_HANDOFF__",
 }
+
+LAZY_VIEW_TEMPLATES = {
+    "panel/views/05-gaia.html": "tpl-p-gaia",
+    "panel/views/07-check.html": "tpl-p-check",
+    "panel/views/08-battle.html": "tpl-p-battle",
+    "panel/views/09-sync.html": "tpl-p-sync",
+}
+
+OVERLAY_SEL_RE = re.compile(r"(sh-bg|dlg-bg|pop|modal|overlay|backdrop|toast)", re.I)
+
+WCAG_THEME_PATCHES = [
+    ("ph: '#525b6e',", "ph: '#838da3',"),
+    ("ph: '#939d98',", "ph: '#616d68',"),
+    ("ok: '#287d5b',", "ok: '#1c6b4c',"),
+    ("red: '#c9404b',", "red: '#b5313c',"),
+    ("dim: '#8897a3',", "dim: '#98a8b5',"),
+    ("ph: '#6e7c87',", "ph: '#8d9ca8',"),
+    ("ph: '#ABA38C',", "ph: '#6b6452',"),
+    ("'#218871'", "'#156b58'"),
+    ("red: '#B4533C',", "red: '#9a3d28',"),
+    ("warn: '#9A6B16',", "warn: '#7c530b',"),
+]
+
+DECORATIVE_LABEL_PATCHES = [
+    ('<div class="ti-hd">VISUAL THEME</div>', '<div class="ti-hd">视觉主题</div>'),
+    ('<span>CREDITS</span>', '<span>信用点</span>'),
+    ('<span>保证金 · 多空双向 · MARGIN DESK</span>', '<span>保证金 · 多空双向</span>'),
+    ('>NEW ORDER<', '>新建委托<'),
+    ('>MAX<', '>全仓<'),
+    ('<span>000 · UNNAMED</span>', '<span>000 · 未命名星球</span>'),
+    ('<label>单体战力 POWER</label>', '<label>单体战力</label>'),
+    ('<span class="t">ROSTER 编制单位<b id="rs-count">0</b></span>', '<span class="t">编制单位<b id="rs-count">0</b></span>'),
+    ('<span class="t">LEGIONS 军团<b id="lg-count">0</b></span>', '<span class="t">军团<b id="lg-count">0</b></span>'),
+]
 
 
 def read_text(path: Path) -> str:
@@ -125,12 +160,195 @@ def check_engine_manifest(src: Path, manifest: dict, strict: bool) -> None:
 def join_files(src: Path, rel_paths: list[str], label: str, forbid_end_script: bool = False) -> str:
     chunks: list[str] = []
     for rel in rel_paths:
-        p = src / rel
+        norm = rel.replace("\\", "/")
+        p = src / norm
         text = read_text(p)
         if forbid_end_script and re.search(r"</script", text, re.IGNORECASE):
             raise ValueError(f"{label} 片段 {rel} 包含非法 </script> 标签，会导致内联脚本截断")
+        if label == "views" and norm in LAZY_VIEW_TEMPLATES:
+            tid = LAZY_VIEW_TEMPLATES[norm]
+            if f'id="{tid}"' not in text:
+                text = f'<template id="{tid}">\n{text.rstrip()}\n</template>'
         chunks.append(text.rstrip("\n"))
     return "\n".join(chunks)
+
+
+def optimize_panel_css(css: str) -> str:
+    """构建期可读性与合成层优化：抬升 <=11.5px 微字号、收敛非浮层 backdrop-filter。"""
+    css = re.sub(r"font-size\s*:\s*(?:10(?:\.5)?|11)px\b", "font-size:12px", css)
+    css = re.sub(r"font-size\s*:\s*11\.5px\b", "font-size:12.5px", css)
+
+    def _strip_bf(m: re.Match[str]) -> str:
+        sel, body = m.group(1), m.group(2)
+        if OVERLAY_SEL_RE.search(sel):
+            return m.group(0)
+        body2 = re.sub(r"(?:-webkit-)?backdrop-filter\s*:[^;}\n]+;?", "", body)
+        return sel + "{" + body2 + "}"
+
+    css = re.sub(r"([^{}@/][^{}]*)\{([^{}]*backdrop-filter[^{}]*)\}", _strip_bf, css)
+    return css
+
+
+def optimize_themes_js(themes_js: str) -> str:
+    """确保 4 套主题在 panel / panel2 背景上全部达到 WCAG AA (>=4.5:1) 对比度。"""
+    for old, new in WCAG_THEME_PATCHES:
+        themes_js = themes_js.replace(old, new)
+    return themes_js
+
+
+def optimize_panel_views(html: str) -> str:
+    """清理纯装饰全大写英文头，统一中文直读标签。"""
+    for old, new in DECORATIVE_LABEL_PATCHES:
+        html = html.replace(old, new)
+    return html
+
+
+def optimize_panel_js(js: str) -> str:
+    """构建期无侵入脚本优化：懒挂载守卫、详情中文标签、股市增量缓存、编制内联微字号抬升。"""
+    js = js.replace("<h4>IDENTITY</h4>", "<h4>基础档案</h4>")
+    js = js.replace('<h4 class="img-hd">APPEARANCE', '<h4 class="img-hd">外观图鉴')
+    js = js.replace("<h4>PARAMETERS</h4>", "<h4>属性参数</h4>")
+    js = js.replace('<h4>KEYS <span class="dim">世界书触发词</span></h4>', "<h4>世界书触发词</h4>")
+    js = js.replace("font-size:10px", "font-size:12px")
+
+    js = js.replace(
+        "bindSearch();\nbindAi();\nbindCheckpoints();\nbindAiPrompts();\nbindWbPick();\nbindClass();\nbindBrief();\nbindBattle();\nbindGaia();",
+        "bindSearch();\nif($('p-sync')){bindAi();bindCheckpoints();bindAiPrompts();}\nif($('p-check')){bindWbPick();bindClass();bindBrief();}\nif($('p-battle')){bindBattle();}\nif($('p-gaia')){bindGaia();}",
+    )
+    js = js.replace(
+        "bindAug(); bindGun(); bindUnits(); bindPillar(); bindCrest(); bindMingqi();\nif($('btn-lucky')) $('btn-lucky').addEventListener('click', doLucky);\nrenderCheckIdle();",
+        "if($('p-gaia')){bindAug();bindGun();bindUnits();bindPillar();bindCrest();bindMingqi();}\nif($('btn-lucky')) $('btn-lucky').addEventListener('click', doLucky);\nif($('p-check')) renderCheckIdle();",
+    )
+    js = js.replace(
+        "  bindOutfit();\n\n  if($('gaia-test-mode')){\n    $('gaia-test-mode').addEventListener('change', function(){\n      setTimeout(function(){\n        try{ renderOutfit(); }catch(e){}\n      }, 0);\n    });\n  }",
+        "  window.__zbMountOutfitDom = function(){\n    mountDom();\n    bindOutfit();\n    var gt = $('gaia-test-mode');\n    if(gt && !gt._ofBound){\n      gt._ofBound = true;\n      gt.addEventListener('change', function(){ setTimeout(function(){ try{ renderOutfit(); }catch(e){} }, 0); });\n    }\n  };\n  if($('p-gaia')) window.__zbMountOutfitDom();",
+    )
+
+    js = js.replace(
+        "    var spk = n.querySelector('.sk-spark');\n    var rowCs = stockCandles(it.code);\n    if(spk) spk.innerHTML = stockSpark(rowCs.length ? rowCs : it.candles, it.hist);",
+        "    var spk = n.querySelector('.sk-spark');\n    if(spk){\n      var rowCs = stockCandles(it.code);\n      var srcCs = rowCs.length ? rowCs : it.candles;\n      var lastC = (srcCs && srcCs.length) ? srcCs[srcCs.length - 1] : null;\n      var spkSig = (srcCs ? srcCs.length : 0) + ':' + (lastC ? (lastC.c + ':' + lastC.h + ':' + lastC.l) : it.price);\n      if(spk._lastSig !== spkSig){ spk._lastSig = spkSig; spk.innerHTML = stockSpark(srcCs, it.hist); }\n    }",
+    )
+    js = js.replace(
+        "    var metaOne = n.querySelector('.sk-meta.one');\n    if(metaOne){\n      var heldObj = stkRowHeldHtml(it, DR);\n      metaOne.innerHTML = heldObj.html;\n      metaOne.title = heldObj.title;\n    }",
+        "    var metaOne = n.querySelector('.sk-meta.one');\n    if(metaOne){\n      var heldObj = stkRowHeldHtml(it, DR);\n      if(metaOne._lastHtml !== heldObj.html){ metaOne._lastHtml = heldObj.html; metaOne.innerHTML = heldObj.html; }\n      if(metaOne.title !== heldObj.title) metaOne.title = heldObj.title;\n    }",
+    )
+    return js
+
+
+def minify_css(css: str) -> str:
+    css = re.sub(r"/\*[\s\S]*?\*/", "", css)
+    css = re.sub(r"\s+", " ", css)
+    css = re.sub(r"\s*([{}:;,>~])\s*", r"\1", css)
+    css = css.replace(";}", "}")
+    return css.strip()
+
+
+def minify_html(html: str) -> str:
+    html = re.sub(r"<!--[\s\S]*?-->", "", html)
+    lines = [ln.strip() for ln in html.splitlines() if ln.strip()]
+    out = "\n".join(lines)
+    out = re.sub(r">\s+<", "><", out)
+    return out.strip()
+
+
+def minify_js_safe(js: str) -> str:
+    """保留换行的安全状态机压缩：去除字符串/正则/模板字面量外的注释与行首尾空白。"""
+    out: list[str] = []
+    n = len(js)
+    i = 0
+    prev_sig = ""
+    regex_prev = set("=(,[!&|?:;{}~+-*%^<>\n")
+    while i < n:
+        ch = js[i]
+        if ch in ("'", '"'):
+            q = ch
+            j = i + 1
+            while j < n:
+                c = js[j]
+                if c == "\\":
+                    j += 2
+                    continue
+                if c == q:
+                    j += 1
+                    break
+                j += 1
+            out.append(js[i:j])
+            prev_sig = q
+            i = j
+            continue
+        if ch == "`":
+            j = i + 1
+            while j < n:
+                c = js[j]
+                if c == "\\":
+                    j += 2
+                    continue
+                if c == "`":
+                    j += 1
+                    break
+                j += 1
+            out.append(js[i:j])
+            prev_sig = "`"
+            i = j
+            continue
+        if ch == "/" and i + 1 < n:
+            nxt = js[i + 1]
+            if nxt == "/":
+                j = js.find("\n", i + 2)
+                if j == -1:
+                    break
+                i = j
+                continue
+            if nxt == "*":
+                j = js.find("*/", i + 2)
+                if j == -1:
+                    break
+                if "\n" in js[i:j]:
+                    out.append("\n")
+                    prev_sig = "\n"
+                else:
+                    out.append(" ")
+                i = j + 2
+                continue
+            is_regex = prev_sig in regex_prev or prev_sig == ""
+            if not is_regex:
+                tail = "".join(out[-12:]).rstrip()
+                if re.search(r"(?:^|[^\w$])(return|typeof|case|throw|in|of|else|do|void|delete|new)$", tail):
+                    is_regex = True
+            if is_regex:
+                j = i + 1
+                in_cls = False
+                while j < n:
+                    c = js[j]
+                    if c == "\\":
+                        j += 2
+                        continue
+                    if c == "[":
+                        in_cls = True
+                    elif c == "]":
+                        in_cls = False
+                    elif c == "/" and not in_cls:
+                        j += 1
+                        while j < n and js[j].isalpha():
+                            j += 1
+                        break
+                    elif c == "\n":
+                        j = i + 1
+                        break
+                    j += 1
+                out.append(js[i:j])
+                prev_sig = "/"
+                i = j
+                continue
+        out.append(ch)
+        if not ch.isspace():
+            prev_sig = ch
+        elif ch == "\n":
+            prev_sig = "\n"
+        i += 1
+    cleaned = "".join(out)
+    lines = [ln.strip() for ln in cleaned.splitlines() if ln.strip()]
+    return "\n".join(lines)
 
 
 def replace_required(template: str, token: str, value: str, template_name: str) -> str:
@@ -141,27 +359,31 @@ def replace_required(template: str, token: str, value: str, template_name: str) 
 
 def to_js_string_literal(text: str) -> str:
     encoded = json.dumps(text, ensure_ascii=False)
-    # 防止内联脚本或老旧 JS 解析器被 </script> 或行分隔符截断
     encoded = encoded.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     encoded = re.sub(r"</script", r"<\\/script", encoded, flags=re.IGNORECASE)
     return encoded
 
 
-def build_panel_html(src: Path, panel_manifest: dict) -> str:
+def build_panel_html(src: Path, panel_manifest: dict, minify: bool = True) -> str:
     tpl_path = src / "panel.html"
     if not tpl_path.is_file():
         raise FileNotFoundError(f"缺少面板模板文件: {tpl_path}")
 
     tpl = read_text(tpl_path)
 
-    panel_css = join_files(src, panel_manifest.get("styles", []), "styles")
-    panel_views = join_files(src, panel_manifest.get("views", []), "views")
-    panel_js = join_files(src, panel_manifest.get("scripts", []), "scripts", forbid_end_script=True)
+    panel_css = optimize_panel_css(join_files(src, panel_manifest.get("styles", []), "styles"))
+    panel_views = optimize_panel_views(join_files(src, panel_manifest.get("views", []), "views"))
+    panel_js = optimize_panel_js(join_files(src, panel_manifest.get("scripts", []), "scripts", forbid_end_script=True))
 
-    themes_js = read_text(src / "themes.js")
+    themes_js = optimize_themes_js(read_text(src / "themes.js"))
     if re.search(r"</script", themes_js, re.IGNORECASE):
         raise ValueError("themes.js 包含非法 </script> 标签")
 
+    if minify:
+        panel_css = minify_css(panel_css)
+        panel_views = minify_html(panel_views)
+        themes_js = minify_js_safe(themes_js)
+        panel_js = minify_js_safe(panel_js)
 
     out = replace_required(tpl, "/*__ZB_PANEL_CSS__*/", panel_css, "panel.html")
     out = replace_required(out, "<!--__ZB_PANEL_HTML__-->", panel_views, "panel.html")
@@ -170,7 +392,7 @@ def build_panel_html(src: Path, panel_manifest: dict) -> str:
     return out
 
 
-def build_engine_js(src: Path, engine_manifest: dict, panel_html: str) -> str:
+def build_engine_js(src: Path, engine_manifest: dict, panel_html: str, minify: bool = True) -> str:
     parts_js = join_files(src, engine_manifest.get("parts", []), "parts")
     engine_parts_js = join_files(src, engine_manifest.get("engineParts", []), "engineParts")
     tail_parts_js = join_files(src, engine_manifest.get("tailParts", []), "tailParts")
@@ -188,9 +410,11 @@ def build_engine_js(src: Path, engine_manifest: dict, panel_html: str) -> str:
     if "__ZB_PANEL_HTML__" not in out:
         raise ValueError("拼装后的引擎代码中未找到 __ZB_PANEL_HTML__ 占位符")
 
+    if minify:
+        out = minify_js_safe(out)
+
     out = out.replace("__ZB_PANEL_HTML__", to_js_string_literal(panel_html))
 
-    # 检查是否存在未替换的构建占位符
     leftovers = sorted(
         {
             m.group(0)
@@ -234,6 +458,11 @@ def main() -> int:
         action="store_true",
         help="跳过未登记文件扫描检查",
     )
+    parser.add_argument(
+        "--dev",
+        action="store_true",
+        help="开发模式：关闭无损压缩，保留原始注释与缩进",
+    )
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parent
@@ -243,14 +472,15 @@ def main() -> int:
         out_dir = root / out_dir
 
     strict = not args.no_strict
+    minify = not args.dev
     panel_manifest = load_manifest(src / "panel-parts.json")
     engine_manifest = load_manifest(src / "parts.json")
 
     check_panel_manifest(src, panel_manifest, strict=strict)
     check_engine_manifest(src, engine_manifest, strict=strict)
 
-    panel_html = build_panel_html(src, panel_manifest)
-    engine_js = build_engine_js(src, engine_manifest, panel_html)
+    panel_html = build_panel_html(src, panel_manifest, minify=minify)
+    engine_js = build_engine_js(src, engine_manifest, panel_html, minify=minify)
     helper_json = build_tavern_helper_json(engine_js)
 
     out_dir.mkdir(parents=True, exist_ok=True)

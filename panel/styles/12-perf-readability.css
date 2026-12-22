@@ -1,0 +1,26 @@
+/* ==========================================================================
+   P0 可读性字阶、等宽数字与 CSS 渲染隔离边界（12-perf-readability.css）
+   ========================================================================== */
+:root{
+  --fs-xs:12px;
+  --fs-sm:13.5px;
+  --fs-md:15px;
+  --fs-lg:18px;
+  --ph:#838da3;
+}
+body{
+  font-size:var(--fs-sm);
+  line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
+.cash b,.tbadge,.stat-v,.sk-px b,.idx-v,.fx-wallet b,.rcard .qty,.card .price{
+  font-variant-numeric:tabular-nums;
+}
+.pane{
+  contain:layout style;
+}
+.card,.rcard,.srow,.lgcard,.wk-card{
+  contain:layout style paint;
+  content-visibility:auto;
+  contain-intrinsic-size:auto 96px;
+}

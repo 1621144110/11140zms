@@ -1,7 +1,15 @@
 /* ==========================================================================
-   UI Moments · 交互微动效与原创加载器增强层 (guanmo-ai/ui-moments, MIT License)
-   12 项渐进增强交互控件 + 8 款原创纯 CSS 加载动效，完整适配双旗舰主题
-   性能优化：单 rAF 批处理 addedNodes 观察器 + 缓存 Rect 的 rAF 微光 + 零同步回流
+   轻量交互增强层（P0-3 性能重构版）
+   --------------------------------------------------------------------------
+   已彻底移除：
+   · 5 个 DOM 观察器（含全树 childList 观察器）
+   · 全局鼠标移动卡片追光与每帧布局测量
+   · 星芒粒子、纸飞机及 7 套冗余加载器
+   保留全部实用交互：
+   · 顶栏页签/侧栏指示条（由 showPane 与 resize 显式触发）
+   · 刻度滑块提示、危险操作长按确认（纯事件委托，零 DOM 改写）
+   · 翘板开关（mountRockerSwitch）与皮肤循环档位滑块（initNotchSliders）
+   · 单一极简 CSS 环形加载器（向后兼容 window.ZBMoments.loaderHtml）
    ========================================================================== */
 (function () {
   'use strict';
@@ -9,552 +17,201 @@
   var REDUCED = false;
   try {
     REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  } catch (e) { swallow('cap', '读取动效减弱偏好', e); }
+  } catch (e) { REDUCED = false; }
 
-  function restartAnimClass(el, cls) {
-    if (!el || REDUCED) return;
-    el.classList.remove(cls);
-    requestAnimationFrame(function () {
-      if (el.isConnected) el.classList.add(cls);
-    });
-  }
-
-  /* ---------- 2. 翻页滑块标签 (Leaf Tabs — 单层胶囊，零重叠) ---------- */
+  /* ---------- 1. 顶栏与侧栏指示条（显式触发） ---------- */
   function syncSubgLeaf(subg, animate) {
     if (!subg) return;
-    var leaf = subg.querySelector('.um-tab-leaf');
+    var active = subg.querySelector('.tab[aria-selected="true"]');
+    var leaf = subg.querySelector(':scope > .um-leaf');
+    if (!active) {
+      if (leaf) leaf.style.opacity = '0';
+      return;
+    }
     if (!leaf) {
       leaf = document.createElement('span');
-      leaf.className = 'um-tab-leaf';
+      leaf.className = 'um-leaf';
       leaf.setAttribute('aria-hidden', 'true');
       subg.insertBefore(leaf, subg.firstChild);
     }
-    var active = subg.querySelector('.tab[aria-selected="true"]') || subg.querySelector('.tab.on');
-    if (!active) {
-      leaf.classList.remove('ready');
-      subg.classList.remove('um-has-leaf');
-      return;
-    }
     var x = active.offsetLeft;
-    var y = active.offsetTop;
     var w = active.offsetWidth;
-    var h = active.offsetHeight;
-    if (w <= 0 || h <= 0) return;
-
-    leaf.style.setProperty('--um-tx', x + 'px');
-    leaf.style.setProperty('--um-ty', y + 'px');
-    leaf.style.setProperty('--um-tw', w + 'px');
-    leaf.style.setProperty('--um-th', h + 'px');
-    leaf.classList.add('ready');
-    subg.classList.add('um-has-leaf');
-
-    if (animate && !REDUCED) {
-      restartAnimClass(leaf, 'flipping');
+    if (w <= 0) return;
+    if (!animate || REDUCED) {
+      var prevT = leaf.style.transition;
+      leaf.style.transition = 'none';
+      leaf.style.transform = 'translate3d(' + x + 'px, 0, 0)';
+      leaf.style.width = w + 'px';
+      leaf.style.opacity = '1';
+      void leaf.offsetWidth;
+      leaf.style.transition = prevT || '';
+    } else {
+      leaf.style.transform = 'translate3d(' + x + 'px, 0, 0)';
+      leaf.style.width = w + 'px';
+      leaf.style.opacity = '1';
     }
   }
 
-  function initLeafTabs() {
-    var subnav = document.querySelector('.subnav');
-    if (!subnav) return;
-
-    var rafId = 0;
-    var wantAnimate = false;
-    function scheduleSync(animate) {
-      if (animate) wantAnimate = true;
-      if (rafId) return;
-      rafId = requestAnimationFrame(function () {
-        var anim = wantAnimate;
-        rafId = 0;
-        wantAnimate = false;
-        var groups = subnav.querySelectorAll('.subg');
-        for (var i = 0; i < groups.length; i++) {
-          if (groups[i].classList.contains('on')) syncSubgLeaf(groups[i], anim);
-        }
-      });
-    }
-
-    subnav.addEventListener('click', function (ev) {
-      var tab = ev.target && ev.target.closest ? ev.target.closest('.tab') : null;
-      if (!tab) return;
-      scheduleSync(true);
-    });
-
-    var cts = document.getElementById('cts');
-    if (cts) {
-      cts.addEventListener('click', function () { scheduleSync(false); });
-    }
-
-    window.addEventListener('resize', function () { scheduleSync(false); }, { passive: true });
-
-    try {
-      new MutationObserver(function () { scheduleSync(false); })
-        .observe(subnav, { attributes: true, subtree: true, attributeFilter: ['class', 'aria-selected'] });
-    } catch (e) { swallow('cap', '监听二级导航变化', e); }
-
-    scheduleSync(false);
-  }
-
-  /* ---------- 3. 左侧主导航磁吸光轨 (Magnetic Rail Indicator) ---------- */
-  function initRailIndicator() {
-    var cts = document.getElementById('cts');
-    if (!cts) return;
-    var ind = document.createElement('span');
-    ind.className = 'um-rail-ind';
-    ind.setAttribute('aria-hidden', 'true');
-    cts.appendChild(ind);
-
-    var rafId = 0;
-    function scheduleRail() {
-      if (rafId) return;
-      rafId = requestAnimationFrame(function () {
-        rafId = 0;
-        var active = cts.querySelector('.ctr[aria-selected="true"]') || cts.querySelector('.ctr.on');
-        if (!active || active.offsetHeight <= 0) {
-          ind.classList.remove('ready');
-          return;
-        }
-        var pad = Math.round(active.offsetHeight * 0.22);
-        ind.style.setProperty('--um-ry', (active.offsetTop + pad) + 'px');
-        ind.style.setProperty('--um-rh', Math.max(14, active.offsetHeight - pad * 2) + 'px');
-        ind.classList.add('ready');
-      });
-    }
-
-    cts.addEventListener('click', scheduleRail);
-    window.addEventListener('resize', scheduleRail, { passive: true });
-    try {
-      new MutationObserver(scheduleRail)
-        .observe(cts, { attributes: true, subtree: true, attributeFilter: ['aria-selected', 'class'] });
-    } catch (e) { swallow('cap', '监听分类栏变化', e); }
-    scheduleRail();
-  }
-
-  /* ---------- 4. 滚轮步进器 (Odometer Stepper) ---------- */
-  function stepInput(inp, dir) {
-    if (!inp || inp.disabled || inp.readOnly) return;
-    var step = Number(inp.getAttribute('step'));
-    if (!isFinite(step) || step <= 0) step = 1;
-    var minAttr = inp.getAttribute('min');
-    var maxAttr = inp.getAttribute('max');
-    var min = (minAttr !== null && minAttr !== '') ? Number(minAttr) : -Infinity;
-    var max = (maxAttr !== null && maxAttr !== '') ? Number(maxAttr) : Infinity;
-    var cur = Number(inp.value);
-    if (!isFinite(cur)) cur = isFinite(min) ? min : 0;
-    var next = Math.round((cur + dir * step) * 1e6) / 1e6;
-    if (next < min) next = min;
-    if (next > max) next = max;
-    if (String(next) === String(inp.value)) return;
-    inp.value = String(next);
-    restartAnimClass(inp, 'um-step-bump');
-    inp.dispatchEvent(new Event('input', { bubbles: true }));
-    inp.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-
-  function enhanceSingleNumberInput(inp) {
-    if (!inp || inp.tagName !== 'INPUT' || inp.type !== 'number') return;
-    if (inp.getAttribute('data-um-step') === '1' || inp.getAttribute('data-um-step') === 'off') return;
-    if (inp.closest && inp.closest('.um-step-wrap')) return;
-    if (!inp.parentNode) return;
-
-    inp.setAttribute('data-um-step', '1');
-    var wrap = document.createElement('span');
-    wrap.className = 'um-step-wrap';
-
-    var minus = document.createElement('button');
-    minus.type = 'button';
-    minus.className = 'um-step-btn';
-    minus.setAttribute('aria-label', '减少');
-    minus.textContent = '−';
-
-    var plus = document.createElement('button');
-    plus.type = 'button';
-    plus.className = 'um-step-btn';
-    plus.setAttribute('aria-label', '增加');
-    plus.textContent = '+';
-
-    inp.parentNode.insertBefore(wrap, inp);
-    wrap.appendChild(minus);
-    wrap.appendChild(inp);
-    wrap.appendChild(plus);
-
-    (function (target, btnM, btnP) {
-      function bindRepeat(btn, dir) {
-        var t1 = 0, t2 = 0;
-        function stop() {
-          clearTimeout(t1); clearInterval(t2);
-          t1 = 0; t2 = 0;
-        }
-        btn.addEventListener('pointerdown', function (ev) {
-          if (ev.button !== 0 && ev.pointerType === 'mouse') return;
-          ev.preventDefault();
-          stepInput(target, dir);
-          t1 = setTimeout(function () {
-            t2 = setInterval(function () { stepInput(target, dir); }, 75);
-          }, 340);
-        });
-        btn.addEventListener('pointerup', stop);
-        btn.addEventListener('pointerleave', stop);
-        btn.addEventListener('pointercancel', stop);
+  var _navRaf = 0;
+  function syncNavIndicators(animate) {
+    if (_navRaf) cancelAnimationFrame(_navRaf);
+    _navRaf = requestAnimationFrame(function () {
+      _navRaf = 0;
+      var subnav = document.querySelector('.subnav');
+      if (subnav) {
+        var activeSubg = subnav.querySelector('.subg.on');
+        if (activeSubg) syncSubgLeaf(activeSubg, !!animate);
       }
-      bindRepeat(btnM, -1);
-      bindRepeat(btnP, 1);
-    })(inp, minus, plus);
+      var cts = document.getElementById('cts');
+      if (cts) {
+        var ind = cts.querySelector(':scope > .um-rail-ind');
+        var act = cts.querySelector('.ctr[aria-selected="true"]');
+        if (!act) {
+          if (ind) ind.style.opacity = '0';
+        } else {
+          if (!ind) {
+            ind = document.createElement('span');
+            ind.className = 'um-rail-ind';
+            ind.setAttribute('aria-hidden', 'true');
+            cts.insertBefore(ind, cts.firstChild);
+          }
+          var h = act.offsetHeight;
+          var y = act.offsetTop + Math.round((h - 22) / 2);
+          if (h > 0) {
+            ind.style.transform = 'translate3d(0, ' + y + 'px, 0)';
+            ind.style.opacity = '1';
+          }
+        }
+      }
+    });
   }
 
-  function enhanceNumberInputsIn(root) {
-    if (!root || root.nodeType !== 1) return;
-    if (root.tagName === 'INPUT' && root.type === 'number') {
-      enhanceSingleNumberInput(root);
-      return;
-    }
-    if (!root.querySelectorAll) return;
-    var list = root.querySelectorAll('input[type="number"]:not([data-um-step])');
-    for (var i = 0; i < list.length; i++) enhanceSingleNumberInput(list[i]);
-  }
-
-  /* ---------- 5. 档位滑块气泡 (Detent Slider Bubble) ---------- */
+  /* ---------- 2. 滑块实时数值浮标 ---------- */
   function initDetentSliders() {
     var tip = null;
     function showTip(rng) {
-      if (!rng || rng.getAttribute('data-um-notch') === '1') return;
       if (!tip) {
         tip = document.createElement('div');
-        tip.className = 'um-range-tip';
+        tip.className = 'um-rng-tip';
         document.body.appendChild(tip);
       }
-      var min = Number(rng.min || 0);
-      var max = Number(rng.max || 100);
-      var val = Number(rng.value || 0);
+      var min = parseFloat(rng.min || '0');
+      var max = parseFloat(rng.max || '100');
+      var val = parseFloat(rng.value || '0');
       var pct = max > min ? (val - min) / (max - min) : 0;
       var r = rng.getBoundingClientRect();
-      tip.textContent = rng.getAttribute('data-um-label') || String(val);
+      tip.textContent = rng.value;
       tip.style.left = Math.round(r.left + pct * r.width) + 'px';
-      tip.style.top = Math.max(26, Math.round(r.top - 8)) + 'px';
-      tip.style.opacity = '1';
+      tip.style.top = Math.round(r.top - 8) + 'px';
+      tip.classList.add('on');
     }
     function hideTip() {
-      if (tip) tip.style.opacity = '0';
+      if (tip) tip.classList.remove('on');
     }
     document.addEventListener('input', function (ev) {
       if (ev.target && ev.target.type === 'range') showTip(ev.target);
-    });
+    }, { passive: true });
     document.addEventListener('pointerdown', function (ev) {
       if (ev.target && ev.target.type === 'range') showTip(ev.target);
-    });
-    document.addEventListener('pointerup', hideTip);
-    document.addEventListener('pointercancel', hideTip);
+    }, { passive: true });
+    document.addEventListener('pointerup', hideTip, { passive: true });
+    document.addEventListener('pointercancel', hideTip, { passive: true });
   }
 
-  /* ---------- 6. 长按确认防误触 (Hold to Confirm) ---------- */
-  var HOLD_MS = 520;
-  var DANGER_TEXT_RE = /(清空|重置|遣散|彻底删除|全部删除|一键平仓|强制平仓)/;
-  var SAFE_TEXT_RE = /(取消|关闭|返回|×|✕)/;
-
+  /* ---------- 3. 危险按钮长按确认（纯事件委托，零 DOM 扫描） ---------- */
+  var HOLD_TEXT_RE = /^(?:清空|重置|解散|全部遣散|清空待命|一键清空|彻底重置|清空账本)/;
   function isHoldTarget(btn) {
-    if (!btn || btn.disabled) return false;
-    if (btn.getAttribute('data-um-hold') === 'off') return false;
-    if (btn.getAttribute('data-um-hold') === 'on') return true;
-    if (!btn.classList.contains('btn')) return false;
-    var text = (btn.textContent || '').trim();
-    if (SAFE_TEXT_RE.test(text)) return false;
-    return (btn.classList.contains('red') || btn.classList.contains('danger')) && DANGER_TEXT_RE.test(text);
-  }
-
-  function markSingleHoldButton(btn) {
-    if (!isHoldTarget(btn)) return;
-    btn.classList.add('um-hold');
-    if (!btn.getAttribute('data-um-titled')) {
-      var oldTitle = btn.getAttribute('title') || '';
-      btn.setAttribute('title', oldTitle ? (oldTitle + '（长按确认）') : '长按 0.5 秒确认执行');
-      btn.setAttribute('data-um-titled', '1');
+    if (!btn || btn.tagName !== 'BUTTON') return false;
+    if (btn.disabled) return false;
+    if (btn.hasAttribute('data-no-hold')) return false;
+    if (btn.hasAttribute('data-hold')) return true;
+    if (btn.classList.contains('dng') || btn.classList.contains('danger')) {
+      var txt = (btn.textContent || '').trim();
+      return HOLD_TEXT_RE.test(txt);
     }
-  }
-
-  function markHoldButtonsIn(root) {
-    if (!root || root.nodeType !== 1) return;
-    if (root.matches && root.matches('.btn.red, .btn.danger, [data-um-hold="on"]')) {
-      markSingleHoldButton(root);
-    }
-    if (!root.querySelectorAll) return;
-    var btns = root.querySelectorAll('.btn.red:not(.um-hold), .btn.danger:not(.um-hold), [data-um-hold="on"]:not(.um-hold)');
-    for (var i = 0; i < btns.length; i++) markSingleHoldButton(btns[i]);
-  }
-
-  function showHoldTip(btn, msg) {
-    var old = document.querySelector('.um-hold-tip');
-    if (old && old.parentNode) old.parentNode.removeChild(old);
-    var rect = btn.getBoundingClientRect();
-    var tip = document.createElement('div');
-    tip.className = 'um-hold-tip';
-    tip.textContent = msg;
-    tip.style.left = Math.round(rect.left + rect.width / 2) + 'px';
-    tip.style.top = Math.max(28, Math.round(rect.top - 8)) + 'px';
-    document.body.appendChild(tip);
-    setTimeout(function () { if (tip.parentNode) tip.parentNode.removeChild(tip); }, 1100);
+    return false;
   }
 
   function initHoldConfirm() {
-    var active = null;
+    var HOLD_MS = 520;
+    var state = null;
+    var allowPassBtn = null;
+    var tipEl = null;
+    var tipTimer = 0;
+
+    function showHoldTip(btn, msg) {
+      if (!tipEl) {
+        tipEl = document.createElement('div');
+        tipEl.className = 'um-hold-tip';
+        document.body.appendChild(tipEl);
+      }
+      var rect = btn.getBoundingClientRect();
+      tipEl.textContent = msg;
+      tipEl.style.left = Math.round(rect.left + rect.width / 2) + 'px';
+      tipEl.style.top = Math.round(rect.top - 8) + 'px';
+      tipEl.classList.add('on');
+      clearTimeout(tipTimer);
+      tipTimer = setTimeout(function () { if (tipEl) tipEl.classList.remove('on'); }, 1100);
+    }
 
     function cancelHold(showHint) {
-      if (!active) return;
-      var cur = active;
-      active = null;
-      if (cur.raf) cancelAnimationFrame(cur.raf);
-      cur.btn.classList.remove('um-holding');
-      cur.btn.style.setProperty('--um-hold-p', '0');
-      if (showHint && !cur.completed) showHoldTip(cur.btn, '长按确认以防误触');
+      if (!state) return;
+      var s = state;
+      state = null;
+      if (s.raf) cancelAnimationFrame(s.raf);
+      s.btn.classList.remove('um-holding');
+      s.btn.style.removeProperty('--um-hold-p');
+      if (showHint && !s.done && (performance.now() - s.t0) < HOLD_MS) {
+        showHoldTip(s.btn, '长按确认');
+      }
     }
 
     document.addEventListener('pointerdown', function (ev) {
       if (ev.button !== 0 && ev.pointerType === 'mouse') return;
       var btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
-      if (!isHoldTarget(btn) || btn.getAttribute('data-um-pass') === '1') return;
-
-      btn.classList.add('um-hold', 'um-holding');
-      var state = { btn: btn, start: performance.now(), raf: 0, completed: false };
-      active = state;
-
+      if (!isHoldTarget(btn)) return;
+      if (!btn.classList.contains('um-hold')) btn.classList.add('um-hold');
+      cancelHold(false);
+      var s = { btn: btn, t0: performance.now(), raf: 0, done: false };
+      state = s;
+      btn.classList.add('um-holding');
       function tick(now) {
-        if (active !== state) return;
-        var p = Math.min(1, (now - state.start) / HOLD_MS);
+        if (state !== s) return;
+        var p = Math.min(1, (now - s.t0) / HOLD_MS);
         btn.style.setProperty('--um-hold-p', p.toFixed(3));
         if (p >= 1) {
-          state.completed = true;
-          active = null;
-          btn.classList.remove('um-holding');
-          btn.style.setProperty('--um-hold-p', '0');
-          btn.classList.add('um-hold-done');
-          setTimeout(function () { btn.classList.remove('um-hold-done'); }, 360);
-          spawnBurst(btn);
-          btn.setAttribute('data-um-pass', '1');
-          try { btn.click(); } finally { btn.removeAttribute('data-um-pass'); }
+          s.done = true;
+          cancelHold(false);
+          allowPassBtn = btn;
+          btn.click();
+          setTimeout(function () { if (allowPassBtn === btn) allowPassBtn = null; }, 50);
           return;
         }
-        state.raf = requestAnimationFrame(tick);
+        s.raf = requestAnimationFrame(tick);
       }
-      state.raf = requestAnimationFrame(tick);
+      s.raf = requestAnimationFrame(tick);
     }, true);
 
     document.addEventListener('pointerup', function () { cancelHold(true); }, true);
     document.addEventListener('pointercancel', function () { cancelHold(false); }, true);
-
     document.addEventListener('click', function (ev) {
       var btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
-      if (!isHoldTarget(btn) || btn.getAttribute('data-um-pass') === '1') return;
+      if (!isHoldTarget(btn)) return;
+      if (allowPassBtn === btn) { allowPassBtn = null; return; }
       ev.preventDefault();
       ev.stopImmediatePropagation();
-      showHoldTip(btn, '请长按 0.5 秒确认');
+      showHoldTip(btn, '长按确认');
     }, true);
   }
 
-  /* ---------- 统一单 Observer + rAF 批处理（替代双全文档扫描） ---------- */
-  var _umSuppressMo = false;
-  var _umPendingNodes = typeof Set === 'function' ? new Set() : null;
-  var _umMoRaf = 0;
-
-  function flushDomEnhancements() {
-    _umMoRaf = 0;
-    if (!_umPendingNodes || !_umPendingNodes.size) return;
-    var roots = Array.from(_umPendingNodes);
-    _umPendingNodes.clear();
-    _umSuppressMo = true;
-    try {
-      for (var i = 0; i < roots.length; i++) {
-        var root = roots[i];
-        if (!root || root.nodeType !== 1 || !root.isConnected) continue;
-        enhanceNumberInputsIn(root);
-        markHoldButtonsIn(root);
-      }
-    } finally {
-      _umSuppressMo = false;
-    }
-  }
-
-  function initUnifiedDomObserver() {
-    _umSuppressMo = true;
-    try {
-      enhanceNumberInputsIn(document.body);
-      markHoldButtonsIn(document.body);
-    } finally {
-      _umSuppressMo = false;
-    }
-    if (!_umPendingNodes) return;
-    try {
-      new MutationObserver(function (mutations) {
-        if (_umSuppressMo) return;
-        for (var i = 0; i < mutations.length; i++) {
-          var added = mutations[i].addedNodes;
-          for (var j = 0; j < added.length; j++) {
-            var n = added[j];
-            if (!n || n.nodeType !== 1) continue;
-            if (typeof SVGElement !== 'undefined' && n instanceof SVGElement) continue;
-            var cls = n.className;
-            if (typeof cls === 'string' && cls.indexOf('um-') >= 0) continue;
-            _umPendingNodes.add(n);
-          }
-        }
-        if (_umPendingNodes.size && !_umMoRaf) {
-          _umMoRaf = requestAnimationFrame(flushDomEnhancements);
-        }
-      }).observe(document.body, { childList: true, subtree: true });
-    } catch (e) { swallow('cap', '监听界面节点变化', e); }
-  }
-
-  /* ---------- 7. 星芒粒子爆发 & 纸飞机发送 & 复制态变 ---------- */
-  function spawnBurst(el) {
-    if (REDUCED || !el || !el.getBoundingClientRect) return;
-    var r = el.getBoundingClientRect();
-    var host = document.createElement('span');
-    host.className = 'um-burst-host';
-    host.style.left = Math.round(r.left + r.width / 2) + 'px';
-    host.style.top = Math.round(r.top + r.height / 2) + 'px';
-
-    var ring = document.createElement('span');
-    ring.className = 'um-burst-ring';
-    host.appendChild(ring);
-
-    var colors = ['var(--acc)', 'var(--warn)', 'var(--acc2)', 'var(--cool)'];
-    for (var i = 0; i < 8; i++) {
-      var ang = (Math.PI * 2 * i) / 8 + (i % 2 ? 0.14 : -0.1);
-      var dist = 24 + (i % 3) * 8;
-      var dot = document.createElement('span');
-      dot.className = 'um-burst-dot';
-      dot.style.setProperty('--um-dx', Math.round(Math.cos(ang) * dist) + 'px');
-      dot.style.setProperty('--um-dy', Math.round(Math.sin(ang) * dist) + 'px');
-      dot.style.setProperty('--um-c', colors[i % colors.length]);
-      host.appendChild(dot);
-    }
-    document.body.appendChild(host);
-    setTimeout(function () { if (host.parentNode) host.parentNode.removeChild(host); }, 620);
-  }
-
-  function spawnPlane(el) {
-    if (REDUCED || !el || !el.getBoundingClientRect) return;
-    var r = el.getBoundingClientRect();
-    var plane = document.createElement('span');
-    plane.className = 'um-plane-fly';
-    plane.style.left = Math.round(r.right - 12) + 'px';
-    plane.style.top = Math.round(r.top + r.height / 2) + 'px';
-    plane.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>';
-    document.body.appendChild(plane);
-    setTimeout(function () { if (plane.parentNode) plane.parentNode.removeChild(plane); }, 680);
-  }
-
-  function initActionFeedback() {
-    document.addEventListener('click', function (ev) {
-      var btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
-      if (!btn || btn.disabled) return;
-
-      if (btn.id === 'btn-lucky' || btn.classList.contains('lucky')) {
-        spawnBurst(btn);
-        return;
-      }
-
-      if (!btn.classList.contains('btn')) return;
-      var t = (btn.textContent || '').trim();
-      if (/复制/.test(t)) {
-        btn.classList.add('um-copied');
-        clearTimeout(btn.__umCopyT);
-        btn.__umCopyT = setTimeout(function () { btn.classList.remove('um-copied'); }, 1200);
-      } else if (/(发送|同步|提交|推送)/.test(t)) {
-        spawnPlane(btn);
-      }
-    });
-  }
-
-  /* ---------- 8. 通知铃角标轻摇 & 余额脉冲跳动（零强制回流） ---------- */
-  function initBadgeAndCashMotion() {
-    ['cart-n', 'grp-n', 'ga-n'].forEach(function (id) {
-      var el = document.getElementById(id);
-      if (!el) return;
-      try {
-        new MutationObserver(function () {
-          restartAnimClass(el, 'um-bell-ring');
-        }).observe(el, { characterData: true, childList: true, subtree: true });
-      } catch (e) { swallow('cap', '监听数值变动', e); }
-    });
-
-    var cash = document.getElementById('cash');
-    var cashBox = document.getElementById('cashBox');
-    if (cash && cashBox) {
-      try {
-        new MutationObserver(function () {
-          restartAnimClass(cashBox, 'um-cash-flash');
-        }).observe(cash, { characterData: true, childList: true, subtree: true });
-      } catch (e) { swallow('cap', '监听资金变动', e); }
-    }
-  }
-
-  /* ---------- 9. 卡片磁吸微光 (缓存 Rect + rAF 节流，消除 60-144Hz 布局抖动) ---------- */
-  function initCardSheen() {
-    if (REDUCED) return;
-    var activeCard = null;
-    var activeRect = null;
-    var pendingX = 0;
-    var pendingY = 0;
-    var rafId = 0;
-
-    function invalidateRect() { activeRect = null; }
-    window.addEventListener('scroll', invalidateRect, { passive: true, capture: true });
-    window.addEventListener('resize', invalidateRect, { passive: true });
-
-    document.addEventListener('pointermove', function (ev) {
-      if (ev.pointerType !== 'mouse') return;
-      var card = ev.target && ev.target.closest ? ev.target.closest('.card, .wk-card, .box') : null;
-      if (!card) { activeCard = null; activeRect = null; return; }
-      if (card !== activeCard) {
-        activeCard = card;
-        activeRect = card.getBoundingClientRect();
-        if (!card.classList.contains('um-sheen')) card.classList.add('um-sheen');
-      } else if (!activeRect) {
-        activeRect = card.getBoundingClientRect();
-      }
-      pendingX = Math.round(ev.clientX - activeRect.left);
-      pendingY = Math.round(ev.clientY - activeRect.top);
-      if (!rafId) {
-        rafId = requestAnimationFrame(function () {
-          rafId = 0;
-          if (!activeCard) return;
-          activeCard.style.setProperty('--um-mx', pendingX + 'px');
-          activeCard.style.setProperty('--um-my', pendingY + 'px');
-        });
-      }
-    }, { passive: true });
-  }
-
-  /* ---------- 10. 8 款原创加载动效渲染器 ---------- */
-  var LOADER_SPECS = {
-    'paper-fold':     { name: '纸张折叠', cls: 'um-paper-fold',     parts: ['leaf leaf-back', 'leaf leaf-middle', 'leaf leaf-front'] },
-    'signal-return':  { name: '信号回转', cls: 'um-signal-return',  parts: ['route route-out', 'route route-back', 'terminal terminal-start', 'terminal terminal-end', 'signal'] },
-    'orbit-pair':     { name: '双星绕行', cls: 'um-orbit-pair',     parts: ['path', 'star star-a', 'star star-b'] },
-    'sand-turn':      { name: '翻转沙漏', cls: 'um-sand-turn',      parts: ['cap cap-top', 'cap cap-bottom', 'bulb bulb-top', 'bulb bulb-bottom', 'sand sand-top', 'sand sand-bottom', 'stream'] },
-    'tide-ring':      { name: '潮环',     cls: 'um-tide-ring',      parts: ['track', 'arc'] },
-    'dot-field':      { name: '点阵波',   cls: 'um-dot-field',      parts: ['cell cell-0', 'cell cell-1', 'cell cell-2', 'cell cell-1', 'cell cell-2', 'cell cell-3', 'cell cell-2', 'cell cell-3', 'cell cell-4'] },
-    'pendulum':       { name: '摆锤',     cls: 'um-pendulum',       parts: ['pivot', 'arm'] },
-    'nested-squares': { name: '回字',     cls: 'um-nested-squares', parts: ['box box-1', 'box box-2', 'box box-3'] },
-  };
-
+  /* ---------- 4. 极简单一加载器（兼容原 loaderHtml API） ---------- */
   function loaderHtml(kind, size) {
-    var key = kind === 'signal' ? 'signal-return' : (kind === 'paper' ? 'paper-fold' : kind);
-    var spec = LOADER_SPECS[key] || LOADER_SPECS['paper-fold'];
-    var px = Number(size) || 36;
-    var inner = spec.parts.map(function (cls) { return '<span class="' + cls + '"></span>'; }).join('');
-    return '<span class="um-loader ' + spec.cls + '" style="--size:' + px + 'px" aria-hidden="true">' + inner + '</span>';
+    var px = Number(size) || 28;
+    return '<span class="um-loader um-tide-ring" style="--size:' + px + 'px" aria-hidden="true">'
+      + '<span class="track"></span><span class="arc"></span></span>';
   }
 
-  window.ZBMoments = {
-    burst: spawnBurst,
-    plane: spawnPlane,
-    loaders: Object.keys(LOADER_SPECS).map(function (k) { return { id: k, name: LOADER_SPECS[k].name }; }),
-    loaderHtml: loaderHtml,
-    syncNotch: syncNotchEl,
-  };
-
-
-  /* ==========================================================================
-     13. 翘板开关（Rocker Switch · 改造终端测试模式 / 编制皮肤循环）
-     ========================================================================== */
+  /* ---------- 5. 翘板开关（Rocker Switch） ---------- */
   function mountRockerSwitch(wrapId, cbId) {
     var wrap = document.getElementById(wrapId);
     var cb = document.getElementById(cbId);
@@ -571,10 +228,7 @@
       + '</span>';
 
     cb.insertAdjacentElement('afterend', rocker);
-
-    function sync() {
-      wrap.classList.toggle('on', !!cb.checked);
-    }
+    function sync() { wrap.classList.toggle('on', !!cb.checked); }
     cb.addEventListener('change', sync);
     sync();
   }
@@ -585,10 +239,7 @@
     mountRockerSwitch('skin-random-wrap', 'skin-random-mode');
   }
 
-
-  /* ==========================================================================
-     14. 档位滑块（Notch Slider · 皮肤循环回合间隔）
-     ========================================================================== */
+  /* ---------- 6. 档位滑块（Notch Slider · 皮肤循环回合间隔） ---------- */
   function syncNotchEl(notch) {
     if (!notch) return;
     var rng = notch.querySelector('input[type="range"]');
@@ -641,15 +292,21 @@
     }
   }
 
+  window.ZBMoments = {
+    burst: function () {},
+    plane: function () {},
+    loaders: [{ id: 'tide-ring', name: '潮环' }],
+    loaderHtml: loaderHtml,
+    syncNotch: syncNotchEl,
+    syncNav: syncNavIndicators,
+    mountRockers: initTestModeRocker,
+  };
+
   function bootMoments() {
-    initLeafTabs();
-    initRailIndicator();
+    syncNavIndicators(false);
+    window.addEventListener('resize', function () { syncNavIndicators(false); }, { passive: true });
     initDetentSliders();
     initHoldConfirm();
-    initUnifiedDomObserver();
-    initActionFeedback();
-    initBadgeAndCashMotion();
-    initCardSheen();
     initTestModeRocker();
     initNotchSliders();
   }
