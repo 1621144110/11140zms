@@ -514,7 +514,8 @@ function _unitTypeTags(u) {
  * 将独立关闭世界书条目中解析出的【XXX改装：】与【XXX共同改装：】挂载到匹配单位。
  * 规则：
  * - 【XXX改装：】精确匹配单单位 u.name（支持可选「作品/单位名」前缀消歧）
- * - 【XXX共同改装：】按 形制(u.family) / 单位类型(u.type, u.sub) / IP作品(u.work) 挂载共享可选改装池
+ * - 【XXX共同改装：】按 形制(u.family) / 单位类型(u.type, u.sub) / 兵种层级(u.rank) / IP作品(u.work) 挂载共享可选改装池；
+ *   支持使用「/」「+」「·」组合多条件交集（AND），如【震旦帝国/重型坦克共同改装：】仅命中震旦帝国的重型坦克。
  *   （面板里每个命中单位依然各自独立选装、独立计费、独立生成变体）
  */
 function attachExternalRefits(units, refitBlocks) {
@@ -541,12 +542,31 @@ function attachExternalRefits(units, refitBlocks) {
     };
   };
 
+  const matchSingleDim = function (m, k) {
+    if (!k) return '';
+    if (m.famKey && m.famKey === k) return 'family';
+    if (m.typeTags[k]) return 'type';
+    if (m.rankKey && m.rankKey === k) return 'rank';
+    if (m.workKey && m.workKey === k) return 'work';
+    return '';
+  };
+
+  const bucketForDim = function (m, dim) {
+    if (dim === 'family') return m.famSlots;
+    if (dim === 'type' || dim === 'rank') return m.typeSlots;
+    if (dim === 'work') return m.workSlots;
+    return null;
+  };
+
+  const dimRank = { family: 3, type: 2, rank: 2, work: 1 };
+
   const unitMeta = units.map(function (u) {
     return {
       u: u,
       nameKey: _normRefitTarget(u.name),
       famKey: _normRefitTarget(u.family),
       workKey: _normRefitTarget(u.work),
+      rankKey: _normRefitTarget(u.rank),
       typeTags: _unitTypeTags(u),
       unitSlots: Array.isArray(u.refits) ? u.refits.slice() : [],
       famSlots: [],
@@ -591,26 +611,47 @@ function attachExternalRefits(units, refitBlocks) {
       continue;
     }
 
-    // shared: 形制(family) / 单位类型(type, sub) / IP作品(work)
+    // shared: 先尝试单目标精确匹配（保护含「·」或「/」的完整名称），未命中时按「/」「+」「·」拆分为多条件交集（AND）
     const tk = _normRefitTarget(blk.target);
     if (!tk) continue;
+    let exactHits = 0;
     for (let i = 0; i < unitMeta.length; i += 1) {
       const m = unitMeta[i];
-      let matchedBy = '';
-      let bucket = null;
-      if (m.famKey && m.famKey === tk) {
-        matchedBy = 'family';
-        bucket = m.famSlots;
-      } else if (m.typeTags[tk]) {
-        matchedBy = 'type';
-        bucket = m.typeSlots;
-      } else if (m.workKey && m.workKey === tk) {
-        matchedBy = 'work';
-        bucket = m.workSlots;
-      }
-      if (!bucket) continue;
+      const dim = matchSingleDim(m, tk);
+      if (!dim) continue;
+      exactHits += 1;
+      const bucket = bucketForDim(m, dim);
       for (let si = 0; si < blk.slots.length; si += 1) {
-        const sl = cloneSlot(blk.slots[si], matchedBy);
+        const sl = cloneSlot(blk.slots[si], dim);
+        if (m.seenKeys[sl.slotKey]) continue;
+        m.seenKeys[sl.slotKey] = 1;
+        bucket.push(sl);
+      }
+    }
+    if (exactHits > 0) continue;
+
+    const parts = String(blk.target || '')
+      .split(/[\/／+＋·•・]+/)
+      .map(_normRefitTarget)
+      .filter(Boolean);
+    if (parts.length < 2) continue;
+
+    for (let i = 0; i < unitMeta.length; i += 1) {
+      const m = unitMeta[i];
+      let bestDim = '';
+      let allMatched = true;
+      for (let pi = 0; pi < parts.length; pi += 1) {
+        const dim = matchSingleDim(m, parts[pi]);
+        if (!dim) {
+          allMatched = false;
+          break;
+        }
+        if (!bestDim || (dimRank[dim] || 0) > (dimRank[bestDim] || 0)) bestDim = dim;
+      }
+      if (!allMatched || !bestDim) continue;
+      const bucket = bucketForDim(m, bestDim);
+      for (let si = 0; si < blk.slots.length; si += 1) {
+        const sl = cloneSlot(blk.slots[si], 'composite');
         if (m.seenKeys[sl.slotKey]) continue;
         m.seenKeys[sl.slotKey] = 1;
         bucket.push(sl);
@@ -618,7 +659,7 @@ function attachExternalRefits(units, refitBlocks) {
     }
   }
 
-  // 合并顺序：单单位专属 → 形制共同 → 单位类型共同 → IP共同
+  // 合并顺序：单单位专属 → 形制共同 → 单位类型/层级/组合共同 → IP共同
   for (let i = 0; i < unitMeta.length; i += 1) {
     const m = unitMeta[i];
     m.u.refits = m.unitSlots.concat(m.famSlots, m.typeSlots, m.workSlots);
