@@ -21,8 +21,71 @@ function briefUnwrap(body) {
   return t.replace(/^\s+/, '').replace(/\s+$/, '');
 }
 
-/** 第一段：当前编制（直接复用 Engine.index().byName O(1) 查找，不再每次重建全量映射）。 */
-function briefRosterPart() {
+/** 格式化单条单位行：去掉默认形制（原版/标准型）与单价，保留作品、非默认形制、改装与战神受福。 */
+function briefFmtUnitLine(r) {
+  const meta = [];
+  if (r.work) meta.push(r.work);
+  if (r.form && r.form !== '原版' && r.form !== '标准型') meta.push(r.form);
+  let line = '- ' + r.name + ' ×' + r.qty + (meta.length ? ('（' + meta.join(' · ') + '）') : '');
+  if (r.isRefit && r.refitDetail) {
+    line += '｜改装：' + r.refitDetail;
+    if (r.refitBonus && Object.keys(r.refitBonus).length) {
+      const rbTxt = Object.keys(r.refitBonus).map(function (k) {
+        const b = r.refitBonus[k];
+        const sgn = b.delta >= 0 ? '+' : '';
+        return k + ' ' + fmtMoney(b.after) + '(' + sgn + fmtMoney(b.delta) + ')';
+      }).join(' / ');
+      line += '｜改装战力 ' + fmtMoney(r.power) + (rbTxt ? ('｜' + rbTxt) : '');
+    }
+  }
+  if (!r.custom && r.warBonus && Object.keys(r.warBonus).length) {
+    const bTxt = Object.keys(r.warBonus).map(function (k) {
+      return k + ' ' + fmtMoney(r.warBonus[k].buffed) + '(+' + r.warBonus[k].pct + '%)';
+    }).join(' / ');
+    line += '｜受福战力 ' + fmtMoney(r.power) + (bTxt ? ('｜' + bTxt) : '');
+  }
+  return line;
+}
+
+/** 格式化单支军团（两行：首行团长与战力，次行成员），兼顾人类扫读与模型解析。 */
+function briefFmtLegionLines(lg) {
+  const leaderTxt = lg.leader
+    ? ('团长：' + lg.leader + (lg.leaderOk ? '' : '（非英雄/领主/史诗+）'))
+    : '团长未指定';
+  const head = '- 「' + lg.name + '」' + leaderTxt
+    + '｜战力 ' + fmtMoney(lg.power) + '（' + fmtMoney(lg.count) + ' 单位）'
+    + (lg.cmd ? ('｜指令：' + lg.cmd) : '');
+  const bits = (lg.rows || []).map(function (r) {
+    return r.name + ' ×' + r.qty + (r.missing ? '（世界书里查不到）' : '');
+  });
+  return [head, '  成员：' + (bits.length ? bits.join('、') : '（空）')];
+}
+
+/** 从单位行列表里扣除已归入指定军团集合的数量，返回剩余的独立散编单位与总数。 */
+function briefSubtractLegionUnits(rows, legions) {
+  const used = Object.create(null);
+  (legions || []).forEach(function (lg) {
+    (lg.rows || []).forEach(function (r) {
+      if (!r || !r.name) return;
+      used[r.name] = (used[r.name] || 0) + (Number(r.qty) || 0);
+    });
+  });
+  const free = [];
+  let freeCnt = 0;
+  (rows || []).forEach(function (r) {
+    const q = Number(r.qty) || 0;
+    const take = used[r.name] || 0;
+    const left = q - take;
+    if (left > 0) {
+      free.push(left === q ? r : Object.assign({}, r, { qty: left }));
+      freeCnt += left;
+    }
+  });
+  return { rows: free, count: freeCnt };
+}
+
+/** 核心编制与部署段：统一输出场景总览、随行军团、独立随行、战区驻防与亚空间待命，各段独立成块、零重复。 */
+function briefDeploymentSections() {
   let L = null;
   try { L = Engine.ledger(); } catch (e) { return []; }
   if (!L || !L.count) return [];
@@ -39,124 +102,138 @@ function briefRosterPart() {
   units.forEach(function (r) { nUnit += Number(r.qty) || 0; });
   blds.forEach(function (r) { nBld += Number(r.qty) || 0; });
   if (!units.length && !blds.length) return [];
-  const out = [];
-  out.push('【当前编制】在役 ' + fmtMoney(nUnit) + ' 个，资金 ' + fmtMoney(L.money) + ' CR。'
-    + (nBld > 0 ? '（另有 ' + fmtMoney(nBld) + ' 座建筑，都在亚空间行星上，已归入集团建筑段）' : ''));
+
+  const bldNote = nBld > 0 ? ('（另有 ' + fmtMoney(nBld) + ' 座建筑部署于亚空间行星）') : '';
   if (!units.length) {
-    out.push('- 暂无战斗/辅助单位，编制里只有建筑。');
-    return out;
+    return [[
+      '【当前编制】在役 0 单位｜资金 ' + fmtMoney(L.money) + ' CR' + bldNote,
+      '- 暂无战斗/辅助单位，编制里只有建筑。',
+    ]];
   }
 
+  let lgState = null;
+  try { lgState = Engine.legions.state(); } catch (e) { lgState = null; }
+  const allLegions = (lgState && Array.isArray(lgState.list)) ? lgState.list : [];
   const filtered = typeof presenceIsFiltered === 'function' && presenceIsFiltered();
-  const fmtUnitLine = function (r) {
-    let line = '- ' + r.name + ' ×' + r.qty + '（' + r.work + '，' + r.form + '，单价 ' + fmtMoney(r.price) + '）';
-    if (r.isRefit && r.refitDetail) {
-      line += '｜改装：' + r.refitDetail;
-      if (r.refitBonus && Object.keys(r.refitBonus).length) {
-        const rbTxt = Object.keys(r.refitBonus).map(function (k) {
-          const b = r.refitBonus[k];
-          const sgn = b.delta >= 0 ? '+' : '';
-          return k + ' ' + fmtMoney(b.after) + '(' + sgn + fmtMoney(b.delta) + ')';
-        }).join(' / ');
-        line += '｜改装战力 ' + fmtMoney(r.power) + (rbTxt ? ('｜' + rbTxt) : '');
-      }
-    }
-    if (!r.custom && r.warBonus && Object.keys(r.warBonus).length) {
-      const bTxt = Object.keys(r.warBonus).map(function (k) {
-        return k + ' ' + fmtMoney(r.warBonus[k].buffed) + '(+' + r.warBonus[k].pct + '%)';
-      }).join(' / ');
-      line += '｜受福战力 ' + fmtMoney(r.power) + (bTxt ? ('｜' + bTxt) : '');
-    }
-    return line;
-  };
+
+  const sections = [];
 
   if (!filtered) {
-    const top = units.slice(0, 200);
-    top.forEach(function (r) { out.push(fmtUnitLine(r)); });
-    if (units.length > top.length) out.push('- ……另有 ' + (units.length - top.length) + ' 种单位');
-    return out;
+    const headSec = ['【当前编制】在役 ' + fmtMoney(nUnit) + ' 单位｜资金 ' + fmtMoney(L.money) + ' CR' + bldNote];
+    if (!allLegions.length) {
+      units.slice(0, 200).forEach(function (r) { headSec.push(briefFmtUnitLine(r)); });
+      if (units.length > 200) headSec.push('- ……另有 ' + (units.length - 200) + ' 种单位');
+      sections.push(headSec);
+      return sections;
+    }
+    sections.push(headSec);
+
+    const lgSec = [
+      allLegions.length === 1
+        ? '【军团】'
+        : ('【军团】' + allLegions.length + ' 支｜共 ' + fmtMoney(lgState.totalUnits) + ' 单位｜总战力 ' + fmtMoney(lgState.totalPower)),
+    ];
+    allLegions.forEach(function (lg) {
+      briefFmtLegionLines(lg).forEach(function (ln) { lgSec.push(ln); });
+    });
+    sections.push(lgSec);
+
+    const solo = briefSubtractLegionUnits(units, allLegions);
+    if (solo.rows.length) {
+      const soloSec = ['【独立单位】' + fmtMoney(solo.count) + ' 单位'];
+      solo.rows.slice(0, 200).forEach(function (r) { soloSec.push(briefFmtUnitLine(r)); });
+      if (solo.rows.length > 200) soloSec.push('- ……另有 ' + (solo.rows.length - 200) + ' 种单位');
+      sections.push(soloSec);
+    }
+    return sections;
   }
 
+  // 分层在场态模式（自定义 / 微服日常 / 潜行渗透 / 正面会战 / 私密寝宫）
   const pRows = [], gRows = [], sRows = [];
+  let pCnt = 0, gCnt = 0, sCnt = 0;
   units.forEach(function (r) {
+    const q = Number(r.qty) || 0;
     const st = typeof presenceOfUnit === 'function' ? presenceOfUnit(r.name) : 'present';
-    if (st === 'standby') sRows.push(r);
-    else if (st === 'garrison') gRows.push(r);
-    else pRows.push(r);
+    if (st === 'standby') { sRows.push(r); sCnt += q; }
+    else if (st === 'garrison') { gRows.push(r); gCnt += q; }
+    else { pRows.push(r); pCnt += q; }
   });
 
-  if (pRows.length) {
-    pRows.slice(0, 200).forEach(function (r) { out.push(fmtUnitLine(r)); });
-    if (pRows.length > 200) out.push('- ……另有 ' + (pRows.length - 200) + ' 种随行单位');
-  } else {
-    out.push('- 当前场景无独立随行单位。');
-  }
-
-  if (gRows.length) {
-    let gCnt = 0;
-    gRows.forEach(function (r) { gCnt += Number(r.qty) || 0; });
-    const gTxt = gRows.slice(0, 24).map(function (r) { return r.name + '×' + r.qty; }).join('、')
-      + (gRows.length > 24 ? ' 等' : '');
-    out.push('- 【战区驻防（留守后方/前线，不在玩家当前身边）】' + gTxt + '（共 ' + fmtMoney(gCnt) + ' 个）');
-  }
-  if (sRows.length) {
-    let sCnt = 0;
-    sRows.forEach(function (r) { sCnt += Number(r.qty) || 0; });
-    out.push('- 【亚空间待命（休眠封存，不参与当前场景）】共 ' + sRows.length + ' 种 / ' + fmtMoney(sCnt) + ' 个单位');
-  }
-  return out;
-}
-
-/** 军团段：紧跟在【当前编制】后面，让模型知道哪几支成建制、谁带的队。 */
-function briefLegionPart() {
-  let st = null;
-  try { st = Engine.legions.state(); } catch (e) { return []; }
-  if (!st || !st.list.length) return [];
-
-  const fmtLegion = function (lg) {
-    const head = '- 「' + lg.name + '」'
-      + (lg.leader ? '团长 ' + lg.leader + (lg.leaderOk ? '' : '（非英雄/领主/史诗+）') : '团长未指定')
-      + (lg.cmd ? '｜指令：' + lg.cmd : '');
-    const bits = lg.rows.map(function (r) {
-      return r.name + '×' + r.qty + (r.missing ? '（世界书里查不到）' : '');
-    });
-    return head + '：' + (bits.length ? bits.join('、') : '（空）')
-      + '｜共 ' + lg.count + ' 个单位，战力 ' + fmtMoney(lg.power);
-  };
-
-  const filtered = typeof presenceIsFiltered === 'function' && presenceIsFiltered();
-  if (!filtered) {
-    const out = ['【军团】' + st.count + ' 支，编入 ' + fmtMoney(st.totalUnits) + ' 个单位，战力合计 '
-      + fmtMoney(st.totalPower) + '。'];
-    st.list.forEach(function (lg) { out.push(fmtLegion(lg)); });
-    return out;
-  }
-
   const pList = [], gList = [], sList = [];
-  st.list.forEach(function (lg) {
+  allLegions.forEach(function (lg) {
     const pst = typeof presenceOfLegion === 'function' ? presenceOfLegion(lg.id) : 'present';
     if (pst === 'standby') sList.push(lg);
     else if (pst === 'garrison') gList.push(lg);
     else pList.push(lg);
   });
 
-  let pUnits = 0, pPower = 0;
-  pList.forEach(function (lg) { pUnits += lg.count; pPower += lg.power; });
-  const out = ['【军团】随行 ' + pList.length + ' 支（' + fmtMoney(pUnits) + ' 单位，战力 ' + fmtMoney(pPower) + '）'
-    + (gList.length ? ' · 驻防 ' + gList.length + ' 支' : '')
-    + (sList.length ? ' · 待命 ' + sList.length + ' 支' : '') + '。'];
-  pList.forEach(function (lg) { out.push(fmtLegion(lg)); });
-  if (gList.length) {
-    out.push('- 【驻防军团（留守驻地，未随行）】' + gList.map(function (lg) {
-      return '「' + lg.name + '」(' + lg.count + ' 单位' + (lg.cmd ? '｜' + lg.cmd : '') + ')';
-    }).join('、'));
+  let modeName = '自定义';
+  try {
+    const ps = typeof presenceState === 'function' ? presenceState() : null;
+    if (ps) modeName = (ps.modeMeta ? ps.modeMeta.name : ps.mode) || modeName;
+  } catch (e) {}
+
+  const buckets = [];
+  if (pCnt > 0) buckets.push('随行 ' + fmtMoney(pCnt));
+  if (gCnt > 0) buckets.push('驻防 ' + fmtMoney(gCnt));
+  if (sCnt > 0) buckets.push('待命 ' + fmtMoney(sCnt));
+  const headSec = [
+    '【当前部署】' + modeName
+      + '｜在役 ' + fmtMoney(nUnit) + ' 单位' + (buckets.length ? ('（' + buckets.join(' · ') + '）') : '')
+      + '｜资金 ' + fmtMoney(L.money) + ' CR' + bldNote,
+  ];
+  if (!pRows.length && !pList.length) {
+    headSec.push('- 当前场景无随行单位或军团。');
   }
-  if (sList.length) {
-    let sUnits = 0;
-    sList.forEach(function (lg) { sUnits += lg.count; });
-    out.push('- 【待命军团（亚空间休眠，不参与当前场景）】共 ' + sList.length + ' 支 / ' + fmtMoney(sUnits) + ' 个单位');
+  sections.push(headSec);
+
+  if (pList.length) {
+    let pLgUnits = 0, pLgPower = 0;
+    pList.forEach(function (lg) { pLgUnits += lg.count; pLgPower += lg.power; });
+    const lgSec = [
+      pList.length === 1
+        ? '【随行军团】'
+        : ('【随行军团】' + pList.length + ' 支｜共 ' + fmtMoney(pLgUnits) + ' 单位｜总战力 ' + fmtMoney(pLgPower)),
+    ];
+    pList.forEach(function (lg) {
+      briefFmtLegionLines(lg).forEach(function (ln) { lgSec.push(ln); });
+    });
+    sections.push(lgSec);
   }
-  return out;
+
+  const solo = briefSubtractLegionUnits(pRows, pList);
+  if (solo.rows.length) {
+    const soloTitle = pList.length ? '【独立随行】' : '【随行单位】';
+    const soloSec = [soloTitle + fmtMoney(solo.count) + ' 单位'];
+    solo.rows.slice(0, 200).forEach(function (r) { soloSec.push(briefFmtUnitLine(r)); });
+    if (solo.rows.length > 200) soloSec.push('- ……另有 ' + (solo.rows.length - 200) + ' 种随行单位');
+    sections.push(soloSec);
+  }
+
+  if (gRows.length || gList.length) {
+    const gSec = ['【战区驻防】' + fmtMoney(gCnt) + ' 单位（留守后方/前线，不在当前身边）'];
+    gList.forEach(function (lg) {
+      gSec.push('- 军团「' + lg.name + '」' + fmtMoney(lg.count) + ' 单位' + (lg.cmd ? ('｜指令：' + lg.cmd) : ''));
+    });
+    const gSolo = briefSubtractLegionUnits(gRows, gList);
+    if (gSolo.rows.length <= 6) {
+      gSolo.rows.forEach(function (r) { gSec.push('- ' + r.name + ' ×' + r.qty); });
+    } else if (gSolo.rows.length > 6) {
+      const gTxt = gSolo.rows.slice(0, 24).map(function (r) { return r.name + ' ×' + r.qty; }).join('、')
+        + (gSolo.rows.length > 24 ? ' 等' : '');
+      gSec.push('- ' + gTxt);
+    }
+    sections.push(gSec);
+  }
+
+  if (sRows.length || sList.length) {
+    const sBits = [];
+    if (sRows.length) sBits.push('共 ' + sRows.length + ' 种 / ' + fmtMoney(sCnt) + ' 单位');
+    if (sList.length) sBits.push('待命军团 ' + sList.length + ' 支');
+    sections.push(['【亚空间待命】休眠封存，不参与当前场景：' + sBits.join('，')]);
+  }
+
+  return sections;
 }
 
 /** 购物结算：只活一回合——结算那一刻挂到会话变量上，摘要注入成功就清掉。 */
@@ -298,20 +375,17 @@ function briefIncomePart() {
   return out;
 }
 
-/** 第四段：余额、股市市值、本回合股市盈亏。 */
-function briefMoneyPart() {
+/** 第四段：余额、股市市值、本回合股市盈亏（顶部部署段已含资金时避免重复报余额）。 */
+function briefMoneyPart(hasRosterHeader) {
   let money = 0;
   try { money = Number(readLedger().money) || 0; } catch (e) { money = 0; }
   let who = '';
   try { who = personaName(); } catch (e) { who = ''; }
   if (!who || who.indexOf('{{') === 0) who = '你';
-  const out = ['【' + who + ' 的资金】'];
-  out.push('- 招募书余额：' + fmtMoney(money) + ' CR');
   let st = null;
   try { st = stockState(); } catch (e) { st = null; }
+  let pnl = 0;
   if (st) {
-    out.push('- 股市市值：' + fmtMoney(st.value) + ' CR（持仓 ' + (st.held || 0) + ' 只）');
-    let pnl = 0;
     try {
       const m = readMarket();
       if ((Number(m.round) || 0) > 0) {
@@ -326,6 +400,14 @@ function briefMoneyPart() {
         pnl = Math.round(pnl * 100) / 100;
       }
     } catch (e) { pnl = 0; }
+  }
+  const hasStock = !!(st && ((Number(st.value) || 0) > 0 || (Number(st.held) || 0) > 0 || pnl !== 0));
+  if (hasRosterHeader && !hasStock) return [];
+
+  const out = ['【' + who + ' 的资金】'];
+  if (!hasRosterHeader) out.push('- 招募书余额：' + fmtMoney(money) + ' CR');
+  if (hasStock) {
+    out.push('- 股市市值：' + fmtMoney(st.value) + ' CR（持仓 ' + (st.held || 0) + ' 只）');
     const sign = pnl < 0 ? '−' : (pnl > 0 ? '+' : '');
     out.push('- 本回合股市盈亏：' + sign + fmtMoney(Math.abs(pnl)) + ' CR');
   }
@@ -371,43 +453,35 @@ function briefStorePart() {
   return out;
 }
 
-function briefScenePart() {
-  try {
-    if (typeof presenceState !== 'function') return [];
-    const ps = presenceState();
-    if (!ps || !ps.filtered) return [];
-    const u = ps.counts && ps.counts.units ? ps.counts.units : { present: 0, garrison: 0, standby: 0 };
-    const lg = ps.counts && ps.counts.legions ? ps.counts.legions : { present: 0, garrison: 0, standby: 0 };
-    return ['【当前场景】' + (ps.modeMeta ? ps.modeMeta.name : ps.mode)
-      + '（随行在场 ' + fmtMoney(u.present) + ' 单位' + (lg.present ? ('/' + lg.present + ' 军团') : '')
-      + ' · 战区驻防 ' + fmtMoney(u.garrison)
-      + ' · 亚空间待命 ' + fmtMoney(u.standby) + '）'];
-  } catch (e) { return []; }
-}
-
-/** 自动摘要正文（已包壳）。九段里没有内容的段自动省略，全空就返回空串。 */
+/** 自动摘要正文（已包壳）。各非空段之间以空行分隔，空段自动省略，全空就返回空串。 */
 function rosterBrief() {
   try {
-    const parts = []
-      .concat(briefScenePart())
-      .concat(briefRosterPart())
-      .concat(briefLegionPart())
-      .concat(briefCartPart())
-      .concat(briefBuildingPart())
-      .concat(briefStorePart())
-      .concat(briefIncomePart())
-      .concat(briefMoneyPart())
-      .concat(briefStockPart())
-      .concat(briefGaiaPart())
-      .concat(briefAugPart())
-      .concat(briefGunPart())
-      .concat(briefPillarPart())
-      .concat(briefCrestPart())
-      .concat(briefMingqiPart())
-      .concat(unitBrief())
-      .concat(briefFxPart());
-    if (!parts.length) return '';
-    return briefWrap(parts.join('\n'));
+    const deploySecs = briefDeploymentSections();
+    const hasRosterHeader = deploySecs.length > 0;
+    const rawSections = deploySecs.concat([
+      briefCartPart(),
+      briefBuildingPart(),
+      briefStorePart(),
+      briefIncomePart(),
+      briefMoneyPart(hasRosterHeader),
+      briefStockPart(),
+      briefGaiaPart(),
+      briefAugPart(),
+      briefGunPart(),
+      briefPillarPart(),
+      briefCrestPart(),
+      briefMingqiPart(),
+      unitBrief(),
+      briefFxPart(),
+    ]);
+    const blocks = [];
+    rawSections.forEach(function (sec) {
+      if (!Array.isArray(sec) || !sec.length) return;
+      const cleaned = sec.filter(function (ln) { return typeof ln === 'string' && ln !== ''; });
+      if (cleaned.length) blocks.push(cleaned.join('\n'));
+    });
+    if (!blocks.length) return '';
+    return briefWrap(blocks.join('\n\n'));
   } catch (e) {
     return '';
   }
