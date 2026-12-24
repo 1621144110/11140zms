@@ -330,6 +330,6 @@ async function aiAnalyze(opt) {
   const settled = settleLedger(diff, msgId, cfg, { ts: t0, raw: raw, force: o.force, apply: o.apply, revert: o.revert, ev: o.ev });
 
   if (settled.pending) return { ok: true, diff: diff, entry: settled.entry, pending: true };
-  if (settled.changed) return { ok: true, diff: diff, entry: settled.entry, changed: false };
+  if (settled.changed === false) return { ok: true, diff: diff, entry: settled.entry, changed: false };
   return { ok: true, diff: diff, entry: settled.entry, applied: true };
 }

@@ -155,22 +155,44 @@ async function turnSettle(opt) {
   const user = mergedContextText(cfg);
 
   const t0 = Date.now();
+  const logTurnFail = function (msg, rawTxt) {
+    try {
+      pushAiLog({
+        ts: t0,
+        messageId: o.messageId == null ? null : o.messageId,
+        mid: o.messageId == null ? null : String(o.messageId),
+        ev: o.ev || '',
+        ver: VERSION,
+        model: cfg.model || cfg.proxyPreset || '(酒馆后端)',
+        ok: false,
+        error: String(msg || '未知错误'),
+        raw: rawTxt ? String(rawTxt).slice(0, 1200) : '',
+        applied: false,
+        elapsed: Date.now() - t0,
+      });
+    } catch (e) { swallow('noisy', '写入同步失败日志', e); }
+  };
+
   let raw = '';
   try {
     raw = cfg.transport === 'st'
-      ? await aiViaSt(cfg, sys, user, { maxTokens: 1200 })
-      : await aiFetch(cfg, sys, user, { maxTokens: 1200 });
+      ? await aiViaSt(cfg, sys, user)
+      : await aiFetch(cfg, sys, user);
   } catch (e) {
-    return { ok: false, msg: '请求失败：' + String(e && e.message ? e.message : e) };
+    const errMsg = '请求失败：' + String(e && e.message ? e.message : e);
+    logTurnFail(errMsg, '');
+    return { ok: false, msg: errMsg };
   }
   stockLastRaw = String(raw || '');
 
   let obj = null;
   try { obj = parseJsonLoose(raw); } catch (e) { obj = null; }
   if (!obj || typeof obj !== 'object') {
+    const parseMsg = '模型返回没法解析（' + String(raw || '').trim().slice(0, 80) + '）';
+    logTurnFail(parseMsg, raw);
     return {
       ok: false,
-      msg: '模型返回没法解析（' + String(raw || '').trim().slice(0, 80) + '）',
+      msg: parseMsg,
       raw: String(raw || '').slice(0, 400),
     };
   }
@@ -214,7 +236,9 @@ async function turnSettle(opt) {
   }
 
   if (!ledger && !(group && group.ok)) {
-    return { ok: false, msg: problems.join('；') || '这一回合什么都没结算', raw: String(raw || '').slice(0, 400) };
+    const emptyMsg = problems.join('；') || '这一回合什么都没结算';
+    logTurnFail(emptyMsg, raw);
+    return { ok: false, msg: emptyMsg, raw: String(raw || '').slice(0, 400) };
   }
 
   try { syncFab(); } catch(e){ swallow('noisy', '摆放浮窗', e); }

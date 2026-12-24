@@ -1,5 +1,6 @@
 const TURN_CLAIM_ID = Math.random().toString(36).slice(2) + '.' + (Date.now() % 1000000);
 const TURN_CLAIM_TTL = 300000;
+let stockFailAt = 0;
 
 function turnClaimRead() {
   const c = getVar('chat', 'zb_turn_claim');
@@ -9,6 +10,7 @@ function turnClaimRead() {
 function turnClaimWrite(key) {
   try {
     insertOrAssignVariables({ zb_turn_claim: { key: key, by: TURN_CLAIM_ID, ts: Date.now() } }, { type: 'chat' });
+    if (typeof invalidateVarCache === 'function') invalidateVarCache('chat');
   } catch(e){ swallow('invariant', '读写聊天变量', e); }
 }
 
@@ -17,6 +19,7 @@ function turnClaimClear(key) {
   if (!c || c.key !== key || c.by !== TURN_CLAIM_ID) return;
   try {
     insertOrAssignVariables({ zb_turn_claim: { key: '', by: '', ts: 0 } }, { type: 'chat' });
+    if (typeof invalidateVarCache === 'function') invalidateVarCache('chat');
   } catch(e){ swallow('invariant', '读写聊天变量', e); }
 }
 
@@ -52,6 +55,7 @@ function turnFloorLock(id) {
   if (id == null || id === '') return;
   try {
     insertOrAssignVariables({ zb_floor_lock: { id: String(id), ts: Date.now(), by: TURN_CLAIM_ID } }, { type: 'chat' });
+    if (typeof invalidateVarCache === 'function') invalidateVarCache('chat');
   } catch(e){ swallow('invariant', '读写聊天变量', e); }
 }
 
@@ -59,6 +63,7 @@ function turnFloorUnlock(id) {
   if (!turnFloorLocked(id)) return;
   try {
     insertOrAssignVariables({ zb_floor_lock: { id: '', ts: 0, by: '' } }, { type: 'chat' });
+    if (typeof invalidateVarCache === 'function') invalidateVarCache('chat');
   } catch(e){ swallow('invariant', '读写聊天变量', e); }
 }
 
@@ -151,7 +156,14 @@ function turnOnMessage(messageId, type) {
       if (!rg && groupBuildings().some(function (b) { return b.def && b.def.scale; })) {
         try { rg = groupTurn({ plan: { halt: [], mult: {}, produce: [] } }); } catch (e) { rg = null; }
       }
-      return { ok: !!(r && r.ok), ledger: r, group: rg, blockOnly: !!(gblock && r && !r.ok) };
+      return {
+        ok: !!(r && r.ok),
+        msg: (r && r.msg) || '',
+        ledger: (r && r.ledger) || null,
+        group: rg,
+        problems: (r && r.problems) || [],
+        blockOnly: !!(gblock && r && !r.ok),
+      };
     });
 
     work.then(function (r) {
@@ -160,11 +172,21 @@ function turnOnMessage(messageId, type) {
           cpCapture({ floor: last.id, kind: 'turn', preview: last.text.slice(0, 48) });
         }
       } catch (e) { swallow('noisy', '记录回合快照', e); }
-      reportTurn(r);
-      finish(true);                              // 结论已出（成功或失败结论都算结过），不能再让下一个事件重发
+      try {
+        reportTurn(r);
+      } catch (e) {
+        console.warn('[招募书助手] 回合结算提示异常', e);
+      } finally {
+        finish(true);                            // 结论已出（成功或失败结论都算结过），确保永不死锁 turnBusy
+      }
     }, function (e) {
-      reportTurn({ ok: false, msg: String(e && e.message ? e.message : e) });
-      finish(false);
+      try {
+        reportTurn({ ok: false, msg: String(e && e.message ? e.message : e) });
+      } catch (e2) {
+        console.warn('[招募书助手] 回合结算失败提示异常', e2);
+      } finally {
+        finish(false);
+      }
     });
   }, 600);
 }
@@ -188,6 +210,7 @@ function reportTurn(r) {
       stockFailAt = now;
       try { toastr.warning('这一回合没结算：' + why); } catch(e){ swallow('user', '提示用户', e); }
     }
+    try { emitPanelRefresh(); } catch(e){ swallow('noisy', '刷新界面', e); }
     return;
   }
   const bits = [];
@@ -233,6 +256,11 @@ try {
     try { turnOnMessage(null, 'assistant'); } catch(e){ swallow('noisy', '脚本按钮与事件', e); }
   });
   wiredEvents.push(String(EV_GE));
+  const EV_SW = (tavern_events && tavern_events.MESSAGE_SWIPED) || 'message_swiped';
+  eventOn(EV_SW, (messageId) => {
+    try { turnOnMessage(messageId, 'swipe'); } catch(e){ swallow('noisy', '滑动重结事件', e); }
+  });
+  wiredEvents.push(String(EV_SW));
   const EV_MD = (tavern_events && tavern_events.MESSAGE_DELETED) || 'message_deleted';
   eventOn(EV_MD, () => {
     try { if (typeof cpScheduleDeleteCheck === 'function') cpScheduleDeleteCheck(); } catch (e) { swallow('noisy', '删楼快照回溯', e); }
