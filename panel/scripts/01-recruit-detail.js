@@ -994,24 +994,31 @@ function openDetail(target, anchor){
       var html = '<div class="sect"><h4>MODULAR REFIT <span class="dim">载具 / 单位改装 · 单车加价</span></h4><div class="refit-wrap">' +
         slots.map(function(sl, si){
           var isMulti = sl.mode === 'multi';
-          var curVal = refitPicks[sl.title];
+          var sk = sl.slotKey || sl.title;
+          var curVal = Object.prototype.hasOwnProperty.call(refitPicks, sk)
+            ? refitPicks[sk]
+            : (sk !== sl.title ? refitPicks[sl.title] : undefined);
           var optsHtml = (sl.options || []).map(function(opt, oi){
             var on = false;
             if(isMulti){
-              on = Array.isArray(curVal) && curVal.indexOf(oi) >= 0;
+              on = Array.isArray(curVal) && (curVal.indexOf(opt.label) >= 0 || curVal.indexOf(oi) >= 0);
             } else {
-              on = curVal === undefined ? !!opt.isDefault : (curVal === oi);
+              on = curVal === undefined ? !!opt.isDefault : (curVal === opt.label || curVal === oi);
             }
             var prHtml = (opt.isDefault && !opt.cost)
               ? '<span class="refit-opt-pr std">标配</span>'
               : '<span class="refit-opt-pr">'+(opt.cost > 0 ? ('+'+fmt(opt.cost)+' CR') : '免费')+'</span>';
+            var effHtml = opt.effect ? '<span class="refit-opt-eff">'+esc(opt.effect)+'</span>' : '';
             return '<button type="button" class="refit-opt'+(on?' on':'')+'" data-rsi="'+si+'" data-roi="'+oi+'">'+
-              '<span class="refit-opt-main"><span class="refit-opt-lbl">'+esc(opt.label)+'</span>'+fmtRefitStatPills(opt.stats)+'</span>'+
+              '<span class="refit-opt-main"><span class="refit-opt-lbl">'+esc(opt.label)+'</span>'+fmtRefitStatPills(opt.stats)+effHtml+'</span>'+
               prHtml+
             '</button>';
           }).join('');
+          var scopeBadge = (sl.scope === 'shared' && sl.scopeTarget)
+            ? '<span class="refit-slot-scope">'+esc(sl.scopeTarget)+'共同</span>'
+            : '';
           return '<div class="refit-slot">'+
-            '<div class="refit-slot-hd"><span>'+esc(sl.title)+'</span><span class="refit-slot-mode">· '+(isMulti?'多选':'单选')+'</span></div>'+
+            '<div class="refit-slot-hd"><span>'+esc(sl.title)+'</span>'+scopeBadge+'<span class="refit-slot-mode">· '+(isMulti?'多选':'单选')+'</span></div>'+
             '<div class="refit-grid">'+optsHtml+'</div>'+
           '</div>';
         }).join('') +
@@ -1025,18 +1032,28 @@ function openDetail(target, anchor){
           var oi = Number(btn.getAttribute('data-roi'));
           var sl = slots[si];
           if(!sl) return;
+          var sk = sl.slotKey || sl.title;
+          var opt = sl.options && sl.options[oi];
+          if(!opt) return;
+          if(sk !== sl.title && Object.prototype.hasOwnProperty.call(refitPicks, sl.title)){
+            delete refitPicks[sl.title];
+          }
           if(sl.mode === 'multi'){
-            var arr = Array.isArray(refitPicks[sl.title]) ? refitPicks[sl.title].slice() : [];
-            var pos = arr.indexOf(oi);
+            var rawArr = Array.isArray(refitPicks[sk]) ? refitPicks[sk] : [];
+            var arr = [];
+            for(var j=0;j<rawArr.length;j+=1){
+              var rv = rawArr[j];
+              var lbl = (typeof rv === 'number' && sl.options[rv]) ? sl.options[rv].label : String(rv);
+              if(lbl && arr.indexOf(lbl) < 0) arr.push(lbl);
+            }
+            var pos = arr.indexOf(opt.label);
             if(pos >= 0) arr.splice(pos, 1);
-            else arr.push(oi);
-            arr.sort(function(a,b){ return a - b; });
-            if(arr.length) refitPicks[sl.title] = arr;
-            else delete refitPicks[sl.title];
+            else arr.push(opt.label);
+            if(arr.length) refitPicks[sk] = arr;
+            else delete refitPicks[sk];
           } else {
-            var opt = sl.options && sl.options[oi];
-            if(opt && opt.isDefault) delete refitPicks[sl.title];
-            else refitPicks[sl.title] = oi;
+            if(opt.isDefault) delete refitPicks[sk];
+            else refitPicks[sk] = opt.label;
           }
           applyRefitPreview();
         });

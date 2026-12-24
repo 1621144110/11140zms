@@ -9,6 +9,12 @@
   content:"";display:inline-block;width:3px;height:14px;border-radius:2px;
   background:var(--cool);flex:0 0 3px;
 }
+.refit-slot-scope{
+  font-size:10.5px;font-weight:500;line-height:1.25;
+  padding:1px 6px;border-radius:4px;
+  background:rgba(var(--cool-rgb),.12);color:var(--cool);
+  border:1px solid rgba(var(--cool-rgb),.3);
+}
 .refit-slot-mode{
   font-size:11px;font-weight:500;color:var(--dim);
 }
@@ -39,6 +45,9 @@
 }
 .refit-opt-lbl{
   font-weight:500;word-break:break-word;
+}
+.refit-opt-eff{
+  font-size:11px;line-height:1.4;color:var(--dim);word-break:break-word;
 }
 .refit-opt-stats{
   display:flex;flex-wrap:wrap;gap:4px;

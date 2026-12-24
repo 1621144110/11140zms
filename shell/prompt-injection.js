@@ -21,22 +21,113 @@ function briefUnwrap(body) {
   return t.replace(/^\s+/, '').replace(/\s+$/, '');
 }
 
-/** 格式化单条单位行：去掉默认形制（原版/标准型）与单价，保留作品、非默认形制、改装与战神受福。 */
+/** 格式化单条改装项的属性加成（如「攻击 +10%、士气 +15」）。 */
+function briefFmtRefitStats(st) {
+  if (!st || typeof st !== 'object') return '';
+  const ks = Object.keys(st);
+  if (!ks.length) return '';
+  const parts = [];
+  for (let i = 0; i < ks.length; i += 1) {
+    const k = ks[i];
+    const o = st[k];
+    if (!o) continue;
+    const bits = [];
+    if (o.add) bits.push((o.add > 0 ? '+' : '-') + fmtMoney(Math.abs(o.add)));
+    if (o.pct) bits.push((o.pct > 0 ? '+' : '-') + Math.abs(o.pct) + '%');
+    if (bits.length) parts.push(k + ' ' + bits.join(' / '));
+  }
+  return parts.join('、');
+}
+
+/** 汇总当前在场单位（含随行军团成员与独立单位）的改装详情：按〔简称〕索引，共同改装全局去重仅写一次。 */
+function briefRefitDetailsSection(rows, legions, idx) {
+  if (typeof refitResolve !== 'function' || !idx) return null;
+  const keys = [];
+  const seenKey = Object.create(null);
+  const addKey = function (nm) {
+    if (!nm || nm.indexOf('〔') < 0 || seenKey[nm]) return;
+    seenKey[nm] = 1;
+    keys.push(nm);
+  };
+  (legions || []).forEach(function (lg) {
+    (lg.rows || []).forEach(function (r) { if (r && r.name) addKey(r.name); });
+  });
+  (rows || []).forEach(function (r) { if (r && r.name) addKey(r.name); });
+  if (!keys.length) return null;
+
+  const sharedList = [];
+  const sharedSeen = Object.create(null);
+  const unitGroups = [];
+  const unitGroupMap = Object.create(null);
+
+  for (let i = 0; i < keys.length; i += 1) {
+    const res = refitResolve(idx, keys[i]);
+    if (!res || !res.isRefit || !Array.isArray(res.pickedItems) || !res.pickedItems.length) continue;
+    const baseName = res.baseName || (res.u && res.u.name) || refitBaseName(keys[i]);
+    for (let j = 0; j < res.pickedItems.length; j += 1) {
+      const it = res.pickedItems[j];
+      if (!it) continue;
+      if (it.scope === 'shared') {
+        const dk = (it.sourceLabel || it.scopeTarget || '') + '|' + it.slot + '|' + it.label;
+        if (sharedSeen[dk]) continue;
+        sharedSeen[dk] = 1;
+        sharedList.push(it);
+      } else {
+        let grp = unitGroupMap[baseName];
+        if (!grp) {
+          grp = { baseName: baseName, items: [], seen: Object.create(null) };
+          unitGroupMap[baseName] = grp;
+          unitGroups.push(grp);
+        }
+        const dk = it.slot + '|' + it.label;
+        if (grp.seen[dk]) continue;
+        grp.seen[dk] = 1;
+        grp.items.push(it);
+      }
+    }
+  }
+
+  if (!sharedList.length && !unitGroups.length) return null;
+
+  const fmtItem = function (it, showTarget) {
+    const shortTag = it.short || it.label;
+    const head = (shortTag && shortTag !== it.label)
+      ? ('〔' + shortTag + '〕' + it.label)
+      : ('〔' + it.label + '〕');
+    const meta = [];
+    if (showTarget && it.scopeTarget) meta.push(it.scopeTarget);
+    const stTxt = briefFmtRefitStats(it.stats);
+    if (stTxt) meta.push(stTxt);
+    const metaStr = meta.length ? ('（' + meta.join('｜') + '）') : '';
+    const effStr = it.effect ? ('：' + it.effect) : '';
+    return '  · ' + head + metaStr + effStr;
+  };
+
+  const sec = ['【改装详情】（按上文〔简称〕对应，共同改装仅列一次）'];
+  if (sharedList.length) {
+    sec.push('- 共同改装');
+    for (let i = 0; i < sharedList.length; i += 1) {
+      sec.push(fmtItem(sharedList[i], true));
+    }
+  }
+  for (let i = 0; i < unitGroups.length; i += 1) {
+    const grp = unitGroups[i];
+    sec.push('- ' + grp.baseName + '专属改装');
+    for (let j = 0; j < grp.items.length; j += 1) {
+      sec.push(fmtItem(grp.items[j], false));
+    }
+  }
+  return sec;
+}
+
+/** 格式化单条单位行：去掉默认形制（原版/标准型）与单价，保留作品、非默认形制、改装战力与战神受福；具体改装内容统一归入【改装详情】。 */
 function briefFmtUnitLine(r) {
   const meta = [];
   if (r.work) meta.push(r.work);
   if (r.form && r.form !== '原版' && r.form !== '标准型') meta.push(r.form);
   let line = '- ' + r.name + ' ×' + r.qty + (meta.length ? ('（' + meta.join(' · ') + '）') : '');
-  if (r.isRefit && r.refitDetail) {
-    line += '｜改装：' + r.refitDetail;
-    if (r.refitBonus && Object.keys(r.refitBonus).length) {
-      const rbTxt = Object.keys(r.refitBonus).map(function (k) {
-        const b = r.refitBonus[k];
-        const sgn = b.delta >= 0 ? '+' : '';
-        return k + ' ' + fmtMoney(b.after) + '(' + sgn + fmtMoney(b.delta) + ')';
-      }).join(' / ');
-      line += '｜改装战力 ' + fmtMoney(r.power) + (rbTxt ? ('｜' + rbTxt) : '');
-    }
+  if (r.isRefit && r.power > 0) {
+    line += '｜改装战力 ' + fmtMoney(r.power);
   }
   if (!r.custom && r.warBonus && Object.keys(r.warBonus).length) {
     const bTxt = Object.keys(r.warBonus).map(function (k) {
@@ -124,6 +215,8 @@ function briefDeploymentSections() {
       units.slice(0, 200).forEach(function (r) { headSec.push(briefFmtUnitLine(r)); });
       if (units.length > 200) headSec.push('- ……另有 ' + (units.length - 200) + ' 种单位');
       sections.push(headSec);
+      const refSec0 = briefRefitDetailsSection(units, [], idx);
+      if (refSec0) sections.push(refSec0);
       return sections;
     }
     sections.push(headSec);
@@ -145,6 +238,8 @@ function briefDeploymentSections() {
       if (solo.rows.length > 200) soloSec.push('- ……另有 ' + (solo.rows.length - 200) + ' 种单位');
       sections.push(soloSec);
     }
+    const refSec1 = briefRefitDetailsSection(solo.rows, allLegions, idx);
+    if (refSec1) sections.push(refSec1);
     return sections;
   }
 
@@ -209,6 +304,9 @@ function briefDeploymentSections() {
     if (solo.rows.length > 200) soloSec.push('- ……另有 ' + (solo.rows.length - 200) + ' 种随行单位');
     sections.push(soloSec);
   }
+
+  const refSecP = briefRefitDetailsSection(solo.rows, pList, idx);
+  if (refSecP) sections.push(refSecP);
 
   if (gRows.length || gList.length) {
     const gSec = ['【战区驻防】' + fmtMoney(gCnt) + ' 单位（留守后方/前线，不在当前身边）'];
