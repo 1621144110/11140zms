@@ -140,6 +140,7 @@ const _RE_REFIT_COST_SEG = /^(?:价格\s*)?[+＋]?\s*([0-9][0-9,]*)\s*(?:CR|PTS|
 const _RE_REFIT_COST_INLINE = /[（(\[]\s*(?:价格\s*)?[+＋]\s*([0-9][0-9,]*)\s*(?:CR|PTS|点|信用点)?\s*[）)\]]/i;
 const _RE_REFIT_SHORT_TAG = /(?:简称|短名)\s*[=＝:：]\s*([^|｜\]）)\s]+)/;
 const _RE_REFIT_EFFECT_SEG = /^(?:效果|说明|描述|特效)\s*[：:]\s*(.+)$/;
+const _RE_REFIT_EXCLUDE_SEG = /^(?:排除|不含|不适用)\s*[=＝:：]\s*(.+)$/;
 
 let _RE_REFIT_STAT_CACHE = null;
 function _getRefitStatRegex() {
@@ -230,9 +231,18 @@ function _parseRefitSlotsFromLines(lines, meta) {
       let isDefault = false;
       let stats = null;
       let effect = '';
+      const exclude = [];
 
       for (let si = 1; si < segs.length; si += 1) {
         const seg = segs[si];
+        const exm = _RE_REFIT_EXCLUDE_SEG.exec(seg);
+        if (exm) {
+          exm[1].split(/[、，,;；]+/).forEach(function (x) {
+            const t = clean(x);
+            if (t) exclude.push(t);
+          });
+          continue;
+        }
         const efm = _RE_REFIT_EFFECT_SEG.exec(seg);
         if (efm) {
           const efTxt = clean(efm[1]);
@@ -300,6 +310,7 @@ function _parseRefitSlotsFromLines(lines, meta) {
         isDefault: isDefault,
         stats: stats,
         effect: clean(effect),
+        exclude: exclude.length ? exclude : null,
       });
       continue;
     }
