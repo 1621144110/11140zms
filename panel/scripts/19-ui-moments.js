@@ -23,32 +23,39 @@
   function syncSubgLeaf(subg, animate) {
     if (!subg) return;
     var active = subg.querySelector('.tab[aria-selected="true"]');
-    var leaf = subg.querySelector(':scope > .um-leaf');
+    var leaf = subg.querySelector(':scope > .um-tab-leaf');
     if (!active) {
-      if (leaf) leaf.style.opacity = '0';
+      if (leaf) leaf.classList.remove('ready');
+      subg.classList.remove('um-has-leaf');
       return;
     }
     if (!leaf) {
       leaf = document.createElement('span');
-      leaf.className = 'um-leaf';
+      leaf.className = 'um-tab-leaf';
       leaf.setAttribute('aria-hidden', 'true');
       subg.insertBefore(leaf, subg.firstChild);
     }
     var x = active.offsetLeft;
+    var y = active.offsetTop;
     var w = active.offsetWidth;
-    if (w <= 0) return;
+    var h = active.offsetHeight;
+    if (w <= 0 || h <= 0) return;
+    subg.classList.add('um-has-leaf');
+    var applyPos = function () {
+      leaf.style.setProperty('--um-tx', x + 'px');
+      leaf.style.setProperty('--um-ty', y + 'px');
+      leaf.style.setProperty('--um-tw', w + 'px');
+      leaf.style.setProperty('--um-th', h + 'px');
+      leaf.classList.add('ready');
+    };
     if (!animate || REDUCED) {
       var prevT = leaf.style.transition;
       leaf.style.transition = 'none';
-      leaf.style.transform = 'translate3d(' + x + 'px, 0, 0)';
-      leaf.style.width = w + 'px';
-      leaf.style.opacity = '1';
+      applyPos();
       void leaf.offsetWidth;
       leaf.style.transition = prevT || '';
     } else {
-      leaf.style.transform = 'translate3d(' + x + 'px, 0, 0)';
-      leaf.style.width = w + 'px';
-      leaf.style.opacity = '1';
+      applyPos();
     }
   }
 

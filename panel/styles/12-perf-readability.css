@@ -24,3 +24,6 @@ body{
   content-visibility:auto;
   contain-intrinsic-size:auto 96px;
 }
+.subnav .tab,.subnav .tab[aria-selected="true"]{
+  font-weight:500;
+}
