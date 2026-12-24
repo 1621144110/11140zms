@@ -129,6 +129,8 @@ function parseOutfitIndex(content) {
 
 
 const _RE_REFIT_HEAD = /(?:^|\n)\s*(?:【(?:可选改装|改装方案|载具改装|单位改装|武装改装|模块化改装)】|(?:可选改装|改装方案|载具改装|单位改装|武装改装)\s*[：:])\s*(?:\r?\n|$)/;
+const _RE_EXT_REFIT_HEAD = /^\s*【\s*([^\n]+?)\s*(共同改装|改装)\s*[：:]?\s*】\s*[：:]?\s*$/;
+const _RE_EXT_REFIT_UNIT_IGNORE = /^(?:可选|载具|单位|武装|模块化|改装方案)$/i;
 const _RE_REFIT_STOP = /^\s*【[^【】\n]{1,24}】\s*$/;
 const _RE_REFIT_BULLET = /^(?:[-•·*●▪▸▹▶]|\d+[.、）)])\s*(.+)$/;
 const _RE_REFIT_SLOT_LEAD = /^[▎▍▌▋▊▉|｜#＃\s]+/;
@@ -137,6 +139,7 @@ const _RE_REFIT_DEFAULT = /(?:^|[\s|｜（(【\[,，])(?:标配|默认|免费|�
 const _RE_REFIT_COST_SEG = /^(?:价格\s*)?[+＋]?\s*([0-9][0-9,]*)\s*(?:CR|PTS|点|信用点)?$/i;
 const _RE_REFIT_COST_INLINE = /[（(\[]\s*(?:价格\s*)?[+＋]\s*([0-9][0-9,]*)\s*(?:CR|PTS|点|信用点)?\s*[）)\]]/i;
 const _RE_REFIT_SHORT_TAG = /(?:简称|短名)\s*[=＝:：]\s*([^|｜\]）)\s]+)/;
+const _RE_REFIT_EFFECT_SEG = /^(?:效果|说明|描述|特效)\s*[：:]\s*(.+)$/;
 
 let _RE_REFIT_STAT_CACHE = null;
 function _getRefitStatRegex() {
@@ -179,21 +182,31 @@ function _parseRefitStats(seg) {
 }
 
 /**
- * 解析单位正文中的「【可选改装】/【改装方案】」区块。
- * 返回 [{ title, mode: 'single'|'multi', options: [{ label, short, cost, isDefault, stats }] }]
+ * 从行数组解析改装槽位与选项列表（供内联【可选改装】与外部改装条目共用）。
+ * 支持竖线分隔的「效果：...」以及紧跟选项下一行的「效果：...」。
  */
-function parseRefits(content) {
-  const text = String(content || '');
-  const hm = _RE_REFIT_HEAD.exec(text);
-  if (!hm) return [];
-  const lines = text.slice(hm.index + hm[0].length).split(/\r?\n/);
+function _parseRefitSlotsFromLines(lines, meta) {
   const slots = [];
   let cur = null;
+  const scope = (meta && meta.scope) || 'unit';
+  const scopeTarget = (meta && meta.scopeTarget) || '';
+  const sourceLabel = (meta && meta.sourceLabel) || '';
 
   for (let i = 0; i < lines.length; i += 1) {
     const raw = lines[i].trim();
     if (!raw) continue;
     if (_RE_REFIT_STOP.test(raw)) break;
+
+    // 紧跟选项下一行的「效果：...」归并到上一选项
+    if (cur && cur.options.length) {
+      const efLine = _RE_REFIT_EFFECT_SEG.exec(raw);
+      if (efLine) {
+        const prev = cur.options[cur.options.length - 1];
+        const efTxt = clean(efLine[1]);
+        if (efTxt) prev.effect = prev.effect ? (prev.effect + '；' + efTxt) : efTxt;
+        continue;
+      }
+    }
 
     const bm = _RE_REFIT_BULLET.exec(raw);
     if (bm) {
@@ -216,9 +229,16 @@ function parseRefits(content) {
       let cost = 0;
       let isDefault = false;
       let stats = null;
+      let effect = '';
 
       for (let si = 1; si < segs.length; si += 1) {
         const seg = segs[si];
+        const efm = _RE_REFIT_EFFECT_SEG.exec(seg);
+        if (efm) {
+          const efTxt = clean(efm[1]);
+          if (efTxt) effect = effect ? (effect + '；' + efTxt) : efTxt;
+          continue;
+        }
         if (_RE_REFIT_DEFAULT.test(seg)) {
           isDefault = true;
           cost = 0;
@@ -239,7 +259,8 @@ function parseRefits(content) {
           });
           continue;
         }
-        label += ' · ' + seg;
+        // 非价格/非属性的描述段直接记入 effect，避免污染改装名称
+        effect = effect ? (effect + '；' + seg) : seg;
       }
 
       // 兼容不写竖线、直接在行内用（+170 CR）和 [护甲+15] 的写法
@@ -278,6 +299,7 @@ function parseRefits(content) {
         cost: cost,
         isDefault: isDefault,
         stats: stats,
+        effect: clean(effect),
       });
       continue;
     }
@@ -300,7 +322,7 @@ function parseRefits(content) {
     slots.push(cur);
   }
 
-  // 过滤空槽位，并确保单选槽必有一个 isDefault
+  // 过滤空槽位，确保单选槽必有一个 isDefault，并附带来源元数据与防冲突 slotKey
   const valid = [];
   for (let i = 0; i < slots.length; i += 1) {
     const sl = slots[i];
@@ -312,9 +334,72 @@ function parseRefits(content) {
         sl.options[zeroIdx >= 0 ? zeroIdx : 0].isDefault = true;
       }
     }
+    sl.scope = scope;
+    sl.scopeTarget = scopeTarget;
+    sl.sourceLabel = sourceLabel;
+    sl.slotKey = scope === 'shared' && sourceLabel ? (sourceLabel + '::' + sl.title) : sl.title;
     valid.push(sl);
   }
   return valid;
+}
+
+/**
+ * 解析单位正文中的「【可选改装】/【改装方案】」区块。
+ * 返回 [{ title, slotKey, mode, scope, scopeTarget, sourceLabel, options: [{ label, short, cost, isDefault, stats, effect }] }]
+ */
+function parseRefits(content) {
+  const text = String(content || '');
+  const hm = _RE_REFIT_HEAD.exec(text);
+  if (!hm) return [];
+  const lines = text.slice(hm.index + hm[0].length).split(/\r?\n/);
+  return _parseRefitSlotsFromLines(lines, { scope: 'unit', scopeTarget: '', sourceLabel: '' });
+}
+
+/**
+ * 解析独立（通常关闭的）世界书改装条目中的【XXX改装：】与【XXX共同改装：】区块。
+ * 返回 [{ kind: 'unit'|'shared', target, sourceLabel, slots: [...] }]
+ */
+function parseExternalRefitBlocks(content) {
+  const text = String(content || '');
+  if (!text || text.indexOf('改装') < 0) return [];
+  const allLines = text.split(/\r?\n/);
+  const heads = [];
+  for (let i = 0; i < allLines.length; i += 1) {
+    const m = _RE_EXT_REFIT_HEAD.exec(allLines[i]);
+    if (!m) continue;
+    const target = clean(m[1]).replace(/[：:]\s*$/, '').trim();
+    const kind = m[2] === '共同改装' ? 'shared' : 'unit';
+    if (!target) continue;
+    if (kind === 'unit' && _RE_EXT_REFIT_UNIT_IGNORE.test(target)) continue;
+    heads.push({
+      lineIdx: i,
+      kind: kind,
+      target: target,
+      sourceLabel: target + m[2],
+    });
+  }
+  if (!heads.length) return [];
+
+  const blocks = [];
+  for (let hi = 0; hi < heads.length; hi += 1) {
+    const h = heads[hi];
+    const endIdx = (hi + 1 < heads.length) ? heads[hi + 1].lineIdx : allLines.length;
+    const slice = allLines.slice(h.lineIdx + 1, endIdx);
+    const slots = _parseRefitSlotsFromLines(slice, {
+      scope: h.kind,
+      scopeTarget: h.target,
+      sourceLabel: h.sourceLabel,
+    });
+    if (slots.length) {
+      blocks.push({
+        kind: h.kind,
+        target: h.target,
+        sourceLabel: h.sourceLabel,
+        slots: slots,
+      });
+    }
+  }
+  return blocks;
 }
 
 let _RE_STAT_CACHE = null;

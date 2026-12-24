@@ -488,12 +488,150 @@ function attachSharedBaseEntries(units, sharedCands) {
   }
 }
 
+/** 规范化改装目标名（去空白、小写、统一中点） */
+function _normRefitTarget(s) {
+  return _normSkinKey(s || '');
+}
+
+/** 拆分单位类型/子类型标签集合，供【XXX共同改装：】按单位类型命中 */
+function _unitTypeTags(u) {
+  const tags = Object.create(null);
+  const addParts = function (raw) {
+    const s = clean(raw || '');
+    if (!s) return;
+    tags[_normRefitTarget(s)] = 1;
+    s.split(/[·•・/、，,\s（()）]+/).forEach(function (p) {
+      const k = _normRefitTarget(p);
+      if (k) tags[k] = 1;
+    });
+  };
+  addParts(u.type);
+  addParts(u.sub);
+  return tags;
+}
+
+/**
+ * 将独立关闭世界书条目中解析出的【XXX改装：】与【XXX共同改装：】挂载到匹配单位。
+ * 规则：
+ * - 【XXX改装：】精确匹配单单位 u.name（支持可选「作品/单位名」前缀消歧）
+ * - 【XXX共同改装：】按 形制(u.family) / 单位类型(u.type, u.sub) / IP作品(u.work) 挂载共享可选改装池
+ *   （面板里每个命中单位依然各自独立选装、独立计费、独立生成变体）
+ */
+function attachExternalRefits(units, refitBlocks) {
+  if (!refitBlocks || !refitBlocks.length || !units || !units.length) return;
+  const cloneSlot = function (sl, matchedBy) {
+    return {
+      title: sl.title,
+      slotKey: sl.slotKey || sl.title,
+      mode: sl.mode,
+      scope: sl.scope || 'unit',
+      scopeTarget: sl.scopeTarget || '',
+      sourceLabel: sl.sourceLabel || '',
+      matchedBy: matchedBy || (sl.scope === 'shared' ? 'shared' : 'unit'),
+      options: (sl.options || []).map(function (o) {
+        return {
+          label: o.label,
+          short: o.short,
+          cost: o.cost,
+          isDefault: !!o.isDefault,
+          stats: o.stats || null,
+          effect: o.effect || '',
+        };
+      }),
+    };
+  };
+
+  const unitMeta = units.map(function (u) {
+    return {
+      u: u,
+      nameKey: _normRefitTarget(u.name),
+      famKey: _normRefitTarget(u.family),
+      workKey: _normRefitTarget(u.work),
+      typeTags: _unitTypeTags(u),
+      unitSlots: Array.isArray(u.refits) ? u.refits.slice() : [],
+      famSlots: [],
+      typeSlots: [],
+      workSlots: [],
+      seenKeys: Object.create(null),
+    };
+  });
+  for (let i = 0; i < unitMeta.length; i += 1) {
+    const m = unitMeta[i];
+    for (let j = 0; j < m.unitSlots.length; j += 1) {
+      const sk = m.unitSlots[j].slotKey || m.unitSlots[j].title;
+      if (sk) m.seenKeys[sk] = 1;
+    }
+  }
+
+  for (let bi = 0; bi < refitBlocks.length; bi += 1) {
+    const blk = refitBlocks[bi];
+    if (!blk || !blk.target || !Array.isArray(blk.slots) || !blk.slots.length) continue;
+
+    if (blk.kind === 'unit') {
+      let workFilter = '';
+      let targetName = blk.target;
+      const slashAt = targetName.indexOf('/');
+      if (slashAt > 0 && slashAt < targetName.length - 1) {
+        workFilter = _normRefitTarget(targetName.slice(0, slashAt));
+        targetName = clean(targetName.slice(slashAt + 1));
+      }
+      const tk = _normRefitTarget(targetName);
+      if (!tk) continue;
+      for (let i = 0; i < unitMeta.length; i += 1) {
+        const m = unitMeta[i];
+        if (m.nameKey !== tk) continue;
+        if (workFilter && m.workKey !== workFilter) continue;
+        for (let si = 0; si < blk.slots.length; si += 1) {
+          const sl = cloneSlot(blk.slots[si], 'unit');
+          if (m.seenKeys[sl.slotKey]) continue;
+          m.seenKeys[sl.slotKey] = 1;
+          m.unitSlots.push(sl);
+        }
+      }
+      continue;
+    }
+
+    // shared: 形制(family) / 单位类型(type, sub) / IP作品(work)
+    const tk = _normRefitTarget(blk.target);
+    if (!tk) continue;
+    for (let i = 0; i < unitMeta.length; i += 1) {
+      const m = unitMeta[i];
+      let matchedBy = '';
+      let bucket = null;
+      if (m.famKey && m.famKey === tk) {
+        matchedBy = 'family';
+        bucket = m.famSlots;
+      } else if (m.typeTags[tk]) {
+        matchedBy = 'type';
+        bucket = m.typeSlots;
+      } else if (m.workKey && m.workKey === tk) {
+        matchedBy = 'work';
+        bucket = m.workSlots;
+      }
+      if (!bucket) continue;
+      for (let si = 0; si < blk.slots.length; si += 1) {
+        const sl = cloneSlot(blk.slots[si], matchedBy);
+        if (m.seenKeys[sl.slotKey]) continue;
+        m.seenKeys[sl.slotKey] = 1;
+        bucket.push(sl);
+      }
+    }
+  }
+
+  // 合并顺序：单单位专属 → 形制共同 → 单位类型共同 → IP共同
+  for (let i = 0; i < unitMeta.length; i += 1) {
+    const m = unitMeta[i];
+    m.u.refits = m.unitSlots.concat(m.famSlots, m.typeSlots, m.workSlots);
+  }
+}
+
 function buildIndex(entries, classMap) {
   const units = [];
   const rules = [];
   const skinCands = [];
   const outfitCands = [];
   const sharedCands = [];
+  const refitBlocks = [];
   let curWork = '';
 
   for (const e of entries) {
@@ -504,6 +642,11 @@ function buildIndex(entries, classMap) {
       if (w) curWork = w;
       rules.push({ name: name, uid: e.uid });
       if (name && String(e.content || '').trim()) {
+        const extRefits = typeof parseExternalRefitBlocks === 'function' ? parseExternalRefitBlocks(e.content) : [];
+        if (extRefits.length) {
+          for (let ri = 0; ri < extRefits.length; ri += 1) refitBlocks.push(extRefits[ri]);
+          continue;
+        }
         const sharedInfo = typeof parseSharedBaseEntry === 'function' ? parseSharedBaseEntry(e.content, name) : null;
         if (sharedInfo) {
           sharedCands.push({
@@ -605,5 +748,6 @@ function buildIndex(entries, classMap) {
   attachSkinImages(units, skinCands);
   attachOutfitIndexes(units, outfitCands);
   attachSharedBaseEntries(units, sharedCands);
+  attachExternalRefits(units, refitBlocks);
   return assemble(units, rules);
 }

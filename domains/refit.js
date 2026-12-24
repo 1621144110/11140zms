@@ -32,10 +32,21 @@ function readRefit() {
             const val = v.picks[pk[j]];
             if (!slotKey) continue;
             if (Array.isArray(val)) {
-              const arr = val.map(function (x) { return Math.floor(Number(x)); })
-                .filter(function (x, p, a) { return isFinite(x) && x >= 0 && a.indexOf(x) === p; })
-                .sort(function (a, b) { return a - b; });
+              const arr = [];
+              for (let ai = 0; ai < val.length; ai += 1) {
+                const x = val[ai];
+                if (typeof x === 'string') {
+                  const sx = clean(x);
+                  if (sx && arr.indexOf(sx) < 0) arr.push(sx);
+                } else {
+                  const nx = Math.floor(Number(x));
+                  if (isFinite(nx) && nx >= 0 && arr.indexOf(nx) < 0) arr.push(nx);
+                }
+              }
               if (arr.length) picks[slotKey] = arr;
+            } else if (typeof val === 'string') {
+              const sv = clean(val);
+              if (sv) picks[slotKey] = sv;
             } else {
               const n = Math.floor(Number(val));
               if (isFinite(n) && n >= 0) picks[slotKey] = n;
@@ -87,7 +98,34 @@ function refitGetVariant(key) {
   } catch (e) { return null; }
 }
 
-/** 归一化某单位的改装选择：只保留非标配/有效项，确保同一组配置永远生成同一个规范对象。 */
+/** 槽位唯一键：共同改装带来源前缀，单单位改装保持原 title 兼容旧存档。 */
+function _refitSlotKey(slot) {
+  return (slot && (slot.slotKey || slot.title)) || '';
+}
+
+/** 将存档或交互传入的选项值（选项名/简称或旧数字下标）解析为选项索引。 */
+function _refitResolveOptIdx(slot, val) {
+  if (!slot || !Array.isArray(slot.options) || val === undefined || val === null) return -1;
+  if (typeof val === 'string') {
+    const sv = clean(val);
+    if (!sv) return -1;
+    for (let i = 0; i < slot.options.length; i += 1) {
+      if (slot.options[i] && slot.options[i].label === sv) return i;
+    }
+    for (let i = 0; i < slot.options.length; i += 1) {
+      if (slot.options[i] && slot.options[i].short === sv) return i;
+    }
+    if (/^\d+$/.test(sv)) {
+      const ni = Number(sv);
+      return (ni >= 0 && ni < slot.options.length) ? ni : -1;
+    }
+    return -1;
+  }
+  const oi = Math.floor(Number(val));
+  return (isFinite(oi) && oi >= 0 && oi < slot.options.length) ? oi : -1;
+}
+
+/** 归一化某单位的改装选择：以稳定的选项 label 存储（兼容旧下标存档），确保同一配置生成同一规范对象。 */
 function refitNormPicks(u, rawPicks) {
   const out = {};
   if (!u || !Array.isArray(u.refits) || !u.refits.length || !rawPicks || typeof rawPicks !== 'object') {
@@ -96,27 +134,31 @@ function refitNormPicks(u, rawPicks) {
   for (let si = 0; si < u.refits.length; si += 1) {
     const slot = u.refits[si];
     if (!slot || !Array.isArray(slot.options) || !slot.options.length) continue;
-    const rawVal = Object.prototype.hasOwnProperty.call(rawPicks, slot.title)
-      ? rawPicks[slot.title]
-      : (Object.prototype.hasOwnProperty.call(rawPicks, String(si)) ? rawPicks[String(si)] : undefined);
+    const sk = _refitSlotKey(slot);
+    let rawVal;
+    if (Object.prototype.hasOwnProperty.call(rawPicks, sk)) rawVal = rawPicks[sk];
+    else if (sk !== slot.title && Object.prototype.hasOwnProperty.call(rawPicks, slot.title)) rawVal = rawPicks[slot.title];
+    else if (Object.prototype.hasOwnProperty.call(rawPicks, String(si))) rawVal = rawPicks[String(si)];
     if (rawVal === undefined || rawVal === null) continue;
 
     if (slot.mode === 'multi') {
       const list = Array.isArray(rawVal) ? rawVal : [rawVal];
       const cleanIdx = [];
       for (let j = 0; j < list.length; j += 1) {
-        const oi = Math.floor(Number(list[j]));
-        if (!isFinite(oi) || oi < 0 || oi >= slot.options.length) continue;
+        const oi = _refitResolveOptIdx(slot, list[j]);
+        if (oi < 0) continue;
         if (cleanIdx.indexOf(oi) < 0) cleanIdx.push(oi);
       }
       cleanIdx.sort(function (a, b) { return a - b; });
-      if (cleanIdx.length) out[slot.title] = cleanIdx;
+      if (cleanIdx.length) {
+        out[sk] = cleanIdx.map(function (oi) { return slot.options[oi].label; });
+      }
     } else {
-      const oi = Math.floor(Number(rawVal));
-      if (!isFinite(oi) || oi < 0 || oi >= slot.options.length) continue;
+      const oi = _refitResolveOptIdx(slot, rawVal);
+      if (oi < 0) continue;
       const opt = slot.options[oi];
       if (!opt || opt.isDefault) continue;
-      out[slot.title] = oi;
+      out[sk] = opt.label;
     }
   }
   return out;
@@ -141,26 +183,35 @@ function _refitPicksEqual(a, b) {
   return true;
 }
 
-/** 收集某单位当前picks选中的改装项列表。 */
+/** 收集某单位当前picks选中的改装项列表（含来源与效果描述）。 */
 function _refitPickedItems(u, normPicks) {
   const items = [];
   if (!u || !Array.isArray(u.refits) || !normPicks) return items;
   for (let si = 0; si < u.refits.length; si += 1) {
     const slot = u.refits[si];
     if (!slot || !Array.isArray(slot.options)) continue;
-    const v = normPicks[slot.title];
+    const sk = _refitSlotKey(slot);
+    const v = Object.prototype.hasOwnProperty.call(normPicks, sk)
+      ? normPicks[sk]
+      : (sk !== slot.title ? normPicks[slot.title] : undefined);
     if (v === undefined) continue;
-    const idxs = Array.isArray(v) ? v : [v];
-    for (let j = 0; j < idxs.length; j += 1) {
-      const oi = idxs[j];
+    const vals = Array.isArray(v) ? v : [v];
+    for (let j = 0; j < vals.length; j += 1) {
+      const oi = _refitResolveOptIdx(slot, vals[j]);
+      if (oi < 0) continue;
       const opt = slot.options[oi];
       if (!opt) continue;
       items.push({
         slot: slot.title,
+        slotKey: sk,
+        scope: slot.scope || 'unit',
+        scopeTarget: slot.scopeTarget || '',
+        sourceLabel: slot.sourceLabel || '',
         slotIdx: si,
         optIdx: oi,
         label: opt.label,
         short: opt.short || opt.label,
+        effect: opt.effect || '',
         cost: Math.max(0, Math.floor(Number(opt.cost) || 0)),
         stats: opt.stats || null,
       });
@@ -182,7 +233,7 @@ function refitBuildKey(u, rawPicks, existingStore) {
   for (let i = 0; i < vKeys.length; i += 1) {
     const vk = vKeys[i];
     const rec = S.variants[vk];
-    if (rec && rec.base === u.name && _refitPicksEqual(rec.picks, picks)) {
+    if (rec && rec.base === u.name && _refitPicksEqual(refitNormPicks(u, rec.picks), picks)) {
       return vk;
     }
   }
