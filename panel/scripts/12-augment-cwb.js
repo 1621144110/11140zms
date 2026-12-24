@@ -1025,7 +1025,7 @@ if(typeof eventOn === 'function'){
       // 每回合结完账，集团那一页的建筑与仓库都变了；开着就顺手重画
       try{ if(state.pane==='p-group') renderGroup(); else syncGroupBadge(); }catch(e){ swallow('noisy', '刷新界面', e); }
       try{ if(state.pane==='p-gaia'){ if(state.gaiaSub==='aug'){ renderAug(); renderGun(); renderUnits(); renderPillar(); renderCrest(); renderMingqi(); renderPlay(); } else renderGaia(); } else syncGaiaBadge(); }catch(e){ swallow('noisy', '刷新界面', e); }
-      try{ if(state.pane==='p-sync') renderCheckpoints(); }catch(e){ swallow('noisy', '刷新界面', e); }
+      try{ if(state.pane==='p-sync'){ renderAiLog(); renderCheckpoints(); } }catch(e){ swallow('noisy', '刷新界面', e); }
     });
   }catch(e){ swallow('noisy', '刷新界面', e); }
 }
