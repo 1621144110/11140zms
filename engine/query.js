@@ -14,8 +14,12 @@
     if (!got.ok) return got;
     const list = got.list;
     let hits = 0;
-    for (const e of list) if (isUnitEntry(e)) hits++;
-    if (!hits) return { ok: false, error: '世界书「' + clean(name) + '」里没有单位条目（共 ' + list.length + ' 条）' };
+    let refitHits = 0;
+    for (const e of list) {
+      if (isUnitEntry(e)) hits++;
+      else if (typeof parseExternalRefitBlocks === 'function' && parseExternalRefitBlocks(e.content).length) refitHits++;
+    }
+    if (!hits && !refitHits) return { ok: false, error: '世界书「' + clean(name) + '」里没有单位或改装条目（共 ' + list.length + ' 条）' };
     return { ok: true, list: list, used: got.used };
   }
 

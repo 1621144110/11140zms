@@ -760,12 +760,14 @@ function buildIndex(entries, classMap) {
       const w = String(e.content || '').trim() ? '' : sectionWork(name);
       if (w) curWork = w;
       rules.push({ name: name, uid: e.uid });
-      if (name && String(e.content || '').trim()) {
+      if (String(e.content || '').trim()) {
         const extRefits = typeof parseExternalRefitBlocks === 'function' ? parseExternalRefitBlocks(e.content) : [];
         if (extRefits.length) {
           for (let ri = 0; ri < extRefits.length; ri += 1) refitBlocks.push(extRefits[ri]);
           continue;
         }
+      }
+      if (name && String(e.content || '').trim()) {
         const sharedInfo = typeof parseSharedBaseEntry === 'function' ? parseSharedBaseEntry(e.content, name) : null;
         if (sharedInfo) {
           sharedCands.push({
@@ -810,6 +812,13 @@ function buildIndex(entries, classMap) {
 
     const u = parseUnit(e.content, name, curWork);
     if (u.price == null) {
+      if (String(e.content || '').trim()) {
+        const extRefits2 = typeof parseExternalRefitBlocks === 'function' ? parseExternalRefitBlocks(e.content) : [];
+        if (extRefits2.length) {
+          for (let ri = 0; ri < extRefits2.length; ri += 1) refitBlocks.push(extRefits2[ri]);
+          continue;
+        }
+      }
       if (name && String(e.content || '').trim()) {
         const sharedInfo = typeof parseSharedBaseEntry === 'function' ? parseSharedBaseEntry(e.content, name) : null;
         if (sharedInfo) {
