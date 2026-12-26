@@ -66,7 +66,7 @@ function trimUrl(u) {
   return s;
 }
 
-/** 规范化图片链接：支持完整 URL 与相对路径（<IP名>/<图片名>.webp 自动补全图床前缀）；tu.you2c.cyou 图床空格规范为下划线，其余外链编码为 %20 */
+/** 规范化图片链接：支持完整 URL 与相对路径（<IP名>/<图片名>.webp 自动补全图床前缀）；tu.you2c.cyou 图床空格与英文括号规范为下划线，其余外链编码为 %20 */
 function normalizeImgUrl(raw) {
   let s = String(raw || '').trim();
   if (!s) return '';
@@ -81,8 +81,13 @@ function normalizeImgUrl(raw) {
     s = IMG_REL_BASE + s;
   }
   if (s.toLowerCase().indexOf(IMG_REL_BASE.toLowerCase()) === 0) {
-    if (/[ \t']/.test(s)) {
-      s = s.replace(/[ \t']+/g, '_');
+    const rest = s.slice(IMG_REL_BASE.length);
+    const qIdx = rest.search(/[?#]/);
+    const pathPart = qIdx >= 0 ? rest.slice(0, qIdx) : rest;
+    const tailPart = qIdx >= 0 ? rest.slice(qIdx) : '';
+    if (/[ \t'()]/.test(pathPart)) {
+      const fixedPath = pathPart.replace(/[ \t']+/g, '_').replace(/[()]/g, '_');
+      s = s.slice(0, IMG_REL_BASE.length) + fixedPath + tailPart;
     }
   } else if (/[ \t]/.test(s)) {
     s = s.replace(/ /g, '%20').replace(/\t/g, '%09');
