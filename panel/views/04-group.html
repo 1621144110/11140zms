@@ -8,23 +8,23 @@
       <div class="statbar">
         <div><span>建筑</span><b id="g-cnt">0</b></div>
         <div><span>合计座数</span><b id="g-qty">0</b></div>
-        <div><span>已结回合</span><b id="g-round">0</b></div>
-        <div><span>货币/回合</span><b id="g-cash">0</b></div>
+        <div><span>已结次数</span><b id="g-round">0</b></div>
+        <div><span>货币/日</span><b id="g-cash">0</b></div>
         <div><span>物资种类</span><b id="g-mats">0</b></div>
       </div>
       <div class="toolbar-card">
         <div class="row">
-          <button class="btn pri" id="btn-grp-turn" title="立刻按当前产能结一回合（1 回合 = 1 日）">结算一回合</button>
+          <button class="btn pri" id="btn-grp-turn" title="立刻按当前日产能结算一日">结算一日</button>
           <button class="btn" id="btn-grp-add" title="剧情缴获、外购的物资记进仓库">进货</button>
-          <button class="btn" id="btn-grp-log" title="看每回合产了什么">生产日志</button>
+          <button class="btn" id="btn-grp-log" title="查看按日结算与仓库提取日志">生产日志</button>
           <label class="dim" style="align-self:center;display:flex;gap:5px;align-items:center;cursor:pointer">
-            <input type="checkbox" id="grp-auto" style="accent-color:var(--acc)"> 每回合自动入库
+            <input type="checkbox" id="grp-auto" style="accent-color:var(--acc)"> 按剧情天数自动入库
           </label>
           <span class="sp"></span>
-          <button class="btn dang" id="btn-grp-reset" title="清空仓库与回合数，建筑本身不动">清空仓库</button>
+          <button class="btn dang" id="btn-grp-reset" title="清空仓库与结算次数，建筑本身不动">清空仓库</button>
         </div>
         <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)">
-          <div class="dim" style="font-size:10px;margin-bottom:5px;letter-spacing:.08em">每回合固定产出</div>
+          <div class="dim" style="font-size:10px;margin-bottom:5px;letter-spacing:.08em">每日固定产出</div>
           <div id="grp-per" class="list" style="margin-top:0"></div>
         </div>
       </div>
