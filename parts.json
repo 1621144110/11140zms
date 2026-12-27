@@ -48,6 +48,7 @@
     "domains/ai-settle.js",
     "domains/group.js",
     "domains/group-wb-prod.js",
+    "domains/group-days-take.js",
     "shell/merged-prompts.js",
     "core/turn-runner.js",
     "shell/floating-window.js",

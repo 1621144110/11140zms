@@ -1,0 +1,423 @@
+/* ---------- 集团系统扩展：剧情天数结算 (A) + 口令即时提取 (C) + 剧情兜底扣库 (D) ----------
+ * 放在 domains/group-wb-prod.js 之后加载，包装：
+ *   - parseGroupPlan   : 解析 days（本回合剧情经过天数）与 take（剧情消耗/提取列表）
+ *   - groupSystemTextRaw: 追加 days 与 take 输出规矩
+ *   - groupCtxText     : 附带本回合已通过口令扣库的防重清单
+ *   - groupTurn        : 按 days 缩放日产能（支持 0 / 小数 / 多天），并执行 take 兜底扣库
+ * 同时挂接 MESSAGE_SENT 事件：玩家在输入框发送「提取 XXX XX公斤」等口令时即时扣减仓库。
+ */
+
+const GROUP_CMD_TAKE_TTL = 10 * 60 * 1000;
+let _groupLastUserTakeKey = '';
+let _groupCmdTakenBuf = [];   // [{ mat, n, unit, ts }] 本回合口令已扣记录，防止副模型重复扣
+
+function _groupPruneCmdBuf() {
+  const now = Date.now();
+  _groupCmdTakenBuf = _groupCmdTakenBuf.filter(function (x) {
+    return x && (now - (Number(x.ts) || 0)) < GROUP_CMD_TAKE_TTL;
+  });
+}
+
+function _groupParseNum(numStr, mulStr) {
+  if (typeof _parseProdScaledNum === 'function') return _parseProdScaledNum(numStr, mulStr);
+  const v = Number(String(numStr || '').replace(/[,，\s]/g, ''));
+  if (!isFinite(v) || v <= 0) return 0;
+  if (mulStr === '亿') return v * 1e8;
+  if (mulStr === '万') return v * 1e4;
+  if (mulStr === '千') return v * 1e3;
+  return v;
+}
+
+/**
+ * 在集团仓库 g.store 里查找物资键名：
+ *   1) 精确同名
+ *   2) 去空白与常见标点后精确匹配
+ *   3) 唯一子串包含匹配（如「线香」命中「精制安神线香与供灯蜡烛」）
+ */
+function groupMatchStoreMat(g, rawName) {
+  const store = (g && g.store) || {};
+  const keys = Object.keys(store).filter(function (k) { return store[k] && Number(store[k].n) > 0; });
+  const q = clean(rawName);
+  if (!q || !keys.length) return '';
+  if (store[q] && Number(store[q].n) > 0) return q;
+
+  const norm = function (s) { return String(s || '').replace(/[\s·\-_—–、，,。；;：:（）()【】\[\]「」『』《》]/g, '').toLowerCase(); };
+  const nq = norm(q);
+  if (!nq) return '';
+
+  const exact = keys.find(function (k) { return norm(k) === nq; });
+  if (exact) return exact;
+
+  // 双向子串匹配：仅在唯一命中时自动采用，避免误扣
+  const subHits = keys.filter(function (k) {
+    const nk = norm(k);
+    return nk.indexOf(nq) >= 0 || (nq.length >= 2 && nq.indexOf(nk) >= 0);
+  });
+  if (subHits.length === 1) return subHits[0];
+  return '';
+}
+
+/**
+ * 执行一笔或多笔仓库提取（方案 C 口令即时提取 & 方案 D 副模型兜底扣库共用）。
+ * opt:
+ *   - source: 'cmd' | 'ai'
+ *   - clampToStock: true 时库存不足按现有存量扣完（副模型兜底）；false 时拦截报错（玩家口令）
+ */
+function groupApplyTakeList(list, opt) {
+  const o = opt || {};
+  const src = o.source || 'cmd';
+  const clampToStock = !!o.clampToStock;
+  const arr = Array.isArray(list) ? list : [];
+  if (!arr.length) return { ok: true, taken: [], errors: [], skippedDup: [] };
+
+  const g = readGroup();
+  const taken = [];
+  const errors = [];
+  const skippedDup = [];
+  _groupPruneCmdBuf();
+
+  arr.forEach(function (it) {
+    if (!it || typeof it !== 'object') return;
+    const rawMat = clean(it.mat || it.name || it.material || '');
+    const want = Number(it.n);
+    if (!rawMat || !isFinite(want) || want <= 0) return;
+
+    const key = groupMatchStoreMat(g, rawMat);
+    if (!key) {
+      errors.push({ mat: rawMat, want: want, msg: '仓库里没有「' + rawMat + '」' });
+      return;
+    }
+
+    // 方案 D 幂等防重：若本回合口令刚刚扣过同名且数量接近的物资，跳过不重复扣
+    if (src === 'ai') {
+      const dupIdx = _groupCmdTakenBuf.findIndex(function (b) {
+        return b.mat === key && Math.abs(b.n - want) <= Math.max(1e-6, want * 0.05);
+      });
+      if (dupIdx >= 0) {
+        skippedDup.push({ mat: key, n: want });
+        return;
+      }
+    }
+
+    const rec = g.store[key];
+    const have = rec ? Math.max(0, Number(rec.n) || 0) : 0;
+    const unit = (rec && rec.u) || clean(it.unit || '');
+    if (!(have > 0)) {
+      errors.push({ mat: key, want: want, msg: '仓库里「' + key + '」已空' });
+      return;
+    }
+    if (want > have && !clampToStock) {
+      errors.push({
+        mat: key, want: want, have: have, unit: unit,
+        msg: '仓库「' + key + '」存量不足（仅有 ' + fmtQty(have) + unit + '，无法提取 ' + fmtQty(want) + unit + '）',
+      });
+      return;
+    }
+
+    const qty = Math.min(have, want);
+    const left = Math.max(0, Math.round((have - qty) * 1000) / 1000);
+    if (left > 0) rec.n = left;
+    else delete g.store[key];
+
+    const row = { mat: key, n: qty, unit: unit, left: left, why: clean(it.why || ''), src: src };
+    taken.push(row);
+    if (src === 'cmd') {
+      _groupCmdTakenBuf.push({ mat: key, n: qty, unit: unit, ts: Date.now() });
+    }
+  });
+
+  if (taken.length) {
+    if (src === 'cmd') {
+      const summary = taken.map(function (t) {
+        return t.mat + ' -' + fmtQty(t.n) + t.unit + '（余 ' + fmtQty(t.left) + t.unit + '）';
+      }).join('、');
+      g.log = (g.log || []).concat([{
+        ts: Date.now(),
+        round: g.round,
+        cash: 0,
+        added: [],
+        rows: [],
+        capped: [],
+        taken: taken,
+        notes: '指令提取：' + summary,
+      }]).slice(-GROUP_LOG_MAX);
+    }
+    writeGroup(g);
+    try { if (typeof syncFab === 'function') syncFab(); } catch (e) {}
+    try { if (typeof emitPanelRefresh === 'function') emitPanelRefresh(); } catch (e) {}
+  }
+
+  return { ok: taken.length > 0 || !errors.length, taken: taken, errors: errors, skippedDup: skippedDup };
+}
+
+/**
+ * 解析玩家输入文本里的仓库提取口令（方案 C）。
+ * 支持格式：
+ *   - 提取 精制安神线香与供灯蜡烛 500 公斤
+ *   - 从仓库提取 1,800 公斤 精制安神线香
+ *   - 从集团仓库取出合金 2.5 万吨
+ *   - 出库 营养液 300 立方米
+ */
+function parseGroupTakeCommands(text) {
+  const s = String(text || '');
+  if (!s || !/(?:提取|取出|出库|调取|领用)/.test(s)) return [];
+  const out = [];
+  const chunks = s.split(/[\r\n。！？；;!?\u3002]+/);
+  const verbRe = /(?:从(?:集团)?仓库(?:里|中)?)?(?:提取|取出|出库|调取|领用)\s*(.+)$/;
+  const explicitStoreRe = /从(?:集团)?仓库/;
+  const numFirstRe = /^([0-9][0-9,，]*(?:\.[0-9]+)?)\s*(亿|万|千)?\s*([^\d\s，,、。；;：:]{1,6}?)\s*(?:的)?\s*([^\d\s，,、。；;：:]{1,28})$/;
+  const matFirstRe = /^([^\d\s，,、。；;：:]{1,28}?)\s*(?:×|x|X|\*)?\s*([0-9][0-9,，]*(?:\.[0-9]+)?)\s*(亿|万|千)?\s*([^\d\s，,、。；;：:]{0,8})$/;
+
+  chunks.forEach(function (chunk) {
+    const m = verbRe.exec(chunk);
+    if (!m) return;
+    const explicit = explicitStoreRe.test(chunk);
+    const tail = clean(m[1]).replace(/^[：:\s]+/, '');
+    if (!tail) return;
+    tail.split(/[、，,]+|(?:\s+和\s+)|(?:\s+以及\s+)/).forEach(function (rawSeg) {
+      const seg = clean(rawSeg).replace(/^(?:并|再|以及|和)\s*/, '');
+      if (!seg) return;
+      let mat = '';
+      let n = 0;
+      let unit = '';
+      const m1 = numFirstRe.exec(seg);
+      if (m1) {
+        n = _groupParseNum(m1[1], m1[2]);
+        unit = clean(m1[3] || '');
+        mat = clean(m1[4] || '');
+      } else {
+        const m2 = matFirstRe.exec(seg);
+        if (m2) {
+          mat = clean(m2[1] || '');
+          n = _groupParseNum(m2[2], m2[3]);
+          unit = clean(m2[4] || '');
+        }
+      }
+      if (mat && n > 0) out.push({ mat: mat, n: n, unit: unit, explicit: explicit });
+    });
+  });
+  return out;
+}
+
+function _groupLastUserMsg() {
+  try {
+    const W = typeof stWin === 'function' ? stWin() : (typeof window !== 'undefined' ? window : null);
+    const ctx = (typeof SillyTavern !== 'undefined' && SillyTavern.getContext)
+      ? SillyTavern.getContext()
+      : (W && W.SillyTavern && W.SillyTavern.getContext ? W.SillyTavern.getContext() : null);
+    const chat = (ctx && ctx.chat) || [];
+    for (let i = chat.length - 1; i >= 0; i -= 1) {
+      const msg = chat[i];
+      if (!msg || !msg.is_user || msg.is_system) continue;
+      return { id: i, text: String(msg.mes || '') };
+    }
+  } catch (e) {}
+  return { id: null, text: '' };
+}
+
+function groupHandleUserText(text, msgId) {
+  const cmds = parseGroupTakeCommands(text);
+  if (!cmds.length) return null;
+  const key = String(msgId == null ? '' : msgId) + '|' + String(text || '').length + '|' + String(text || '').slice(-24);
+  if (key && key === _groupLastUserTakeKey) return null;
+  _groupLastUserTakeKey = key;
+
+  const res = groupApplyTakeList(cmds, { source: 'cmd', clampToStock: false });
+  if (res.taken.length) {
+    const msg = res.taken.map(function (t) {
+      return t.mat + ' -' + fmtQty(t.n) + t.unit + '（余 ' + fmtQty(t.left) + t.unit + '）';
+    }).join('；');
+    try { toastr.success('仓库已提取：' + msg); } catch (e) {}
+  }
+  if (res.errors.length) {
+    // 只有写明「从仓库」或库存确实不足（have > 0）时才弹提醒，避免误伤普通剧情台词
+    const realErrs = res.errors.filter(function (er) {
+      if (er.have != null) return true;
+      const hit = cmds.find(function (c) { return c.mat === er.mat; });
+      return !!(hit && hit.explicit);
+    });
+    if (realErrs.length) {
+      try { toastr.warning(realErrs.map(function (e) { return e.msg; }).join('；')); } catch (e) {}
+    }
+  }
+  return res;
+}
+
+/* ---------- 包装 parseGroupPlan：新增 days 与 take ---------- */
+const _origParseGroupPlan = parseGroupPlan;
+parseGroupPlan = function (src) {
+  const plan = _origParseGroupPlan(src);
+  let o = src;
+  if (typeof src === 'string') {
+    const s = String(src).trim();
+    if (s) {
+      try { o = parseJsonLoose(s); } catch (e) { o = null; }
+    }
+  }
+  if (!o || typeof o !== 'object') return plan;
+
+  const rawDays = o.days != null ? o.days : (o.elapsedDays != null ? o.elapsedDays : (o.day != null ? o.day : o['天数']));
+  if (rawDays !== undefined && rawDays !== null && rawDays !== '') {
+    const d = Number(String(rawDays).replace(/[,，\s天日]+/g, ''));
+    if (isFinite(d) && d >= 0) {
+      plan.days = Math.min(365, Math.round(d * 100) / 100);
+      plan.hasDays = true;
+    }
+  }
+
+  const rawTake = Array.isArray(o.take) ? o.take
+    : (Array.isArray(o.withdraw) ? o.withdraw
+    : (Array.isArray(o.consume) ? o.consume
+    : (Array.isArray(o.extract) ? o.extract : [])));
+  const take = [];
+  rawTake.forEach(function (x) {
+    if (!x || typeof x !== 'object') return;
+    const mat = clean(x.mat || x.name || x.material || x.goods || '');
+    const rawN = x.n != null ? x.n : (x.count != null ? x.count : x.qty);
+    let n = 0;
+    if (typeof rawN === 'number') n = isFinite(rawN) && rawN > 0 ? rawN : 0;
+    else {
+      const nm = /([0-9][0-9,，]*(?:\.[0-9]+)?)\s*(亿|万|千)?/.exec(String(rawN || ''));
+      if (nm) n = _groupParseNum(nm[1], nm[2]);
+    }
+    if (!mat || !(n > 0)) return;
+    take.push({
+      mat: mat,
+      n: Math.min(1e12, n),
+      unit: clean(x.unit || ''),
+      why: clean(x.why || x.reason || '').slice(0, 60),
+    });
+  });
+  plan.take = take;
+  return plan;
+}
+
+/* ---------- 包装 groupSystemTextRaw & groupCtxText ---------- */
+const _origGroupSystemTextRaw = groupSystemTextRaw;
+groupSystemTextRaw = function () {
+  return _origGroupSystemTextRaw() + '\n' + [
+    '',
+    '【补充规矩：剧情天数 days 与仓库提取 take】',
+    '9. days（数字，默认 1）：判定本回合剧情实际经过的天数，支持小数（原地简短对话/未过昼夜写 0，过了半天写 0.5，过了一昼夜写 1，跳过七天写 7，上限 365）。引擎会自动用「日产能 × days」计算产出，不要替引擎乘天数。',
+    '10. take（数组，默认 []）：本回合剧情中玩家或下属明确从「集团仓库」提取、消耗、调拨出去的物资，每项 {"mat": "仓库已有物资名", "n": 数量, "why": "20字内原因"}。若上下文【本回合已通过指令扣库】已列出某笔物资，严禁在 take 中重复上报！',
+    '· 完整示例：{"days": 1, "halt": [], "mult": {}, "produce": [], "learn": [], "take": [{"mat": "精制安神线香与供灯蜡烛", "n": 500, "why": "取出分发香客"}], "notes": "经过1天，取出500公斤线香"}',
+  ].join('\n');
+}
+
+const _origGroupCtxText = groupCtxText;
+groupCtxText = function () {
+  let txt = _origGroupCtxText();
+  txt = txt.replace('（每回合按下列产能入库，1 回合 = 1 日）', '（下表为「每日」产能，结算时自动乘以本回合剧情经过天数 days）');
+  _groupPruneCmdBuf();
+  if (_groupCmdTakenBuf.length) {
+    const lines = ['', '【本回合已通过指令扣库（严禁在 take 中重复上报）】'];
+    _groupCmdTakenBuf.forEach(function (b) {
+      lines.push('- ' + b.mat + ' -' + fmtQty(b.n) + (b.unit || ''));
+    });
+    txt += '\n' + lines.join('\n');
+  }
+  return txt;
+}
+
+/* ---------- 包装 groupTurn：按 days 缩放日产能 + 执行 take 兜底扣库 ---------- */
+const _origGroupTurn = groupTurn;
+groupTurn = function (opt) {
+  const o = opt || {};
+  const plan = (o.plan && typeof o.plan === 'object') ? o.plan : {};
+  const days = plan.hasDays ? Math.max(0, Number(plan.days) || 0) : GROUP_DAYS_PER_TURN;
+  const takeList = Array.isArray(plan.take) ? plan.take : [];
+
+  // 剧情经过 0 天：不产生新产能，仅落盘待评估建筑并执行剧情扣库（如有）
+  if (days === 0) {
+    const g0 = readGroup();
+    if (!g0.on) return { ok: false, off: true, msg: '集团系统已暂停：每回合不会自动入库' };
+    const learnedNow = applyGroupLearn(g0, plan.learn || []);
+    if (learnedNow.length) writeGroup(g0);
+    const takeRes0 = takeList.length ? groupApplyTakeList(takeList, { source: 'ai', clampToStock: true }) : { taken: [] };
+    _groupCmdTakenBuf = [];
+    if (takeRes0.taken.length) {
+      const g1 = readGroup();
+      const takeTxt = takeRes0.taken.map(function (t) { return t.mat + ' -' + fmtQty(t.n) + t.unit; }).join('、');
+      g1.log = (g1.log || []).concat([{
+        ts: Date.now(), round: g1.round, days: 0, cash: 0, added: [], rows: [], capped: [],
+        taken: takeRes0.taken,
+        notes: '剧情经过 0 天（无新增产出）；出库：' + takeTxt + (plan.notes ? ('｜' + plan.notes) : ''),
+      }]).slice(-GROUP_LOG_MAX);
+      writeGroup(g1);
+    }
+    return {
+      ok: true,
+      idle: !takeRes0.taken.length && !learnedNow.length,
+      round: g0.round,
+      days: 0,
+      added: [],
+      sold: [],
+      proceeds: 0,
+      cash: 0,
+      taken: takeRes0.taken,
+      learned: learnedNow,
+      msg: '本回合剧情经过 0 天（无新增产出）',
+    };
+  }
+
+  // days > 0：将每栋建筑的 mult 乘以 days，复用原版 groupTurn 的全部入库/上限/分销逻辑
+  const scaledPlan = Object.assign({}, plan);
+  if (days !== GROUP_DAYS_PER_TURN) {
+    const bs = groupBuildings();
+    const origMult = (plan.mult && typeof plan.mult === 'object') ? plan.mult : {};
+    const nextMult = Object.assign({}, origMult);
+    const ratio = days / GROUP_DAYS_PER_TURN;
+    bs.forEach(function (b) {
+      const base = origMult[b.name] == null ? 1 : Number(origMult[b.name]);
+      nextMult[b.name] = base * ratio;
+    });
+    scaledPlan.mult = nextMult;
+  }
+
+  const res = _origGroupTurn(Object.assign({}, o, { plan: scaledPlan }));
+  if (!res || !res.ok) return res;
+
+  // 执行方案 D：剧情自然语言兜底扣库
+  const takeRes = takeList.length ? groupApplyTakeList(takeList, { source: 'ai', clampToStock: true }) : { taken: [] };
+  _groupCmdTakenBuf = [];
+
+  // 把实际经过天数与剧情扣库写进最新一条流水备注，面板直接可见
+  const extraNotes = [];
+  if (plan.hasDays && days !== 1) extraNotes.push('剧情经过 ' + days + ' 天');
+  if (takeRes.taken.length) {
+    extraNotes.push('出库：' + takeRes.taken.map(function (t) { return t.mat + ' -' + fmtQty(t.n) + t.unit; }).join('、'));
+  }
+  if (extraNotes.length) {
+    const g2 = readGroup();
+    if (g2.log && g2.log.length) {
+      const lastEntry = g2.log[g2.log.length - 1];
+      lastEntry.days = days;
+      if (takeRes.taken.length) lastEntry.taken = takeRes.taken;
+      lastEntry.notes = extraNotes.join('｜') + (lastEntry.notes ? ('｜' + lastEntry.notes) : '');
+      writeGroup(g2);
+    }
+  }
+  res.days = days;
+  res.taken = takeRes.taken;
+  return res;
+}
+
+/* ---------- 挂接 MESSAGE_SENT：玩家发消息时即时解析「提取 XXX XX公斤」 ---------- */
+try {
+  if (typeof eventOn === 'function') {
+    const EV_MS = (typeof tavern_events !== 'undefined' && tavern_events && tavern_events.MESSAGE_SENT) || 'message_sent';
+    eventOn(EV_MS, function (messageId) {
+      try {
+        const u = _groupLastUserMsg();
+        if (u && u.text) groupHandleUserText(u.text, messageId != null ? messageId : u.id);
+      } catch (e) {
+        if (typeof swallow === 'function') swallow('noisy', '玩家指令提取物资', e);
+      }
+    });
+    if (typeof wiredEvents !== 'undefined' && Array.isArray(wiredEvents)) {
+      wiredEvents.push(String(EV_MS));
+    }
+  }
+} catch (e) {
+  console.warn('[招募书助手] 仓库提取口令监听注册失败：', e);
+}
