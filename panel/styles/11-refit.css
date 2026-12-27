@@ -89,3 +89,24 @@
 .citem .ci-refit{
   font-size:11px;color:var(--cool);margin-top:2px;
 }
+.refit-opt.locked{
+  opacity:.58;cursor:not-allowed;
+  background:var(--bg2);border-style:dashed;border-color:var(--line2);
+  color:var(--dim);
+}
+.refit-opt.locked:hover{
+  background:var(--bg2);border-color:rgba(var(--red-rgb),.45);color:var(--dim);
+}
+.refit-req-tag{
+  display:inline-flex;align-items:center;gap:4px;align-self:flex-start;
+  margin-top:2px;padding:1px 6px;border-radius:4px;
+  font-size:10.5px;font-weight:500;line-height:1.35;
+}
+.refit-req-tag.locked{
+  background:rgba(var(--red-rgb),.12);color:var(--red-fg);
+  border:1px solid rgba(var(--red-rgb),.32);
+}
+.refit-req-tag.ok{
+  background:rgba(var(--ok-rgb),.12);color:var(--ok-fg);
+  border:1px solid rgba(var(--ok-rgb),.28);
+}

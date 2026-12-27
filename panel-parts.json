@@ -39,6 +39,7 @@
     "panel/scripts/00-core-ui.js",
     "panel/scripts/00b-perf-lazy.js",
     "panel/scripts/01-recruit-detail.js",
+    "panel/scripts/01b-refit-prereq-ui.js",
     "panel/scripts/02-cart.js",
     "panel/scripts/03-stock-helpers.js",
     "panel/scripts/04-group.js",
