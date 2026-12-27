@@ -513,9 +513,9 @@ function _unitTypeTags(u) {
 /**
  * 将独立关闭世界书条目中解析出的【XXX改装：】与【XXX共同改装：】挂载到匹配单位。
  * 规则：
- * - 【XXX改装：】精确匹配单单位 u.name（支持可选「作品/单位名」前缀消歧）
+ * - 【XXX改装：】精确匹配单单位 u.name（支持可选「作品/单位名」前缀消歧，并支持「、」「,」「，」「|」列举多个单位共用专属改装）
  * - 【XXX共同改装：】按 形制(u.family) / 单位类型(u.type, u.sub) / 兵种层级(u.rank) / IP作品(u.work) 挂载共享可选改装池；
- *   支持「/」「+」「·」组合多条件交集（AND）及「!」整块排除（如【心灵终结/主战坦克/!河童悬浮坦克共同改装：】），
+ *   支持「、」「,」「，」「|」多目标并集（OR）、「/」「+」「·」多条件交集（AND）及「!」整块排除（如【震旦大兵、震旦姐妹共同改装：】、【震旦帝国/主战坦克、心灵终结/重型坦克/!河童悬浮坦克共同改装：】），
  *   选项行支持「| 排除=单位1,单位2」按单位过滤单个改装项（过滤后无可选改项的单选槽自动隐藏），
  *   且单单位专属槽位会自动覆盖共同改装中的同名槽位。
  *   （面板里每个命中单位依然各自独立选装、独立计费、独立生成变体）
@@ -618,37 +618,121 @@ function attachExternalRefits(units, refitBlocks) {
     }
   }
 
+  const parseUnitTarget = function (raw) {
+    let workFilter = '';
+    let targetName = clean(raw);
+    const slashAt = targetName.indexOf('/');
+    if (slashAt > 0 && slashAt < targetName.length - 1) {
+      workFilter = _normRefitTarget(targetName.slice(0, slashAt));
+      targetName = clean(targetName.slice(slashAt + 1));
+    }
+    const tk = _normRefitTarget(targetName);
+    return tk ? { workFilter: workFilter, tk: tk } : null;
+  };
+
+  const applyUnitTarget = function (spec, blk) {
+    if (!spec) return 0;
+    let hits = 0;
+    for (let i = 0; i < unitMeta.length; i += 1) {
+      const m = unitMeta[i];
+      if (m.nameKey !== spec.tk) continue;
+      if (spec.workFilter && m.workKey !== spec.workFilter) continue;
+      hits += 1;
+      for (let si = 0; si < blk.slots.length; si += 1) {
+        const sl = cloneSlotForUnit(blk.slots[si], 'unit', m, blk.slots[si].scopeTarget);
+        if (!sl || m.seenKeys[sl.slotKey]) continue;
+        m.seenKeys[sl.slotKey] = 1;
+        m.unitSlots.push(sl);
+      }
+    }
+    return hits;
+  };
+
+  const parseSharedClause = function (rawClause) {
+    const raw = clean(rawClause);
+    if (!raw) return null;
+    const hasNeg = /[!！]/.test(raw);
+    const exactKey = hasNeg ? '' : _normRefitTarget(raw);
+    const rawParts = raw.split(/[\/／+＋·•・]+/).map(clean).filter(Boolean);
+    const includeDisplay = [];
+    const includeKeys = [];
+    const excludeKeys = [];
+    for (let pi = 0; pi < rawParts.length; pi += 1) {
+      const rp = rawParts[pi];
+      if (/^[!！]/.test(rp)) {
+        const ek = _normRefitTarget(rp.replace(/^[!！]+/, ''));
+        if (ek) excludeKeys.push(ek);
+      } else {
+        const ik = _normRefitTarget(rp);
+        if (ik) {
+          includeKeys.push(ik);
+          includeDisplay.push(rp);
+        }
+      }
+    }
+    if (!includeKeys.length && excludeKeys.length) {
+      return { globalExcludeOnly: true, excludeKeys: excludeKeys };
+    }
+    if (!includeKeys.length) return null;
+    return {
+      globalExcludeOnly: false,
+      exactKey: exactKey,
+      includeKeys: includeKeys,
+      excludeKeys: excludeKeys,
+      display: excludeKeys.length ? includeDisplay.join('/') : raw,
+      hasNeg: hasNeg,
+    };
+  };
+
+  const matchSharedClause = function (m, clause, globalExcludes) {
+    if (!clause || clause.globalExcludeOnly) return null;
+    let bestDim = '';
+    let isComposite = false;
+    if (clause.exactKey) {
+      const exactDim = matchSingleDim(m, clause.exactKey);
+      if (exactDim) bestDim = exactDim;
+    }
+    if (!bestDim) {
+      let allMatched = true;
+      for (let pi = 0; pi < clause.includeKeys.length; pi += 1) {
+        const dim = matchSingleDim(m, clause.includeKeys[pi]);
+        if (!dim) {
+          allMatched = false;
+          break;
+        }
+        if (!bestDim || (dimRank[dim] || 0) > (dimRank[bestDim] || 0)) bestDim = dim;
+      }
+      if (!allMatched || !bestDim) return null;
+      if (clause.includeKeys.length > 1 || clause.excludeKeys.length) isComposite = true;
+    }
+    const exAll = globalExcludes.length ? clause.excludeKeys.concat(globalExcludes) : clause.excludeKeys;
+    for (let ei = 0; ei < exAll.length; ei += 1) {
+      if (matchExcludeToken(m, exAll[ei])) return null;
+    }
+    if (globalExcludes.length) isComposite = true;
+    return { dim: bestDim, tag: isComposite ? 'composite' : bestDim };
+  };
+
   for (let bi = 0; bi < refitBlocks.length; bi += 1) {
     const blk = refitBlocks[bi];
     if (!blk || !blk.target || !Array.isArray(blk.slots) || !blk.slots.length) continue;
 
     if (blk.kind === 'unit') {
-      let workFilter = '';
-      let targetName = blk.target;
-      const slashAt = targetName.indexOf('/');
-      if (slashAt > 0 && slashAt < targetName.length - 1) {
-        workFilter = _normRefitTarget(targetName.slice(0, slashAt));
-        targetName = clean(targetName.slice(slashAt + 1));
-      }
-      const tk = _normRefitTarget(targetName);
-      if (!tk) continue;
-      for (let i = 0; i < unitMeta.length; i += 1) {
-        const m = unitMeta[i];
-        if (m.nameKey !== tk) continue;
-        if (workFilter && m.workKey !== workFilter) continue;
-        for (let si = 0; si < blk.slots.length; si += 1) {
-          const sl = cloneSlotForUnit(blk.slots[si], 'unit', m, blk.slots[si].scopeTarget);
-          if (!sl || m.seenKeys[sl.slotKey]) continue;
-          m.seenKeys[sl.slotKey] = 1;
-          m.unitSlots.push(sl);
+      // 先按完整目标名精确匹配；若未命中且含并集分隔符，再按「、」「,」「，」「|」拆分多单位共用专属
+      const wholeHits = applyUnitTarget(parseUnitTarget(blk.target), blk);
+      if (!wholeHits && /[、,，|｜]/.test(String(blk.target || ''))) {
+        const parts = String(blk.target || '').split(/[、,，|｜]+/).map(clean).filter(Boolean);
+        for (let pi = 0; pi < parts.length; pi += 1) {
+          applyUnitTarget(parseUnitTarget(parts[pi]), blk);
         }
       }
       continue;
     }
 
-    // shared: 若不含排除前缀「!」，先尝试单目标精确匹配（保护含「·」或「/」的完整名称）
-    const hasNeg = /[!！]/.test(String(blk.target || ''));
-    const tk = _normRefitTarget(blk.target);
+    // shared: 先尝试单目标精确匹配（保护含「·」「/」「,」的完整名称）
+    const rawTarget = String(blk.target || '');
+    const hasNeg = /[!！]/.test(rawTarget);
+    const tk = _normRefitTarget(rawTarget);
     if (!tk) continue;
     let exactHits = 0;
     if (!hasNeg) {
@@ -668,52 +752,39 @@ function attachExternalRefits(units, refitBlocks) {
       if (exactHits > 0) continue;
     }
 
-    const rawParts = String(blk.target || '')
-      .split(/[\/／+＋·•・]+/)
-      .map(clean)
-      .filter(Boolean);
-    const includeDisplay = [];
-    const includeKeys = [];
-    const excludeKeys = [];
-    for (let pi = 0; pi < rawParts.length; pi += 1) {
-      const rp = rawParts[pi];
-      if (/^[!！]/.test(rp)) {
-        const ek = _normRefitTarget(rp.replace(/^[!！]+/, ''));
-        if (ek) excludeKeys.push(ek);
+    // 按「、」「,」「，」「|」「｜」拆分为多组 OR 并集子句；每组内再按「/」「+」「·」做 AND 交集与「!」排除
+    const rawClauses = rawTarget.split(/[、,，|｜]+/).map(clean).filter(Boolean);
+    const clauses = [];
+    const globalExcludes = [];
+    for (let ci = 0; ci < rawClauses.length; ci += 1) {
+      const parsed = parseSharedClause(rawClauses[ci]);
+      if (!parsed) continue;
+      if (parsed.globalExcludeOnly) {
+        for (let ei = 0; ei < parsed.excludeKeys.length; ei += 1) globalExcludes.push(parsed.excludeKeys[ei]);
       } else {
-        const ik = _normRefitTarget(rp);
-        if (ik) {
-          includeKeys.push(ik);
-          includeDisplay.push(rp);
-        }
+        clauses.push(parsed);
       }
     }
-    if (!includeKeys.length || (includeKeys.length < 2 && !excludeKeys.length)) continue;
-    const cleanScopeTarget = excludeKeys.length ? includeDisplay.join('/') : null;
+    if (!clauses.length) continue;
+
+    const anyExcluded = globalExcludes.length > 0 || clauses.some(function (c) { return c.excludeKeys.length > 0; });
+    const cleanScopeTarget = (anyExcluded || clauses.length > 1)
+      ? clauses.map(function (c) { return c.display; }).join('、')
+      : null;
 
     for (let i = 0; i < unitMeta.length; i += 1) {
       const m = unitMeta[i];
-      let bestDim = '';
-      let allMatched = true;
-      for (let pi = 0; pi < includeKeys.length; pi += 1) {
-        const dim = matchSingleDim(m, includeKeys[pi]);
-        if (!dim) {
-          allMatched = false;
-          break;
-        }
-        if (!bestDim || (dimRank[dim] || 0) > (dimRank[bestDim] || 0)) bestDim = dim;
-      }
-      if (!allMatched || !bestDim) continue;
-      let isExcluded = false;
-      for (let ei = 0; ei < excludeKeys.length; ei += 1) {
-        if (matchExcludeToken(m, excludeKeys[ei])) {
-          isExcluded = true;
-          break;
+      let bestMatch = null;
+      for (let ci = 0; ci < clauses.length; ci += 1) {
+        const hit = matchSharedClause(m, clauses[ci], globalExcludes);
+        if (!hit) continue;
+        if (!bestMatch || (dimRank[hit.dim] || 0) > (dimRank[bestMatch.dim] || 0)) {
+          bestMatch = hit;
         }
       }
-      if (isExcluded) continue;
-      const bucket = bucketForDim(m, bestDim);
-      const matchedTag = (includeKeys.length > 1 || excludeKeys.length) ? 'composite' : bestDim;
+      if (!bestMatch) continue;
+      const bucket = bucketForDim(m, bestMatch.dim);
+      const matchedTag = clauses.length > 1 ? 'composite' : bestMatch.tag;
       for (let si = 0; si < blk.slots.length; si += 1) {
         const sl = cloneSlotForUnit(blk.slots[si], matchedTag, m, cleanScopeTarget);
         if (!sl || m.seenKeys[sl.slotKey]) continue;
