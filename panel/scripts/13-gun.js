@@ -45,7 +45,7 @@ function gunFillSel(id, rows, cur, head){
 }
 function gunChip(text, cls){
   var c = 'chip' + (cls ? ' ' + cls : '');
-  return '<span class=\"' + c + '\">' + esc(text) + '</span>';
+  return '<span class="' + c + '">' + esc(text) + '</span>';
 }
 /* 六类配件各一行下拉：不装就留空，装了就选它。 */
 /* 子弹附魔十选一（v2.9.7）：每项三段话，卡片才塞得下，下拉里看不出差别。
@@ -71,7 +71,11 @@ function gunEnchCards(list){
 var GUN_ART_BASE = 'https://tu.you2c.cyou/file/%E6%8B%9B%E5%8B%9F%E7%BB%88%E7%AB%AF/webp_originals/';
 var GUN_SKIN_ART = {
   khorne: 'guns_khorne',
-  slaanesh: 'guns_slaanesh'
+  slaanesh: 'guns_slaanesh',
+  tzeentch: 'guns_tzeentch',
+  nurgle: 'guns_nurgle',
+  jade: 'guns_jade',
+  cyber: 'guns_cyber'
 };
 function gunArtSrc(cat, skinPreset){
   if(!cat || !GUN_FIGS[cat]) return '';
