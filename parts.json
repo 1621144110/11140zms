@@ -47,6 +47,7 @@
     "domains/classify-file.js",
     "domains/ai-settle.js",
     "domains/group.js",
+    "domains/group-wb-prod.js",
     "shell/merged-prompts.js",
     "core/turn-runner.js",
     "shell/floating-window.js",
