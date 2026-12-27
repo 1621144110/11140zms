@@ -4,7 +4,8 @@
  *   - groupSystemTextRaw: 追加 days 与 take 输出规矩
  *   - groupCtxText     : 附带本回合已通过口令扣库的防重清单
  *   - groupTurn        : 按 days 缩放日产能（支持 0 / 小数 / 多天），并执行 take 兜底扣库
- * 同时挂接 MESSAGE_SENT 事件：玩家在输入框发送「提取 XXX XX公斤」等口令时即时扣减仓库。
+ * 同时挂接 MESSAGE_SENT 事件：玩家在输入框发送「提取 XXX XX公斤」等口令时即时扣减仓库，
+ * 并支持同量纲自动单位换算（克/两/斤/公斤/磅/吨、毫升/升/立方米、毫米/厘米/米/公里、电力、数据等）。
  */
 
 const GROUP_CMD_TAKE_TTL = 10 * 60 * 1000;
@@ -26,6 +27,65 @@ function _groupParseNum(numStr, mulStr) {
   if (mulStr === '万') return v * 1e4;
   if (mulStr === '千') return v * 1e3;
   return v;
+}
+
+/* ---------- 同量纲单位换算 ---------- */
+const GROUP_UNIT_DIM = {
+  // 质量（基准：克）
+  '毫克': { d: 'mass', f: 1e-3 }, 'mg': { d: 'mass', f: 1e-3 },
+  '克': { d: 'mass', f: 1 }, 'g': { d: 'mass', f: 1 },
+  '两': { d: 'mass', f: 50 },
+  '斤': { d: 'mass', f: 500 }, '市斤': { d: 'mass', f: 500 },
+  '磅': { d: 'mass', f: 453.59237 }, 'lb': { d: 'mass', f: 453.59237 }, 'lbs': { d: 'mass', f: 453.59237 },
+  '公斤': { d: 'mass', f: 1e3 }, '千克': { d: 'mass', f: 1e3 }, 'kg': { d: 'mass', f: 1e3 },
+  '吨': { d: 'mass', f: 1e6 }, '公吨': { d: 'mass', f: 1e6 }, 't': { d: 'mass', f: 1e6 }, 'ton': { d: 'mass', f: 1e6 }, 'tons': { d: 'mass', f: 1e6 },
+  '千吨': { d: 'mass', f: 1e9 }, 'kt': { d: 'mass', f: 1e9 },
+  '万吨': { d: 'mass', f: 1e10 },
+  // 体积（基准：毫升）
+  '毫升': { d: 'vol', f: 1 }, 'ml': { d: 'vol', f: 1 },
+  '升': { d: 'vol', f: 1e3 }, '公升': { d: 'vol', f: 1e3 }, 'l': { d: 'vol', f: 1e3 },
+  '立方米': { d: 'vol', f: 1e6 }, '方': { d: 'vol', f: 1e6 }, '立方': { d: 'vol', f: 1e6 }, 'm3': { d: 'vol', f: 1e6 }, 'm³': { d: 'vol', f: 1e6 },
+  // 长度（基准：毫米）
+  '毫米': { d: 'len', f: 1 }, 'mm': { d: 'len', f: 1 },
+  '厘米': { d: 'len', f: 10 }, 'cm': { d: 'len', f: 10 },
+  '米': { d: 'len', f: 1e3 }, 'm': { d: 'len', f: 1e3 },
+  '公里': { d: 'len', f: 1e6 }, '千米': { d: 'len', f: 1e6 }, 'km': { d: 'len', f: 1e6 },
+  // 电力（基准：度 / kWh）
+  '度': { d: 'energy', f: 1 }, '千瓦时': { d: 'energy', f: 1 }, 'kwh': { d: 'energy', f: 1 },
+  '兆瓦时': { d: 'energy', f: 1e3 }, 'mwh': { d: 'energy', f: 1e3 },
+  '吉瓦时': { d: 'energy', f: 1e6 }, 'gwh': { d: 'energy', f: 1e6 },
+  // 数据（基准：GB）
+  'gb': { d: 'data', f: 1 },
+  'tb': { d: 'data', f: 1e3 },
+  'pb': { d: 'data', f: 1e6 },
+  'eb': { d: 'data', f: 1e9 }, '艾字节': { d: 'data', f: 1e9 },
+};
+
+function _groupNormUnit(u) {
+  return clean(u || '').toLowerCase();
+}
+
+/**
+ * 将 val（单位 fromUnit）换算到仓库目标单位 toUnit。
+ * 返回 { n, converted }：同量纲时自动换算并保留最多 6 位小数；无法换算或同单位时原样返回。
+ */
+function groupConvertUnit(val, fromUnit, toUnit) {
+  const num = Number(val);
+  if (!isFinite(num) || num <= 0) return { n: 0, converted: false };
+  const fu = _groupNormUnit(fromUnit);
+  const tu = _groupNormUnit(toUnit);
+  if (!fu || !tu || fu === tu) return { n: num, converted: false };
+  const a = GROUP_UNIT_DIM[fu];
+  const b = GROUP_UNIT_DIM[tu];
+  if (!a || !b || a.d !== b.d) return { n: num, converted: false };
+  const out = Math.round((num * a.f / b.f) * 1e6) / 1e6;
+  return { n: out, converted: out !== num };
+}
+
+function _groupFmtPrecise(n) {
+  const v = Number(n) || 0;
+  if (v > 0 && v < 0.01) return String(Math.round(v * 1e6) / 1e6);
+  return fmtQty(v);
 }
 
 /**
@@ -79,16 +139,26 @@ function groupApplyTakeList(list, opt) {
   arr.forEach(function (it) {
     if (!it || typeof it !== 'object') return;
     const rawMat = clean(it.mat || it.name || it.material || '');
-    const want = Number(it.n);
-    if (!rawMat || !isFinite(want) || want <= 0) return;
+    const rawWant = Number(it.n);
+    const reqUnit = clean(it.unit || '');
+    if (!rawMat || !isFinite(rawWant) || rawWant <= 0) return;
 
     const key = groupMatchStoreMat(g, rawMat);
     if (!key) {
-      errors.push({ mat: rawMat, want: want, msg: '仓库里没有「' + rawMat + '」' });
+      errors.push({ mat: rawMat, want: rawWant, msg: '仓库里没有「' + rawMat + '」' });
       return;
     }
 
-    // 方案 D 幂等防重：若本回合口令刚刚扣过同名且数量接近的物资，跳过不重复扣
+    const rec = g.store[key];
+    const have = rec ? Math.max(0, Number(rec.n) || 0) : 0;
+    const storeUnit = (rec && rec.u) || reqUnit;
+
+    // 同量纲单位自动换算（例：提取 10 公斤，仓库单位为吨 -> 0.01 吨）
+    const conv = groupConvertUnit(rawWant, reqUnit, storeUnit);
+    const want = conv.n;
+    if (!(want > 0)) return;
+
+    // 方案 D 幂等防重：若本回合口令刚刚扣过同名且换算后数量接近的物资，跳过不重复扣
     if (src === 'ai') {
       const dupIdx = _groupCmdTakenBuf.findIndex(function (b) {
         return b.mat === key && Math.abs(b.n - want) <= Math.max(1e-6, want * 0.05);
@@ -99,38 +169,40 @@ function groupApplyTakeList(list, opt) {
       }
     }
 
-    const rec = g.store[key];
-    const have = rec ? Math.max(0, Number(rec.n) || 0) : 0;
-    const unit = (rec && rec.u) || clean(it.unit || '');
     if (!(have > 0)) {
       errors.push({ mat: key, want: want, msg: '仓库里「' + key + '」已空' });
       return;
     }
     if (want > have && !clampToStock) {
       errors.push({
-        mat: key, want: want, have: have, unit: unit,
-        msg: '仓库「' + key + '」存量不足（仅有 ' + fmtQty(have) + unit + '，无法提取 ' + fmtQty(want) + unit + '）',
+        mat: key, want: want, have: have, unit: storeUnit,
+        msg: '仓库「' + key + '」存量不足（仅有 ' + _groupFmtPrecise(have) + storeUnit + '，无法提取 ' + _groupFmtPrecise(want) + storeUnit + '）',
       });
       return;
     }
 
     const qty = Math.min(have, want);
-    const left = Math.max(0, Math.round((have - qty) * 1000) / 1000);
+    const left = Math.max(0, Math.round((have - qty) * 1e6) / 1e6);
     if (left > 0) rec.n = left;
     else delete g.store[key];
 
-    const row = { mat: key, n: qty, unit: unit, left: left, why: clean(it.why || ''), src: src };
+    const row = { mat: key, n: qty, unit: storeUnit, left: left, why: clean(it.why || ''), src: src };
+    if (conv.converted) {
+      row.origN = rawWant;
+      row.origUnit = reqUnit;
+    }
     taken.push(row);
     if (src === 'cmd') {
-      _groupCmdTakenBuf.push({ mat: key, n: qty, unit: unit, ts: Date.now() });
+      _groupCmdTakenBuf.push({ mat: key, n: qty, unit: storeUnit, ts: Date.now() });
     }
   });
 
   if (taken.length) {
     if (src === 'cmd') {
       const summary = taken.map(function (t) {
-        return t.mat + ' -' + fmtQty(t.n) + t.unit + '（余 ' + fmtQty(t.left) + t.unit + '）';
-      }).join('、');
+        const convTag = t.origUnit ? ('（' + _groupFmtPrecise(t.origN) + t.origUnit + '）') : '';
+        return t.mat + ' -' + _groupFmtPrecise(t.n) + t.unit + convTag + '，余 ' + _groupFmtPrecise(t.left) + t.unit;
+      }).join('；');
       g.log = (g.log || []).concat([{
         ts: Date.now(),
         round: g.round,
@@ -154,6 +226,7 @@ function groupApplyTakeList(list, opt) {
  * 解析玩家输入文本里的仓库提取口令（方案 C）。
  * 支持格式：
  *   - 提取 精制安神线香与供灯蜡烛 500 公斤
+ *   - 提取10公斤精选热带香料与精油分发给领民
  *   - 从仓库提取 1,800 公斤 精制安神线香
  *   - 从集团仓库取出合金 2.5 万吨
  *   - 出库 营养液 300 立方米
@@ -165,7 +238,10 @@ function parseGroupTakeCommands(text) {
   const chunks = s.split(/[\r\n。！？；;!?\u3002]+/);
   const verbRe = /(?:从(?:集团)?仓库(?:里|中)?)?(?:提取|取出|出库|调取|领用)\s*(.+)$/;
   const explicitStoreRe = /从(?:集团)?仓库/;
-  const numFirstRe = /^([0-9][0-9,，]*(?:\.[0-9]+)?)\s*(亿|万|千)?\s*([^\d\s，,、。；;：:]{1,6}?)\s*(?:的)?\s*([^\d\s，,、。；;：:]{1,28})$/;
+  // 优先匹配已知单位（避免把紧贴在后面的物资名吃进 unit），其次兜底 1~3 字单位
+  const knownUnits = '毫克|公斤|千克|公吨|千吨|万吨|市斤|毫升|公升|立方米|立方|毫米|厘米|公里|千米|千瓦时|兆瓦时|吉瓦时|艾字节|mg|kg|lb|lbs|ton|tons|kt|ml|m3|m³|mm|cm|km|kwh|mwh|gwh|gb|tb|pb|eb|克|两|斤|磅|吨|升|方|米|度|台|套|具|名|人|辆|个|件|箱|袋|瓶|支|把|发|枚|组|份|g|t|l|m';
+  const numKnownUnitRe = new RegExp('^([0-9][0-9,，]*(?:\\.[0-9]+)?)\\s*(亿|万|千)?\\s*(' + knownUnits + ')\\s*(?:的)?\\s*([^\\d\\s，,、。；;：:]{1,28})$', 'i');
+  const numFirstRe = /^([0-9][0-9,，]*(?:\.[0-9]+)?)\s*(亿|万|千)?\s*([^\d\s，,、。；;：:]{1,4}?)\s+(?:的)?\s*([^\d\s，,、。；;：:]{1,28})$/;
   const matFirstRe = /^([^\d\s，,、。；;：:]{1,28}?)\s*(?:×|x|X|\*)?\s*([0-9][0-9,，]*(?:\.[0-9]+)?)\s*(亿|万|千)?\s*([^\d\s，,、。；;：:]{0,8})$/;
 
   chunks.forEach(function (chunk) {
@@ -180,17 +256,24 @@ function parseGroupTakeCommands(text) {
       let mat = '';
       let n = 0;
       let unit = '';
-      const m1 = numFirstRe.exec(seg);
-      if (m1) {
-        n = _groupParseNum(m1[1], m1[2]);
-        unit = clean(m1[3] || '');
-        mat = clean(m1[4] || '');
+      const m0 = numKnownUnitRe.exec(seg);
+      if (m0) {
+        n = _groupParseNum(m0[1], m0[2]);
+        unit = clean(m0[3] || '');
+        mat = clean(m0[4] || '');
       } else {
-        const m2 = matFirstRe.exec(seg);
-        if (m2) {
-          mat = clean(m2[1] || '');
-          n = _groupParseNum(m2[2], m2[3]);
-          unit = clean(m2[4] || '');
+        const m1 = numFirstRe.exec(seg);
+        if (m1) {
+          n = _groupParseNum(m1[1], m1[2]);
+          unit = clean(m1[3] || '');
+          mat = clean(m1[4] || '');
+        } else {
+          const m2 = matFirstRe.exec(seg);
+          if (m2) {
+            mat = clean(m2[1] || '');
+            n = _groupParseNum(m2[2], m2[3]);
+            unit = clean(m2[4] || '');
+          }
         }
       }
       if (mat && n > 0) out.push({ mat: mat, n: n, unit: unit, explicit: explicit });
@@ -225,7 +308,8 @@ function groupHandleUserText(text, msgId) {
   const res = groupApplyTakeList(cmds, { source: 'cmd', clampToStock: false });
   if (res.taken.length) {
     const msg = res.taken.map(function (t) {
-      return t.mat + ' -' + fmtQty(t.n) + t.unit + '（余 ' + fmtQty(t.left) + t.unit + '）';
+      const convTag = t.origUnit ? ('（' + _groupFmtPrecise(t.origN) + t.origUnit + '）') : '';
+      return t.mat + ' -' + _groupFmtPrecise(t.n) + t.unit + convTag + '（余 ' + _groupFmtPrecise(t.left) + t.unit + '）';
     }).join('；');
     try { toastr.success('仓库已提取：' + msg); } catch (e) {}
   }
@@ -290,7 +374,7 @@ parseGroupPlan = function (src) {
   });
   plan.take = take;
   return plan;
-}
+};
 
 /* ---------- 包装 groupSystemTextRaw & groupCtxText ---------- */
 const _origGroupSystemTextRaw = groupSystemTextRaw;
@@ -299,10 +383,10 @@ groupSystemTextRaw = function () {
     '',
     '【补充规矩：剧情天数 days 与仓库提取 take】',
     '9. days（数字，默认 1）：判定本回合剧情实际经过的天数，支持小数（原地简短对话/未过昼夜写 0，过了半天写 0.5，过了一昼夜写 1，跳过七天写 7，上限 365）。引擎会自动用「日产能 × days」计算产出，不要替引擎乘天数。',
-    '10. take（数组，默认 []）：本回合剧情中玩家或下属明确从「集团仓库」提取、消耗、调拨出去的物资，每项 {"mat": "仓库已有物资名", "n": 数量, "why": "20字内原因"}。若上下文【本回合已通过指令扣库】已列出某笔物资，严禁在 take 中重复上报！',
-    '· 完整示例：{"days": 1, "halt": [], "mult": {}, "produce": [], "learn": [], "take": [{"mat": "精制安神线香与供灯蜡烛", "n": 500, "why": "取出分发香客"}], "notes": "经过1天，取出500公斤线香"}',
+    '10. take（数组，默认 []）：本回合剧情中玩家或下属明确从「集团仓库」提取、消耗、调拨出去的物资，每项 {"mat": "仓库已有物资名", "n": 数量, "unit": "单位", "why": "20字内原因"}（填了 unit 引擎会自动换算为仓库单位）。若上下文【本回合已通过指令扣库】已列出某笔物资，严禁在 take 中重复上报！',
+    '· 完整示例：{"days": 1, "halt": [], "mult": {}, "produce": [], "learn": [], "take": [{"mat": "精制安神线香与供灯蜡烛", "n": 500, "unit": "公斤", "why": "取出分发香客"}], "notes": "经过1天，取出500公斤线香"}',
   ].join('\n');
-}
+};
 
 const _origGroupCtxText = groupCtxText;
 groupCtxText = function () {
@@ -312,12 +396,12 @@ groupCtxText = function () {
   if (_groupCmdTakenBuf.length) {
     const lines = ['', '【本回合已通过指令扣库（严禁在 take 中重复上报）】'];
     _groupCmdTakenBuf.forEach(function (b) {
-      lines.push('- ' + b.mat + ' -' + fmtQty(b.n) + (b.unit || ''));
+      lines.push('- ' + b.mat + ' -' + _groupFmtPrecise(b.n) + (b.unit || ''));
     });
     txt += '\n' + lines.join('\n');
   }
   return txt;
-}
+};
 
 /* ---------- 包装 groupTurn：按 days 缩放日产能 + 执行 take 兜底扣库 ---------- */
 const _origGroupTurn = groupTurn;
@@ -337,7 +421,10 @@ groupTurn = function (opt) {
     _groupCmdTakenBuf = [];
     if (takeRes0.taken.length) {
       const g1 = readGroup();
-      const takeTxt = takeRes0.taken.map(function (t) { return t.mat + ' -' + fmtQty(t.n) + t.unit; }).join('、');
+      const takeTxt = takeRes0.taken.map(function (t) {
+        const convTag = t.origUnit ? ('（' + _groupFmtPrecise(t.origN) + t.origUnit + '）') : '';
+        return t.mat + ' -' + _groupFmtPrecise(t.n) + t.unit + convTag;
+      }).join('、');
       g1.log = (g1.log || []).concat([{
         ts: Date.now(), round: g1.round, days: 0, cash: 0, added: [], rows: [], capped: [],
         taken: takeRes0.taken,
@@ -385,7 +472,10 @@ groupTurn = function (opt) {
   const extraNotes = [];
   if (plan.hasDays && days !== 1) extraNotes.push('剧情经过 ' + days + ' 天');
   if (takeRes.taken.length) {
-    extraNotes.push('出库：' + takeRes.taken.map(function (t) { return t.mat + ' -' + fmtQty(t.n) + t.unit; }).join('、'));
+    extraNotes.push('出库：' + takeRes.taken.map(function (t) {
+      const convTag = t.origUnit ? ('（' + _groupFmtPrecise(t.origN) + t.origUnit + '）') : '';
+      return t.mat + ' -' + _groupFmtPrecise(t.n) + t.unit + convTag;
+    }).join('、'));
   }
   if (extraNotes.length) {
     const g2 = readGroup();
@@ -400,7 +490,7 @@ groupTurn = function (opt) {
   res.days = days;
   res.taken = takeRes.taken;
   return res;
-}
+};
 
 /* ---------- 挂接 MESSAGE_SENT：玩家发消息时即时解析「提取 XXX XX公斤」 ---------- */
 try {
