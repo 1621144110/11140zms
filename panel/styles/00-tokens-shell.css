@@ -413,6 +413,20 @@ select option:disabled{color:var(--ink3)}
 #wb-pick .wb-row .wb-t, #mq-wb-pick .wb-row .wb-t, #cwb-pick .wb-row .wb-t{flex:1 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 #wb-pick .wb-row.on, #mq-wb-pick .wb-row.on, #cwb-pick .wb-row.on{color:var(--acc); border-color:rgba(var(--acc-rgb),.42); background:rgba(var(--acc-rgb),.10)}
 #wb-pick .wb-row.on .wb-n, #mq-wb-pick .wb-row.on .wb-n, #cwb-pick .wb-row.on .wb-n{color:var(--acc)}
+#wb-pick .wb-row.is-core{
+  border-color:rgba(var(--acc-rgb),.46);
+  background:linear-gradient(90deg, rgba(var(--acc-rgb),.12), rgba(var(--ctl-bg-rgb, var(--sunk-rgb)),.65) 55%);
+}
+#wb-pick .wb-row.is-core.on{
+  border-color:rgba(var(--acc-rgb),.72);
+  background:linear-gradient(90deg, rgba(var(--acc-rgb),.20), rgba(var(--acc-rgb),.10) 60%);
+}
+.chip.wb-core{
+  height:20px; padding:0 7px; flex:0 0 auto;
+  font-family:var(--font-mono); font-size:10px; font-weight:800; letter-spacing:.09em; text-transform:uppercase;
+  color:var(--on-acc); background:var(--acc); border-color:var(--acc);
+  box-shadow:0 0 0 1px rgba(var(--acc-rgb),.32), 0 2px 8px -2px rgba(var(--acc-rgb),.55);
+}
 
 /* 数量步进器 */
 .qty{

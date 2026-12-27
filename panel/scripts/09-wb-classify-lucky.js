@@ -7,6 +7,15 @@
    多选的含义是**合成一个库**：勾中的书全部载入，单位合并成一个索引。
    顺序有意义——同名单位以先勾的书为准，所以勾中的行上带序号。 */
 var WBP_PICK = [];
+var WBP_REC_RE = /【单位数据库】/;
+var WBP_CORE_RE = /【单位数据库】\s*核心/;
+
+function wbpRank(name){
+  var s = String(name || '');
+  if(WBP_CORE_RE.test(s)) return 2;
+  if(WBP_REC_RE.test(s)) return 1;
+  return 0;
+}
 
 function wbpSelected(){
   var out = [];
@@ -42,14 +51,30 @@ function fillWbPick(notice){
     return;
   }
 
-  box.innerHTML = glob.map(function(n){
+  /* 排序优先级：【单位数据库】核心置顶 → 其余含【单位数据库】的推荐书 → 其他全局世界书（同级保原序） */
+  var ordered = glob.map(function(n, idx){
+    return { name: n, idx: idx, rank: wbpRank(n) };
+  }).sort(function(a, b){
+    if(a.rank !== b.rank) return b.rank - a.rank;
+    return a.idx - b.idx;
+  });
+
+  box.innerHTML = ordered.map(function(item){
+    var n = item.name;
     var at = WBP_PICK.indexOf(n);
     var on = at >= 0;
+    var isCore = item.rank >= 2;
+    var isRec = item.rank >= 1;
     var hint = on ? '已勾选第 ' + (at + 1) + ' 本，点一下取消' : '点一下勾上';
-    return '<button class="chip wb-row' + (on ? ' on' : '') + '" type="button" data-wb="' + esc(n) + '"'
+    if(isCore) hint += '（核心单位数据库）';
+    else if(isRec) hint += '（推荐单位数据库）';
+    return '<button class="chip wb-row' + (on ? ' on' : '') + (isCore ? ' is-core' : '') + '" type="button" data-wb="' + esc(n) + '"'
       + ' aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(hint) + '">'
       + '<span class="wb-n">' + (on ? (at + 1) : '·') + '</span>'
-      + '<span class="wb-t">' + esc(n) + '</span></button>';
+      + '<span class="wb-t">' + esc(n) + '</span>'
+      + (isCore ? '<span class="chip wb-core">CORE</span>' : '')
+      + (isRec ? '<span class="chip acc" style="flex:0 0 auto">推荐</span>' : '')
+      + '</button>';
   }).join('');
 
   if(cnt) cnt.textContent = '已选 ' + WBP_PICK.length + ' 本';
