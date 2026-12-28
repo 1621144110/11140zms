@@ -23,6 +23,57 @@
         </div>
       </div>
 
+      <div class="wcard" id="vision-card">
+        <div class="wcard-hd">
+          <h3>本轮参考图发送</h3>
+          <span class="sp"></span>
+          <span class="chip" id="vis-state">已启用</span>
+        </div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <label class="chip" style="cursor:pointer">
+            <input type="checkbox" id="vis-on" aria-label="启用本轮提及自动带图" style="margin:0 4px 0 0">
+            启用自动带图
+          </label>
+          <label class="chip" style="cursor:pointer">
+            <input type="checkbox" id="vis-bar" aria-label="在输入框上方显示参考图控制条" style="margin:0 4px 0 0">
+            输入框上方控制条
+          </label>
+          <label class="chip" style="cursor:pointer">
+            <input type="checkbox" id="vis-notify" aria-label="附带参考图后弹窗提示" style="margin:0 4px 0 0">
+            发图弹窗提示
+          </label>
+          <select class="inp" id="vis-max" style="max-width:110px" aria-label="每轮最多附带张数">
+            <option value="1">最多 1 张</option>
+            <option value="2">最多 2 张</option>
+            <option value="3">最多 3 张</option>
+            <option value="4">最多 4 张</option>
+            <option value="5">最多 5 张</option>
+            <option value="6">最多 6 张</option>
+            <option value="8">最多 8 张</option>
+          </select>
+          <select class="inp" id="vis-side" style="max-width:115px" aria-label="图片压缩最长边">
+            <option value="512">压缩 512px</option>
+            <option value="768">压缩 768px</option>
+            <option value="1024">压缩 1024px</option>
+            <option value="1280">压缩 1280px</option>
+          </select>
+        </div>
+        <div class="row" style="gap:6px;margin-bottom:8px">
+          <button type="button" class="btn mini" data-vis-act="refresh">刷新当前输入</button>
+          <button type="button" class="btn mini pri" data-vis-act="all-on">全选发送</button>
+          <button type="button" class="btn mini" data-vis-act="all-off">本轮全不发</button>
+        </div>
+        <div id="vis-list"></div>
+        <div id="vis-blocked-wrap" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--bd,rgba(128,128,128,.2))">
+          <div class="row" style="align-items:center;margin-bottom:4px">
+            <span class="dim" style="font-size:11.5px">永久屏蔽名单（不再自动带图）</span>
+            <span class="sp"></span>
+            <button type="button" class="btn mini dang" data-vis-act="clear-blocked">清空屏蔽</button>
+          </div>
+          <div id="vis-blocked"></div>
+        </div>
+      </div>
+
       <div class="wcard">
         <div class="wcard-hd">
           <h3>副模型接口</h3>

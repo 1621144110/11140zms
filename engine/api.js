@@ -269,6 +269,17 @@
       prompt: function () { return { system: mergedSystemText(readMarket()), user: mergedContextText(aiCfg()) }; },
       group: function () { return { system: groupSystemText(), ctx: groupCtxText() }; },
     },
+    // 本轮提及自动带图：总开关、逐张发送/跳过控制与永久屏蔽名单
+    vision: {
+      state: function () { return typeof visionGetState === 'function' ? visionGetState() : null; },
+      setCfg: function (patch) { return typeof visionWriteCfg === 'function' ? visionWriteCfg(patch) : null; },
+      toggle: function (url, on) { return typeof visionToggleItem === 'function' ? visionToggleItem(url, on) : null; },
+      setAll: function (on) { return typeof visionSetAll === 'function' ? visionSetAll(on) : null; },
+      block: function (name) { return typeof visionBlockName === 'function' ? visionBlockName(name) : null; },
+      unblock: function (name) { return typeof visionUnblockName === 'function' ? visionUnblockName(name) : null; },
+      clearBlocked: function () { return typeof visionClearBlocked === 'function' ? visionClearBlocked() : null; },
+      refresh: function (txt) { return typeof visionRefreshDraft === 'function' ? visionRefreshDraft(txt) : null; },
+    },
   };
   /* 编制变动后同步悬浮球上的徽标。放在这里而不是面板里，
      是因为脚本按钮、楼层形态、悬浮窗都走同一批入口。 */

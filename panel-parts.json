@@ -50,6 +50,7 @@
     "panel/scripts/08-battle.js",
     "panel/scripts/09-wb-classify-lucky.js",
     "panel/scripts/10-ai-sync-checkpoints.js",
+    "panel/scripts/10b-vision-ui.js",
     "panel/scripts/11-gaia.js",
     "panel/scripts/12-augment-cwb.js",
     "panel/scripts/13-gun.js",
