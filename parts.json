@@ -54,6 +54,7 @@
     "core/turn-runner.js",
     "shell/floating-window.js",
     "shell/prompt-injection.js",
+    "shell/vision-inject.js",
     "catalog/worldbook.js",
     "core/ledger.js",
     "core/settings.js"
