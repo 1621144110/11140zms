@@ -294,6 +294,7 @@
       unblock: function (name) { return typeof visionUnblockName === 'function' ? visionUnblockName(name) : null; },
       clearBlocked: function () { return typeof visionClearBlocked === 'function' ? visionClearBlocked() : null; },
       refresh: function (txt) { return typeof visionRefreshDraft === 'function' ? visionRefreshDraft(txt) : null; },
+      onChange: function (fn) { return typeof visionSubscribe === 'function' ? visionSubscribe(fn) : function () {}; },
     },
   };
   /* 编制变动后同步悬浮球上的徽标。放在这里而不是面板里，

@@ -30,8 +30,23 @@ const VISION_BAR_STYLE_ID = 'zb-vision-bar-style';
 const _visionCache = new Map();               // url -> dataUrl
 const _visionInflight = new Map();            // url -> Promise<string>
 const _visionOverrides = Object.create(null); // url -> boolean (自动识别逐张覆写)
+let _visionLastPromptSig = '';                // 最近一轮用户消息签名（用于重Roll/Swipe保持跳过状态）
+let _visionLastOverrides = Object.create(null);
+const _visionListeners = new Set();           // 面板订阅者，用于输入框/控制条联动实时刷新
 let _visionQueue = [];                        // [{ url, name, skin, pinned }]
 let _visionQueueHydrated = false;
+
+function visionSubscribe(fn) {
+  if (typeof fn !== 'function') return function () {};
+  _visionListeners.add(fn);
+  return function () { _visionListeners.delete(fn); };
+}
+
+function _visionNotifyListeners() {
+  _visionListeners.forEach(function (fn) {
+    try { fn(); } catch (e) {}
+  });
+}
 const _visionLastState = {
   source: 'idle',      // 'draft' | 'sent' | 'idle'
   text: '',
@@ -757,8 +772,17 @@ async function visionInjectPromptReady(eventData, fetcher) {
 
   const userMsg = chat[lastUserIdx];
   const userText = _visionMsgText(userMsg.content);
+  const promptSig = String(lastUserIdx) + ':' + userText;
+  // 若为同一楼层的重新生成 / Swipe 且当前未重新手动覆写，沿用该轮的跳过覆写
+  if (promptSig === _visionLastPromptSig && Object.keys(_visionOverrides).length === 0) {
+    Object.keys(_visionLastOverrides).forEach(function (k) {
+      _visionOverrides[k] = _visionLastOverrides[k];
+    });
+  }
   const picks = visionFindMentionedImages(userText, cfg.maxImages);
-  // 本轮消费后：清空单轮覆写，并清掉手动队列里未常驻锁定的项
+  // 留存本轮覆写快照供同楼重Roll复用，再清空当前单轮覆写并清掉未常驻队列项
+  _visionLastPromptSig = promptSig;
+  _visionLastOverrides = Object.assign(Object.create(null), _visionOverrides);
   _visionClearOverrides();
   _visionQueue = _visionQueue.filter(function (q) { return !!q.pinned; });
 
@@ -909,11 +933,12 @@ function _visionEnsureBar() {
 
 function _visionRenderBar() {
   const bar = _visionEnsureBar();
-  if (!bar) return;
+  if (!bar) { _visionNotifyListeners(); return; }
   const st = visionGetState();
   const cfg = st.cfg;
   if (!cfg.showBar) {
     bar.classList.add('zb-vis-hidden');
+    _visionNotifyListeners();
     return;
   }
   bar.classList.remove('zb-vis-hidden');
@@ -987,6 +1012,7 @@ function _visionRenderBar() {
   }
 
   bar.innerHTML = html.join('');
+  _visionNotifyListeners();
 }
 
 /* ---------- 挂接酒馆事件：输入框实时预览 + MESSAGE_SENT 预热 + CHAT_COMPLETION_PROMPT_READY 注入 ---------- */
@@ -1073,6 +1099,7 @@ function visionMount() {
   _visionDisposeFn = function () {
     if (_disposed) return;
     _disposed = true;
+    _visionListeners.clear();
     for (let i = 0; i < _initTimers.length; i += 1) {
       try { clearTimeout(_initTimers[i]); } catch (e) {}
     }
@@ -1135,6 +1162,8 @@ function visionMount() {
     const onChatChanged = function () {
       if (_disposed) return;
       _visionClearOverrides();
+      _visionLastPromptSig = '';
+      _visionLastOverrides = Object.create(null);
       _visionLastState.lastSent = [];
       _visionLastState.items = [];
       _visionLastState.source = 'idle';

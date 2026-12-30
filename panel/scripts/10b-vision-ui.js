@@ -4,6 +4,8 @@
 (function () {
   var _pickerScope = 'roster'; // 'roster' | 'all'
   var _pickerQuery = '';
+  var _rendering = false;
+  var _unsubVision = null;
 
   function visApi() {
     try { return (typeof ZB !== 'undefined' && ZB && ZB.vision) ? ZB.vision : null; } catch (e) { return null; }
@@ -284,6 +286,22 @@
       }
       renderVisionCard();
     });
+
+    var api0 = visApi();
+    if (api0 && typeof api0.onChange === 'function' && !_unsubVision) {
+      _unsubVision = api0.onChange(function () {
+        if (_rendering) return;
+        _rendering = true;
+        try { renderVisionCard(); } catch (e) {}
+        _rendering = false;
+      });
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('unload', function () {
+          try { if (_unsubVision) _unsubVision(); } catch (e) {}
+          _unsubVision = null;
+        });
+      }
+    }
   }
 
   // 挂接模型同步页刷新（aiFill）与初始化
