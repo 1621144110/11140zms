@@ -650,16 +650,27 @@ if (typeof briefStorePart === 'function') {
     const rows = [];
     const stocked = {};
     let total = 0;
+    let pricedCount = 0;
+    let pendingPriceCount = 0;
     keys.forEach(function (k) {
       const s = g.store[k];
       const n = Number(s && s.n) || 0;
       if (!(n > 0)) return;
       stocked[k] = true;
-      const price = groupMatPrice(k, s);
+      const ch = (g && g.sale && g.sale[k]) || null;
+      const isPendingRealPrice = !!(ch && ch.ratio > 0 && isRealFirm(ch.firm)
+        && !(g.realPrice && g.realPrice[k] && g.realPrice[k].unitPrice > 0));
+      const price = isPendingRealPrice ? 0 : groupMatPrice(k, s);
       const unit = (s && s.u) || '';
-      total += n * price;
+      if (isPendingRealPrice) {
+        pendingPriceCount += 1;
+      } else {
+        pricedCount += 1;
+        total += n * price;
+      }
       rows.push({
         name: k, n: n, unit: unit, price: price, value: n * price,
+        pendingRealPrice: isPendingRealPrice,
         saleTag: saleTagOf(k, unit),
       });
     });
@@ -670,14 +681,23 @@ if (typeof briefStorePart === 'function') {
       if (tag) zeroSales.push(k + '（' + tag.replace(/^分销：/, '') + '）');
     });
     if (!rows.length && !zeroSales.length) return [];
-    rows.sort(function (a, b) { return b.value - a.value; });
-    const out = [rows.length
-      ? ('【集团仓库】' + rows.length + ' 种物资，估值约 ' + fmtMoney(Math.round(total)) + ' CR。')
-      : '【集团仓库】当前无结余库存。'];
+    rows.sort(function (a, b) { return (b.value - a.value) || (b.n - a.n); });
+    let header = '【集团仓库】当前无结余库存。';
+    if (rows.length) {
+      if (pendingPriceCount === 0) {
+        header = '【集团仓库】' + rows.length + ' 种物资，估值约 ' + fmtMoney(Math.round(total)) + ' CR。';
+      } else if (pricedCount === 0) {
+        header = '【集团仓库】' + rows.length + ' 种物资（待评估单价）。';
+      } else {
+        header = '【集团仓库】' + rows.length + ' 种物资，已估价部分约 ' + fmtMoney(Math.round(total)) + ' CR（另有 ' + pendingPriceCount + ' 种待评估单价）。';
+      }
+    }
+    const out = [header];
     rows.slice(0, 120).forEach(function (r) {
-      out.push('- ' + r.name + ' ' + fmtQty(r.n) + (r.unit ? ' ' + r.unit : '')
-        + '（单价 ' + fmtMoney(r.price) + '，估值 ' + fmtMoney(Math.round(r.value))
-        + (r.saleTag ? '，' + r.saleTag : '') + '）');
+      const inner = r.pendingRealPrice
+        ? (r.saleTag || '待评估单价')
+        : ('单价 ' + fmtMoney(r.price) + '，估值 ' + fmtMoney(Math.round(r.value)) + (r.saleTag ? '，' + r.saleTag : ''));
+      out.push('- ' + r.name + ' ' + fmtQty(r.n) + (r.unit ? ' ' + r.unit : '') + '（' + inner + '）');
     });
     if (rows.length > 120) out.push('- ……另有 ' + (rows.length - 120) + ' 种');
     if (zeroSales.length) {
