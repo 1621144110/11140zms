@@ -681,6 +681,15 @@ function _visionRenderBar() {
 }
 
 /* ---------- 挂接酒馆事件：输入框实时预览 + MESSAGE_SENT 预热 + CHAT_COMPLETION_PROMPT_READY 注入 ---------- */
+let _visionDisposeFn = null;
+let _visionMountFn = null;
+function visionDispose() {
+  try { if (typeof _visionDisposeFn === 'function') _visionDisposeFn(); } catch (e) {}
+}
+function visionMount() {
+  try { if (typeof _visionMountFn === 'function') _visionMountFn(); } catch (e) {}
+}
+
 (function () {
   function getStCtx() {
     try {
@@ -692,26 +701,89 @@ function _visionRenderBar() {
   }
 
   let _draftTimer = null;
+  let _initTimers = [];
+  let _boundTa = null;
+  let _boundOnInput = null;
+  let _evRemovers = [];
+  let _disposed = false;
+
+  function unbindTextarea() {
+    if (_draftTimer) { clearTimeout(_draftTimer); _draftTimer = null; }
+    if (_boundTa && _boundOnInput) {
+      try { _boundTa.removeEventListener('input', _boundOnInput); } catch (e) {}
+      try { _boundTa.removeEventListener('change', _boundOnInput); } catch (e) {}
+      try { _boundTa.removeEventListener('focus', _boundOnInput); } catch (e) {}
+      try { delete _boundTa.__zbVisionBound; } catch (e) { try { _boundTa.__zbVisionBound = false; } catch (e2) {} }
+    }
+    _boundTa = null;
+    _boundOnInput = null;
+  }
+
   function bindTextarea() {
+    if (_disposed) return;
     try {
       const doc = typeof stDoc === 'function' ? stDoc() : (typeof document !== 'undefined' ? document : null);
       if (!doc) return;
       const ta = doc.getElementById('send_textarea');
-      if (!ta || ta.__zbVisionBound) return;
+      if (!ta) return;
+      if (_boundTa === ta && ta.__zbVisionBound) return;
+      if (_boundTa && _boundTa !== ta) unbindTextarea();
       ta.__zbVisionBound = true;
       const onInput = function () {
+        if (_disposed) return;
         if (_draftTimer) clearTimeout(_draftTimer);
         _draftTimer = setTimeout(function () {
           _draftTimer = null;
-          visionRefreshDraft(ta.value);
+          if (!_disposed) visionRefreshDraft(ta.value);
         }, 180);
       };
+      _boundTa = ta;
+      _boundOnInput = onInput;
       ta.addEventListener('input', onInput);
       ta.addEventListener('change', onInput);
       ta.addEventListener('focus', onInput);
       _visionRenderBar();
     } catch (e) {}
   }
+
+  function registerEvent(evSource, name, fn) {
+    if (evSource && typeof evSource.on === 'function') {
+      evSource.on(name, fn);
+      _evRemovers.push(function () {
+        try {
+          if (typeof evSource.removeListener === 'function') evSource.removeListener(name, fn);
+          else if (typeof evSource.off === 'function') evSource.off(name, fn);
+        } catch (e) {}
+      });
+      return true;
+    }
+    return false;
+  }
+
+  _visionDisposeFn = function () {
+    if (_disposed) return;
+    _disposed = true;
+    for (let i = 0; i < _initTimers.length; i += 1) {
+      try { clearTimeout(_initTimers[i]); } catch (e) {}
+    }
+    _initTimers = [];
+    unbindTextarea();
+    while (_evRemovers.length) {
+      const fn = _evRemovers.pop();
+      try { fn(); } catch (e) {}
+    }
+    try {
+      const doc = typeof stDoc === 'function' ? stDoc() : (typeof document !== 'undefined' ? document : null);
+      if (doc) {
+        const bar = doc.getElementById(VISION_BAR_ID);
+        if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+        const stEl = doc.getElementById(VISION_BAR_STYLE_ID);
+        if (stEl && stEl.parentNode) stEl.parentNode.removeChild(stEl);
+        const ta = doc.getElementById('send_textarea');
+        if (ta) { try { delete ta.__zbVisionBound; } catch (e) { ta.__zbVisionBound = false; } }
+      }
+    } catch (e) {}
+  };
 
   try {
     const ctx = getStCtx();
@@ -721,18 +793,18 @@ function _visionRenderBar() {
     const EV_CHAT = evTypes.CHAT_CHANGED || 'chat_id_changed';
 
     const onReady = async function (eventData) {
+      if (_disposed) return;
       try { await visionInjectPromptReady(eventData); } catch (e) {
         if (typeof swallow === 'function') swallow('noisy', '本轮参考图注入', e);
       }
     };
 
-    if (ctx && ctx.eventSource && typeof ctx.eventSource.on === 'function') {
-      ctx.eventSource.on(EV_READY, onReady);
-    } else if (typeof eventOn === 'function') {
+    if (!registerEvent(ctx && ctx.eventSource, EV_READY, onReady) && typeof eventOn === 'function') {
       eventOn(EV_READY, onReady);
     }
 
     const onSent = function () {
+      if (_disposed) return;
       try {
         const cfg = visionReadCfg();
         if (!cfg.enabled) return;
@@ -749,6 +821,7 @@ function _visionRenderBar() {
     };
 
     const onChatChanged = function () {
+      if (_disposed) return;
       _visionClearOverrides();
       _visionLastState.lastSent = [];
       _visionLastState.items = [];
@@ -760,21 +833,24 @@ function _visionRenderBar() {
     if (typeof eventOn === 'function') {
       eventOn(EV_SENT, onSent);
       eventOn(EV_CHAT, onChatChanged);
-    } else if (ctx && ctx.eventSource && typeof ctx.eventSource.on === 'function') {
-      ctx.eventSource.on(EV_SENT, onSent);
-      ctx.eventSource.on(EV_CHAT, onChatChanged);
+    } else if (ctx && ctx.eventSource) {
+      registerEvent(ctx.eventSource, EV_SENT, onSent);
+      registerEvent(ctx.eventSource, EV_CHAT, onChatChanged);
     }
 
     if (typeof wiredEvents !== 'undefined' && Array.isArray(wiredEvents)) {
       wiredEvents.push(String(EV_READY));
     }
 
-    // 延迟挂接输入框控制条（兼容酒馆异步渲染）
-    bindTextarea();
-    if (typeof setTimeout === 'function') {
-      setTimeout(bindTextarea, 800);
-      setTimeout(bindTextarea, 2500);
-    }
+    // 由 lifecycle-boot 在完成旧版本热卸载后调用 visionMount() 挂载控制条
+    _visionMountFn = function () {
+      if (_disposed) return;
+      bindTextarea();
+      if (typeof setTimeout === 'function') {
+        _initTimers.push(setTimeout(bindTextarea, 800));
+        _initTimers.push(setTimeout(bindTextarea, 2500));
+      }
+    };
   } catch (e) {
     console.warn('[招募书助手] 参考图视觉注入事件注册失败：', e);
   }
