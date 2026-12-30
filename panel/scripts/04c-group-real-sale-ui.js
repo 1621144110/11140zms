@@ -1,5 +1,6 @@
 /* ====================== 面板扩展：仓库向现实世界分销 UI ======================
-   1. 重写 openGroupSale：无上市公司也可直接选择「现实世界分销」，支持调整固定换算汇率（预设 1:1）；
+   1. 重写 openGroupSale：无上市公司也可直接选择「现实世界分销」，支持调整固定换算汇率（预设 1:1），
+      展示当前已评估现实单价并支持一键清除以触发副模型重新评估；
    2. 包装 renderGroup：将卡片上的 __REAL__ 徽标美化为「现实分销」，并在生产日志展示现实分销明细。 */
 
 (function () {
@@ -14,12 +15,15 @@
     var cur = s && s.sale ? s.sale : null;
     var realId = g.realFirmId || REAL_ID;
     var curRate = Number(g.realRate) > 0 ? Number(g.realRate) : 1;
+    var assessed = (g.realPrice && g.realPrice[mat]) || (cur && cur.realPrice) || null;
+    var unitLbl = (s && s.unit) || '单位';
+    var clearPriceFlag = false;
 
     $('sh-name').textContent = mat;
     if ($('sh-form')) $('sh-form').textContent = cur ? (cur.real ? '向现实分销中' : '分销中') : '未挂渠道';
 
     var realSel = (cur ? !!cur.real : !firms.length) ? ' selected' : '';
-    var firmHtml = '<option value="' + esc(realId) + '"' + realSel + '>现实世界分销（副模型结算 · 按固定比例换算 CR）</option>'
+    var firmHtml = '<option value="' + esc(realId) + '"' + realSel + '>现实世界分销（副模型评估单价 · 按固定比例换算 CR）</option>'
       + firms.map(function (f) {
         var sel = (cur && !cur.real && cur.firm === f.name) ? ' selected' : '';
         return '<option value="' + esc(f.name) + '"' + sel + '>' + esc(f.name)
@@ -27,7 +31,13 @@
       }).join('');
 
     var ratio = cur ? Math.round(cur.ratio * 100) : 100;
-    var basePriceStr = fmt(groupMatPriceSafe(mat)) + ' CR/' + esc((s && s.unit) || '单位');
+    var basePriceStr = fmt(groupMatPriceSafe(mat)) + ' CR/' + esc(unitLbl);
+    var assessedHtml = assessed
+      ? ('已评估现实单价：<b>' + fmt(assessed.unitPrice) + ' ' + esc(assessed.currency || '现实货币') + '/' + esc(unitLbl) + '</b>'
+          + (assessed.note ? ('（' + esc(assessed.note) + '）') : '')
+          + ' <button class="btn" id="gs-reassess" style="padding:1px 7px;font-size:11px;margin-left:4px" title="清除已存单价，下回合由副模型重新评估">重评</button>')
+      : '尚未评估现实单价，挂上后下回合将由副模型评估一次并自动落盘。';
+
     $('sh-body').innerHTML =
       '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'
         + '<select class="inp" id="gs-firm" style="flex:1;min-width:170px" aria-label="分销渠道">' + firmHtml + '</select>'
@@ -39,22 +49,31 @@
         + '<input class="inp" id="gs-rate" type="number" min="0.0001" step="any" value="' + curRate + '" aria-label="现实换算CR比例" style="width:100px">'
         + '<span class="dim" style="font-size:11px">CR（预设 1:1）</span>'
       + '</div>'
-      + '<div class="note" id="gs-note" style="margin-top:8px"></div>';
+      + '<div id="gs-price-row" class="note" style="margin-top:6px">' + assessedHtml + '</div>'
+      + '<div class="note" id="gs-note" style="margin-top:6px"></div>';
 
     $('sh-act').innerHTML = '<button class="btn pri" id="gs-ok">挂上去卖</button>'
       + (cur ? '<button class="btn" id="gs-off">撤下渠道</button>' : '')
       + '<button class="btn" id="gs-cancel">取消</button>';
     placeSheet(null);
 
+    if ($('gs-reassess')) {
+      $('gs-reassess').addEventListener('click', function () {
+        clearPriceFlag = true;
+        if ($('gs-price-row')) $('gs-price-row').textContent = '已标记重评：保存后下回合将由副模型重新评估现实单价。';
+      });
+    }
+
     function syncSaleMode() {
       var f = $('gs-firm') ? $('gs-firm').value : '';
       var isR = f === realId;
       if ($('gs-real-row')) $('gs-real-row').style.display = isR ? 'flex' : 'none';
+      if ($('gs-price-row')) $('gs-price-row').style.display = isR ? 'block' : 'none';
       if ($('gs-note')) {
         var rVal = Number($('gs-rate') ? $('gs-rate').value : curRate);
         if (!isFinite(rVal) || rVal <= 0) rVal = curRate;
         $('gs-note').textContent = isR
-          ? ('每回合新产部分向现实世界分销，由副模型按剧情结算现实收益后自动乘以「1:' + rVal + '」折算为 CR 入账；参考基价 ' + basePriceStr + '（未走副模型时按基价兜底）。')
+          ? ('每回合新产部分按此比例向现实世界分销；副模型评估一次现实单价后，后续每回合自动按「出货量 × 现实单价 × ' + rVal + '」折算为 CR 入账（参考基价 ' + basePriceStr + '）。')
           : ('当前收购单价：' + basePriceStr);
       }
     }
@@ -72,7 +91,9 @@
       var r = Number($('gs-ratio') ? $('gs-ratio').value : 100);
       if (!(r > 0)) { toast('比例要大于 0', 'err'); return; }
       var isR = f === realId;
-      var payload = isR ? { ratio: r, realRate: ($('gs-rate') ? $('gs-rate').value : curRate) } : r;
+      var payload = isR
+        ? { ratio: r, realRate: ($('gs-rate') ? $('gs-rate').value : curRate), clearPrice: clearPriceFlag }
+        : r;
       var res;
       try { res = ZB.group.setSale(mat, f, payload); }
       catch (e) { toast('设置失败：' + (e && e.message ? e.message : e), 'err'); return; }
@@ -91,6 +112,7 @@
       _origRenderGroup();
       var g = groupSafe();
       var rate = Number(g.realRate) > 0 ? Number(g.realRate) : 1;
+      var priceMap = g.realPrice || {};
 
       // 1) 替换建筑卡片和仓库卡片上的 __REAL__ 徽标
       ['grpbuildings', 'grpstore'].forEach(function (id) {
@@ -101,7 +123,13 @@
             ch.textContent = ch.textContent.replace('→' + REAL_ID, '→现实分销');
             ch.classList.remove('acc', 'red');
             ch.classList.add('vio');
-            ch.title = '每回合新产部分向现实世界分销（副模型结算，固定汇率 1:' + rate + ' CR）';
+            var card = ch.closest('.card');
+            var nmEl = card ? card.querySelector('.c-name') : null;
+            var nm = nmEl ? nmEl.textContent : '';
+            var rp = nm ? priceMap[nm] : null;
+            ch.title = rp
+              ? ('向现实世界分销 · 已评估单价 ' + fmt(rp.unitPrice) + ' ' + (rp.currency || '现实货币') + ' · 固定汇率 1:' + rate + ' CR')
+              : ('向现实世界分销 · 待副模型评估现实单价 · 固定汇率 1:' + rate + ' CR');
           }
         });
         box.querySelectorAll('[data-gsale]').forEach(function (btn) {
@@ -122,8 +150,9 @@
           soldRows.forEach(function (sr) {
             var sp = document.createElement('span');
             sp.className = 'chip vio';
-            sp.title = sr.realNote || ('向现实分销，汇率 1:' + (sr.realRate || 1) + ' CR');
             var rCur = sr.realCurrency || '现实货币';
+            var upTip = sr.unitPriceReal ? ('单价 ' + fmt(sr.unitPriceReal) + ' ' + rCur + '/' + (sr.unit || '单位') + ' · ') : '';
+            sp.title = upTip + (sr.realNote || ('向现实分销，汇率 1:' + (sr.realRate || 1) + ' CR'));
             var rTxt = sr.realGain != null ? (fmt(sr.realGain) + ' ' + rCur + ' → ') : '';
             sp.textContent = '现实分销 ' + sr.mat + ' ' + fmtQty(sr.n) + (sr.unit || '') + '：' + rTxt + '+' + fmt(sr.gain) + ' CR';
             row.appendChild(sp);
