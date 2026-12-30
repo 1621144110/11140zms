@@ -55,6 +55,7 @@
     "shell/floating-window.js",
     "shell/prompt-injection.js",
     "shell/vision-inject.js",
+    "shell/input-suggest.js",
     "catalog/worldbook.js",
     "core/ledger.js",
     "core/settings.js"

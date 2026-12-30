@@ -15,7 +15,9 @@ function _zbRemoveHostDom(W) {
     typeof FLOAT_ID !== 'undefined' ? FLOAT_ID : 'zb-term-float',
     typeof FLOAT_STYLE_ID !== 'undefined' ? FLOAT_STYLE_ID : 'zb-term-float-style',
     typeof VISION_BAR_ID !== 'undefined' ? VISION_BAR_ID : 'zb-vision-bar',
-    typeof VISION_STYLE_ID !== 'undefined' ? VISION_STYLE_ID : 'zb-vision-bar-style',
+    typeof VISION_BAR_STYLE_ID !== 'undefined' ? VISION_BAR_STYLE_ID : 'zb-vision-bar-style',
+    typeof INPUT_SUGGEST_ID !== 'undefined' ? INPUT_SUGGEST_ID : 'zb-input-suggest',
+    typeof INPUT_SUGGEST_STYLE_ID !== 'undefined' ? INPUT_SUGGEST_STYLE_ID : 'zb-input-suggest-style',
   ];
   let removedAny = false;
   for (let i = 0; i < ids.length; i += 1) {
@@ -29,8 +31,13 @@ function _zbRemoveHostDom(W) {
   }
   try {
     const ta = D.getElementById('send_textarea');
-    if (ta && ta.__zbVisionBound) {
-      try { delete ta.__zbVisionBound; } catch (e) { ta.__zbVisionBound = false; }
+    if (ta) {
+      if (ta.__zbVisionBound) {
+        try { delete ta.__zbVisionBound; } catch (e) { ta.__zbVisionBound = false; }
+      }
+      if (ta.__zbSuggestBound) {
+        try { delete ta.__zbSuggestBound; } catch (e) { ta.__zbSuggestBound = false; }
+      }
     }
   } catch (e) {}
   return removedAny;
@@ -42,6 +49,7 @@ function teardownSelf(reason) {
   try { if (typeof clearFabDockTimer === 'function') clearFabDockTimer(); } catch (e) {}
   try { if (typeof disposeAllScopes === 'function') disposeAllScopes(); } catch (e) {}
   try { if (typeof visionDispose === 'function') visionDispose(); } catch (e) {}
+  try { if (typeof inputSuggestDispose === 'function') inputSuggestDispose(); } catch (e) {}
   try {
     if (_zbResizeWin && _zbResizeHandler) {
       _zbResizeWin.removeEventListener('resize', _zbResizeHandler);
@@ -230,6 +238,7 @@ $(async () => {
   // 悬浮球先挂上：它不依赖世界书，索引没就绪也该能点开看诊断
   ensureFab(stWin()) || revealScriptButton();
   try { if (typeof visionMount === 'function') visionMount(); } catch (e) {}
+  try { if (typeof inputSuggestMount === 'function') inputSuggestMount(); } catch (e) {}
 
   // 热切换前如果悬浮窗正开着，自动用新版本面板原地重开，实现无感切版
   if (_zbHotSwapInfo.hotSwapped) {
