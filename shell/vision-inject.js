@@ -269,14 +269,34 @@ function visionPickUnitImage(u, userText) {
 
 function _visionOwnedSet() {
   const ownedSet = Object.create(null);
+  const mark = function (k) {
+    const nm = clean(k);
+    if (!nm) return;
+    ownedSet[nm] = 1;
+    if (typeof refitBaseName === 'function') {
+      const base = clean(refitBaseName(nm));
+      if (base) ownedSet[base] = 1;
+    } else if (nm.indexOf('〔') > 0) {
+      const stripped = clean(nm.replace(/〔[^〕]*〕/g, ''));
+      if (stripped) ownedSet[stripped] = 1;
+    }
+  };
   try {
     if (typeof readLedger === 'function') {
       const L = readLedger();
       const roster = (L && L.roster) || {};
       Object.keys(roster).forEach(function (k) {
-        if (!(Number(roster[k]) > 0)) return;
-        ownedSet[k] = 1;
-        if (typeof refitBaseName === 'function') ownedSet[refitBaseName(k)] = 1;
+        if (Number(roster[k]) > 0) mark(k);
+      });
+    }
+  } catch (e) {}
+  try {
+    if (typeof readGroup === 'function') {
+      const g = readGroup();
+      const store = (g && g.store) || {};
+      Object.keys(store).forEach(function (k) {
+        const rec = store[k];
+        if (rec && Number(rec.n) > 0) mark(k);
       });
     }
   } catch (e) {}
@@ -367,6 +387,7 @@ function visionScanCandidates(userText, cfgOpt) {
   for (let i = 0; i < units.length; i += 1) {
     const u = units[i];
     if (!u || !u.name) continue;
+    if (!ownedSet[u.name]) continue;
     const hasImg = (Array.isArray(u.imgItems) && u.imgItems.length > 0) || (Array.isArray(u.imgs) && u.imgs.length > 0);
     if (!hasImg) continue;
 
