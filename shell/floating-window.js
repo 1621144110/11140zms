@@ -108,6 +108,10 @@ const FLOAT_CSS = [
   '@keyframes zb-f-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.88)}}',
   '#zb-term-float .zb-f-title{font-size:11px;letter-spacing:.18em;color:var(--hd-txt,var(--txt-hi,#f7f9fc));',
   'font-weight:700;white-space:nowrap}',
+  '#zb-term-float .zb-f-ver{font-family:var(--font-num,ui-monospace,Consolas,monospace);font-size:10px;line-height:1;'
+  + 'padding:2px 6px;border-radius:999px;border:1px solid rgba(var(--hd-acc-rgb,var(--acc-rgb,226,185,116)),.32);'
+  + 'background:rgba(var(--hd-acc-rgb,var(--acc-rgb,226,185,116)),.10);color:var(--hd-acc,var(--acc,#e2b974));'
+  + 'letter-spacing:.04em;white-space:nowrap;opacity:.92}',
   '#zb-term-float .zb-f-btns{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);',
   'display:flex;align-items:center;gap:4px;z-index:2}',
   '#zb-term-float .zb-f-tools{margin-left:auto;display:flex;align-items:center;gap:6px;position:relative;z-index:2}',
@@ -130,7 +134,7 @@ const FLOAT_CSS = [
   '#zb-term-float.zb-f-narrow .zb-f-chip{padding:0 7px}',
   '#zb-term-float.zb-f-narrow .zb-f-cash span{display:none}',
   '#zb-term-float.zb-f-narrow .zb-f-title{font-size:9.5px;letter-spacing:.1em}',
-  '#zb-term-float.zb-f-tiny .zb-f-dot,#zb-term-float.zb-f-tiny .zb-f-title{display:none}',
+  '#zb-term-float.zb-f-tiny .zb-f-dot,#zb-term-float.zb-f-tiny .zb-f-title,#zb-term-float.zb-f-tiny .zb-f-ver{display:none}',
   '#zb-term-float.zb-f-tiny .zb-f-bar{padding-left:8px}',
   '#zb-term-float .zb-f-sp{flex:1}',
   '#zb-term-float .zb-f-btn{display:grid;place-items:center;background:transparent;',
@@ -652,6 +656,7 @@ function ensureFloat(W) {
     '<div class="zb-f-bar">'
     + '<i class="zb-f-dot"></i>'
     + '<span class="zb-f-title">招募终端</span>'
+    + '<span class="zb-f-ver" title="' + String(VERSION) + (typeof BUILD_ID !== 'undefined' && BUILD_ID ? ' (' + BUILD_ID + ')' : '') + '">' + String(VERSION) + '</span>'
     + '<div class="zb-f-btns">'
     + '<button class="zb-f-btn" type="button" data-act="reload" title="重新载入界面" aria-label="重新载入界面">' + KL_F_ICONS.reload + '</button>'
     + '<button class="zb-f-btn" type="button" data-act="recenter" title="回到默认位置" aria-label="回到默认位置">' + KL_F_ICONS.recenter + '</button>'
@@ -1033,7 +1038,7 @@ function syncFab() {
     const badge = el.querySelector('.zb-fab-badge');
     if (badge) badge.textContent = n > 99 ? '99+' : String(n);
     const tip = el.querySelector('.zb-fab-tip');
-    if (tip) tip.textContent = open ? '收起招募终端' : '招募终端';
+    if (tip) tip.textContent = (open ? '收起招募终端' : '招募终端') + ' ' + String(VERSION);
     el.setAttribute('aria-label', open ? '收起招募终端' : '打开招募终端');
   } catch(e){ swallow('noisy', 'n = (Engine.ledger() || {}', e); }
 }
