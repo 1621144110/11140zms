@@ -372,11 +372,17 @@ function visionScanCandidates(userText, cfgOpt) {
 
     let matchScore = 0;
     let matchPos = 1e9;
+    const normTxt = txt.replace(/（/g, '(').replace(/）/g, ')').replace(/\s+/g, '').toLowerCase();
     const checkTerm = function (term, bonus) {
       const t = clean(term);
       if (!t || t.length < 2) return;
-      const pos = txt.indexOf(t);
-      if (pos < 0) return;
+      let pos = txt.indexOf(t);
+      if (pos < 0) {
+        const nt = t.replace(/（/g, '(').replace(/）/g, ')').replace(/\s+/g, '').toLowerCase();
+        if (!nt || nt.length < 2) return;
+        pos = normTxt.indexOf(nt);
+        if (pos < 0) return;
+      }
       const sc = bonus + Math.min(20, t.length);
       if (sc > matchScore || (sc === matchScore && pos < matchPos)) {
         matchScore = sc;
@@ -486,9 +492,22 @@ function _visionClearOverrides() {
   Object.keys(_visionOverrides).forEach(function (k) { delete _visionOverrides[k]; });
 }
 
+function _visionHostDoc() {
+  try {
+    const W = typeof stWin === 'function' ? stWin() : null;
+    if (W && W.document) return W.document;
+  } catch (e) {}
+  try {
+    if (typeof window !== 'undefined' && window.parent && window.parent !== window && window.parent.document) {
+      return window.parent.document;
+    }
+  } catch (e) {}
+  return typeof document !== 'undefined' ? document : null;
+}
+
 function _visionReadTextareaText() {
   try {
-    const doc = typeof stDoc === 'function' ? stDoc() : (typeof document !== 'undefined' ? document : null);
+    const doc = _visionHostDoc();
     const ta = doc ? doc.getElementById('send_textarea') : null;
     return ta ? String(ta.value || '') : '';
   } catch (e) { return ''; }
@@ -813,7 +832,7 @@ function _visionEsc(s) {
 
 function _visionEnsureBar() {
   try {
-    const doc = typeof stDoc === 'function' ? stDoc() : (typeof document !== 'undefined' ? document : null);
+    const doc = _visionHostDoc();
     if (!doc || !doc.body) return null;
     if (!doc.getElementById(VISION_BAR_STYLE_ID)) {
       const st = doc.createElement('style');
@@ -991,7 +1010,7 @@ function visionMount() {
   function bindTextarea() {
     if (_disposed) return;
     try {
-      const doc = typeof stDoc === 'function' ? stDoc() : (typeof document !== 'undefined' ? document : null);
+      const doc = _visionHostDoc();
       if (!doc) return;
       const ta = doc.getElementById('send_textarea');
       if (!ta) return;
@@ -1043,7 +1062,7 @@ function visionMount() {
       try { fn(); } catch (e) {}
     }
     try {
-      const doc = typeof stDoc === 'function' ? stDoc() : (typeof document !== 'undefined' ? document : null);
+      const doc = _visionHostDoc();
       if (doc) {
         const bar = doc.getElementById(VISION_BAR_ID);
         if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
