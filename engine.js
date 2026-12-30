@@ -18,7 +18,9 @@
 (function () {
 'use strict';
 
-const VERSION = 'v6.15.1';
+const VERSION = __ZB_VERSION__;
+const BUILD_ID = __ZB_BUILD_ID__;
+const VERSION_INFO = __ZB_VERSION_INFO__;
 
 
 /*__ZB_PARTS__*/

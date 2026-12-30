@@ -24,7 +24,9 @@ import argparse
 import json
 import re
 import sys
+import subprocess
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 SCRIPT_NAME = "异世界招募终端"
@@ -42,6 +44,7 @@ RUNTIME_ZB_TOKENS = {
     "__ZB_FLOAT__",
     "__ZB_BRIDGE__",
     "__ZB_ENGINE_HANDOFF__",
+    "__ZB_INSTANCE__",
 }
 
 LAZY_VIEW_TEMPLATES = {
@@ -365,6 +368,67 @@ def to_js_string_literal(text: str) -> str:
     return encoded
 
 
+
+def git_short_sha(root: Path) -> str:
+    try:
+        out = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=str(root),
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+        return out if re.fullmatch(r"[0-9a-f]{4,12}", out) else ""
+    except Exception:
+        return ""
+
+
+def bump_semver(ver: str, part: str) -> str:
+    m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", str(ver or "").strip())
+    if not m:
+        raise ValueError(f"无效版本号：{ver}（需要 X.Y.Z 格式）")
+    maj, mn, pat = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    if part == "major":
+        return f"{maj + 1}.0.0"
+    if part == "minor":
+        return f"{maj}.{mn + 1}.0"
+    if part == "patch":
+        return f"{maj}.{mn}.{pat + 1}"
+    raise ValueError(f"不支持的升版类型：{part}")
+
+
+def load_version_meta(root: Path, bump: str | None = None, set_ver: str | None = None) -> dict:
+    vf = root / "version.json"
+    if vf.is_file():
+        meta = json.loads(read_text(vf))
+    else:
+        meta = {"version": "6.16.0", "channel": "stable", "notes": ""}
+    ver = str(meta.get("version") or "6.16.0").lstrip("vV").strip()
+    if set_ver:
+        v_clean = set_ver.lstrip("vV").strip()
+        if not re.fullmatch(r"\d+\.\d+\.\d+", v_clean):
+            raise ValueError(f"--set-version 需要 X.Y.Z 格式，收到：{set_ver}")
+        ver = v_clean
+        meta["version"] = ver
+        write_text(vf, json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
+    elif bump:
+        ver = bump_semver(ver, bump)
+        meta["version"] = ver
+        write_text(vf, json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
+
+    now_utc = datetime.now(timezone.utc)
+    stamp = now_utc.strftime("%Y%m%d-%H%M")
+    sha = git_short_sha(root)
+    build_id = f"{stamp}-{sha}" if sha else stamp
+    return {
+        "version": f"v{ver}",
+        "raw": ver,
+        "channel": str(meta.get("channel") or "stable"),
+        "notes": str(meta.get("notes") or ""),
+        "build": build_id,
+        "builtAt": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+
+
 def build_panel_html(src: Path, panel_manifest: dict, minify: bool = True) -> str:
     tpl_path = src / "panel.html"
     if not tpl_path.is_file():
@@ -393,7 +457,7 @@ def build_panel_html(src: Path, panel_manifest: dict, minify: bool = True) -> st
     return out
 
 
-def build_engine_js(src: Path, engine_manifest: dict, panel_html: str, minify: bool = True) -> str:
+def build_engine_js(src: Path, engine_manifest: dict, panel_html: str, minify: bool = True, ver_meta: dict | None = None) -> str:
     parts_js = join_files(src, engine_manifest.get("parts", []), "parts")
     engine_parts_js = join_files(src, engine_manifest.get("engineParts", []), "engineParts")
     tail_parts_js = join_files(src, engine_manifest.get("tailParts", []), "tailParts")
@@ -414,6 +478,10 @@ def build_engine_js(src: Path, engine_manifest: dict, panel_html: str, minify: b
     if minify:
         out = minify_js_safe(out)
 
+    vm = ver_meta or {"version": "v6.16.0", "build": "dev", "builtAt": "", "channel": "stable", "notes": ""}
+    out = out.replace("__ZB_VERSION__", to_js_string_literal(vm["version"]))
+    out = out.replace("__ZB_BUILD_ID__", to_js_string_literal(vm["build"]))
+    out = out.replace("__ZB_VERSION_INFO__", json.dumps(vm, ensure_ascii=False, separators=(",", ":")))
     out = out.replace("__ZB_PANEL_HTML__", to_js_string_literal(panel_html))
 
     # 检查是否存在未替换的构建占位符
@@ -430,13 +498,16 @@ def build_engine_js(src: Path, engine_manifest: dict, panel_html: str, minify: b
     return out
 
 
-def build_tavern_helper_json(engine_js: str) -> str:
+def build_tavern_helper_json(engine_js: str, ver_meta: dict | None = None) -> str:
+    info_str = SCRIPT_INFO
+    if ver_meta:
+        info_str = f"{SCRIPT_NAME} {ver_meta['version']} (build {ver_meta['build']}) · {SCRIPT_INFO}"
     payload = {
         "type": "script",
         "id": SCRIPT_ID,
         "name": SCRIPT_NAME,
         "content": engine_js,
-        "info": SCRIPT_INFO,
+        "info": info_str,
         "button": {
             "enabled": True,
             "buttons": [],
@@ -465,6 +536,17 @@ def main() -> int:
         action="store_true",
         help="开发模式：关闭无损压缩，保留原始注释与缩进",
     )
+    parser.add_argument(
+        "--bump",
+        choices=["patch", "minor", "major"],
+        default=None,
+        help="构建前自动递增 version.json 版本号（patch / minor / major）",
+    )
+    parser.add_argument(
+        "--set-version",
+        default=None,
+        help="构建前直接写入指定版本号到 version.json（如 6.17.0）",
+    )
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parent
@@ -481,9 +563,10 @@ def main() -> int:
     check_panel_manifest(src, panel_manifest, strict=strict)
     check_engine_manifest(src, engine_manifest, strict=strict)
 
+    ver_meta = load_version_meta(root, bump=args.bump, set_ver=args.set_version)
     panel_html = build_panel_html(src, panel_manifest, minify=minify)
-    engine_js = build_engine_js(src, engine_manifest, panel_html, minify=minify)
-    helper_json = build_tavern_helper_json(engine_js)
+    engine_js = build_engine_js(src, engine_manifest, panel_html, minify=minify, ver_meta=ver_meta)
+    helper_json = build_tavern_helper_json(engine_js, ver_meta=ver_meta)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     panel_out = out_dir / "panel.html"
@@ -494,7 +577,7 @@ def main() -> int:
     write_text(js_out, engine_js)
     write_text(json_out, helper_json)
 
-    print("构建成功！输出文件：")
+    print(f"构建成功！版本：{ver_meta['version']} (build {ver_meta['build']})  输出文件：")
     print(f"  1. {json_out} ({len(helper_json.encode('utf-8')):,} bytes)  ← 直接导入「酒馆助手」脚本库")
     print(f"  2. {js_out} ({len(engine_js.encode('utf-8')):,} bytes)  ← 单文件 JS 脚本")
     print(f"  3. {panel_out} ({len(panel_html.encode('utf-8')):,} bytes)  ← 独立面板 HTML")

@@ -110,3 +110,11 @@
       })(),
     };
   }
+
+  /** 一次性销毁浮窗与悬浮球作用域（供版本免刷新热切换与脚本卸载调用）。 */
+  function disposeAllScopes() {
+    let n = 0;
+    try { if (FLOAT_SCOPE) { n += FLOAT_SCOPE.dispose(); FLOAT_SCOPE = null; } } catch (e) {}
+    try { if (FAB_SCOPE) { n += FAB_SCOPE.dispose(); FAB_SCOPE = null; } } catch (e) {}
+    return n;
+  }

@@ -1,5 +1,14 @@
   const api = {
     version: VERSION,
+    buildId: typeof BUILD_ID !== 'undefined' ? BUILD_ID : '',
+    versionInfo: function () {
+      const base = (typeof VERSION_INFO !== 'undefined' && VERSION_INFO && typeof VERSION_INFO === 'object') ? VERSION_INFO : { version: VERSION, build: '' };
+      const rt = (typeof _zbHotSwapInfo !== 'undefined' && _zbHotSwapInfo) ? _zbHotSwapInfo : {};
+      return Object.assign({}, base, {
+        hotSwapped: !!rt.hotSwapped,
+        previousVersion: rt.previousVersion || '',
+      });
+    },
     ready: ready,
     sources: sources,
     switchWorldbook: switchWorldbook,
