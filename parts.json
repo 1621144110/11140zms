@@ -54,6 +54,7 @@
     "core/turn-runner.js",
     "shell/floating-window.js",
     "shell/prompt-injection.js",
+    "domains/group-real-sale.js",
     "shell/vision-inject.js",
     "shell/input-suggest.js",
     "catalog/worldbook.js",

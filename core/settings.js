@@ -66,7 +66,14 @@ function wbLabel(list) {
 
 function readSettings() {
   try {
-    const raw = unwrapStore(VAR_SETTINGS, getVar('script', VAR_SETTINGS)).data;
+    let raw = unwrapStore(VAR_SETTINGS, getVar('global', VAR_SETTINGS)).data;
+    if (!raw || typeof raw !== 'object') {
+      const legacy = unwrapStore(VAR_SETTINGS, getVar('script', VAR_SETTINGS)).data;
+      if (legacy && typeof legacy === 'object') {
+        raw = legacy;
+        try { setVar('global', VAR_SETTINGS, legacy); } catch (e2) { swallow('invariant', '迁移全局设置', e2); }
+      }
+    }
     if (raw && typeof raw === 'object') {
       return {
         inject: raw.inject !== false,
@@ -132,7 +139,7 @@ function setUiPref(patch) {
 }
 
 function writeSettings(S) {
-  setVar('script', VAR_SETTINGS, S);
+  setVar('global', VAR_SETTINGS, S);
 }
 
 /* ====================== 系统提示词（自动发送，可覆盖） ======================

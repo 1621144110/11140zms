@@ -44,6 +44,7 @@
     "panel/scripts/03-stock-helpers.js",
     "panel/scripts/04-group.js",
     "panel/scripts/04b-group-daily-ui.js",
+    "panel/scripts/04c-group-real-sale-ui.js",
     "panel/scripts/05-stock-classic.js",
     "panel/scripts/06-roster.js",
     "panel/scripts/07-check-brief.js",
