@@ -1,37 +1,41 @@
-/* ---------- 本轮提及自动带图给大模型（Multimodal Vision Injection + 可视化逐图开关） ----------
+/* ---------- 下轮参考图发送（方案 B：手动下回合队列 + 单张图常驻锁定 + 可选自动补充识别） ----------
  * 放在 shell/prompt-injection.js 之后加载：
- *   1. 监听 MESSAGE_SENT 提前预热缓存，监听 CHAT_COMPLETION_PROMPT_READY 在发给大模型前注入参考图
- *   2. 扫描本轮用户消息中提及的招募书单位/建筑/皮肤（优先已入编单位与精确名称，默认每轮最多 3 张）
- *   3. 自动联动当前生效皮肤（skinCycleEffectiveSkin）或用户句中点名的特定皮肤
- *   4. 在酒馆输入框上方挂载实时参考图控制条（#zb-vision-bar），并与面板「09 模型同步」双向联动：
- *      - 支持一键总开关、查看当前命中的缩略图清单
- *      - 支持单张点击切换「发送 / 本轮不发」与一键「全发 / 全不发」
- *      - 支持永久屏蔽单张单位（黑名单，可随时恢复）
- *   5. 仅临时注入到当轮 API 请求的 eventData.chat，不污染聊天记录、不进历史上下文重复计费
- *   6. 自动跳过 dryRun 与副模型 quiet 静默请求；单条消息写「不带图」可临时跳过
+ *   1. 核心模式为「手动下回合待发队列」：用户在面板挑选下一回合要发给大模型的参考图；
+ *      发完下一轮用户消息后自动清空非锁定项；带「📌 常驻锁定」的单张图会跨回合保留并持久化。
+ *   2. 可选「自动补充识别输入框提及」（默认关闭）：开启后若手动队列未满上限，自动扫描本轮
+ *      用户消息中提及的招募书单位/建筑/皮肤补齐空位（仍支持逐张开关与永久屏蔽名单）。
+ *   3. 在酒馆输入框上方挂载实时参考图控制条（#zb-vision-bar），与面板「09 模型同步」双向联动：
+ *      - 一键总开关、查看下轮待发缩略图
+ *      - 单张直接点「📌」切换常驻锁定、点「×」移出队列、一键清空
+ *   4. 仅临时注入到当轮 API 请求的 eventData.chat，不污染聊天记录、不进历史上下文重复计费。
+ *   5. 自动跳过 dryRun 与副模型 quiet 静默请求；单条消息写「不带图」可临时跳过。
  */
 
 const VISION_VAR_KEY = 'zb_vision';
 const VISION_DEFAULT_CFG = {
   enabled: true,
+  autoDetect: false,
   maxImages: 3,
   maxSide: 768,
   notify: true,
   showBar: true,
   blocked: [],
+  pinned: [],
 };
 const VISION_CACHE_MAX = 40;
 const VISION_FETCH_TIMEOUT = 6000;
 const VISION_BAR_ID = 'zb-vision-bar';
 const VISION_BAR_STYLE_ID = 'zb-vision-bar-style';
 
-const _visionCache = new Map();        // url -> dataUrl
-const _visionInflight = new Map();     // url -> Promise<string>
-const _visionOverrides = Object.create(null); // url -> boolean (true=强制发送, false=本轮跳过)
+const _visionCache = new Map();               // url -> dataUrl
+const _visionInflight = new Map();            // url -> Promise<string>
+const _visionOverrides = Object.create(null); // url -> boolean (自动识别逐张覆写)
+let _visionQueue = [];                        // [{ url, name, skin, pinned }]
+let _visionQueueHydrated = false;
 const _visionLastState = {
   source: 'idle',      // 'draft' | 'sent' | 'idle'
   text: '',
-  items: [],           // [{ url, name, skin, blocked, selected }]
+  items: [],           // 自动识别候选 [{ url, name, skin, blocked, selected }]
   lastSent: [],        // [{ url, name, skin }]
   updatedAt: 0,
 };
@@ -49,12 +53,29 @@ function _visionNormBlocked(list) {
   return out;
 }
 
+function _visionNormPinned(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  const seen = Object.create(null);
+  for (let i = 0; i < list.length; i += 1) {
+    const it = list[i];
+    if (!it || typeof it !== 'object') continue;
+    const url = String(it.url || '').trim();
+    const name = clean(it.name || '');
+    if (!url || !name || seen[url]) continue;
+    seen[url] = 1;
+    out.push({ url: url, name: name, skin: clean(it.skin || '') });
+  }
+  return out;
+}
+
 function visionReadCfg() {
-  const out = Object.assign({}, VISION_DEFAULT_CFG, { blocked: [] });
+  const out = Object.assign({}, VISION_DEFAULT_CFG, { blocked: [], pinned: [] });
   try {
     const raw = typeof getVar === 'function' ? getVar('global', VISION_VAR_KEY) : null;
     if (raw && typeof raw === 'object') {
       if (typeof raw.enabled === 'boolean') out.enabled = raw.enabled;
+      if (typeof raw.autoDetect === 'boolean') out.autoDetect = raw.autoDetect;
       const mi = Math.floor(Number(raw.maxImages));
       if (isFinite(mi) && mi >= 1 && mi <= 8) out.maxImages = mi;
       const ms = Math.floor(Number(raw.maxSide));
@@ -62,6 +83,7 @@ function visionReadCfg() {
       if (typeof raw.notify === 'boolean') out.notify = raw.notify;
       if (typeof raw.showBar === 'boolean') out.showBar = raw.showBar;
       if (Array.isArray(raw.blocked)) out.blocked = _visionNormBlocked(raw.blocked);
+      if (Array.isArray(raw.pinned)) out.pinned = _visionNormPinned(raw.pinned);
     }
   } catch (e) {}
   return out;
@@ -71,6 +93,7 @@ function visionWriteCfg(patch) {
   const cur = visionReadCfg();
   const next = Object.assign({}, cur, patch || {});
   next.enabled = !!next.enabled;
+  next.autoDetect = !!next.autoDetect;
   next.notify = !!next.notify;
   next.showBar = !!next.showBar;
   const mi = Math.floor(Number(next.maxImages));
@@ -78,11 +101,115 @@ function visionWriteCfg(patch) {
   const ms = Math.floor(Number(next.maxSide));
   next.maxSide = (isFinite(ms) && ms >= 256 && ms <= 1536) ? ms : VISION_DEFAULT_CFG.maxSide;
   next.blocked = _visionNormBlocked(next.blocked);
+  next.pinned = _visionNormPinned(next.pinned);
   try {
     if (typeof setVar === 'function') setVar('global', VISION_VAR_KEY, next);
   } catch (e) {}
   try { _visionRenderBar(); } catch (e) {}
   return next;
+}
+
+function _visionEnsureQueueHydrated() {
+  if (_visionQueueHydrated) return;
+  _visionQueueHydrated = true;
+  const cfg = visionReadCfg();
+  const pins = cfg.pinned || [];
+  for (let i = 0; i < pins.length; i += 1) {
+    const p = pins[i];
+    if (!_visionQueue.some(function (q) { return q.url === p.url; })) {
+      _visionQueue.push({ url: p.url, name: p.name, skin: p.skin, pinned: true });
+    }
+  }
+}
+
+function _visionSyncPinnedToCfg() {
+  const pins = _visionQueue
+    .filter(function (q) { return !!q.pinned; })
+    .map(function (q) { return { url: q.url, name: q.name, skin: q.skin }; });
+  visionWriteCfg({ pinned: pins });
+}
+
+function visionQueueAdd(item) {
+  _visionEnsureQueueHydrated();
+  if (!item || typeof item !== 'object') return visionGetState();
+  const url = String(item.url || '').trim();
+  const name = clean(item.name || '');
+  const skin = clean(item.skin || '');
+  if (!url || !name) return visionGetState();
+
+  const cfg = visionReadCfg();
+  const existing = _visionQueue.find(function (q) { return q.url === url; });
+  if (existing) {
+    if (typeof item.pinned === 'boolean') {
+      existing.pinned = item.pinned;
+      _visionSyncPinnedToCfg();
+    }
+    try { _visionRenderBar(); } catch (e) {}
+    return visionGetState();
+  }
+  if (_visionQueue.length >= cfg.maxImages) {
+    try {
+      if (typeof toastr !== 'undefined' && toastr.warning) {
+        toastr.warning('下轮待发已达上限（最多 ' + cfg.maxImages + ' 张），请先移除一张或调高上限');
+      }
+    } catch (e) {}
+    return visionGetState();
+  }
+  const pinned = !!item.pinned;
+  _visionQueue.push({ url: url, name: name, skin: skin, pinned: pinned });
+  if (pinned) _visionSyncPinnedToCfg();
+  else { try { _visionRenderBar(); } catch (e) {} }
+  return visionGetState();
+}
+
+function visionQueueRemove(url) {
+  _visionEnsureQueueHydrated();
+  const key = String(url || '').trim();
+  if (!key) return visionGetState();
+  let hadPinned = false;
+  _visionQueue = _visionQueue.filter(function (q) {
+    if (q.url === key) {
+      if (q.pinned) hadPinned = true;
+      return false;
+    }
+    return true;
+  });
+  if (hadPinned) _visionSyncPinnedToCfg();
+  else { try { _visionRenderBar(); } catch (e) {} }
+  return visionGetState();
+}
+
+function visionQueueToggle(item) {
+  _visionEnsureQueueHydrated();
+  if (!item || !item.url) return visionGetState();
+  const key = String(item.url || '').trim();
+  const exists = _visionQueue.some(function (q) { return q.url === key; });
+  return exists ? visionQueueRemove(key) : visionQueueAdd(item);
+}
+
+function visionQueuePin(url, on) {
+  _visionEnsureQueueHydrated();
+  const key = String(url || '').trim();
+  if (!key) return visionGetState();
+  const target = _visionQueue.find(function (q) { return q.url === key; });
+  if (!target) return visionGetState();
+  target.pinned = (typeof on === 'boolean') ? on : !target.pinned;
+  _visionSyncPinnedToCfg();
+  return visionGetState();
+}
+
+function visionQueueClear(includePinned) {
+  _visionEnsureQueueHydrated();
+  if (!_visionQueue.length) return visionGetState();
+  const hasUnpinned = _visionQueue.some(function (q) { return !q.pinned; });
+  if (includePinned || !hasUnpinned) {
+    _visionQueue = [];
+    _visionSyncPinnedToCfg();
+  } else {
+    _visionQueue = _visionQueue.filter(function (q) { return !!q.pinned; });
+    try { _visionRenderBar(); } catch (e) {}
+  }
+  return visionGetState();
 }
 
 /** 从一条 chat message 的 content（字符串或多模态数组）提取纯文本 */
@@ -140,20 +267,7 @@ function visionPickUnitImage(u, userText) {
   return { url: first.url, name: u.name, skin: clean(first.skinName || '') };
 }
 
-/**
- * 扫描本轮用户消息中提及的所有候选参考图（含屏蔽与逐张开关状态），供控制条/面板预览与注入共用。
- */
-function visionScanCandidates(userText, cfgOpt) {
-  const cfg = cfgOpt || visionReadCfg();
-  const txt = clean(userText || '');
-  const limit = Math.max(1, Math.min(8, Number(cfg.maxImages) || 3));
-  const scanCap = Math.max(limit * 2, 8);
-  if (!txt || /[\[【(（]?\s*不带图\s*[\]】)）]?/.test(txt)) return [];
-
-  let idx = null;
-  try { idx = typeof Engine !== 'undefined' && Engine && typeof Engine.index === 'function' ? Engine.index() : null; } catch (e) { idx = null; }
-  const units = (idx && Array.isArray(idx.units)) ? idx.units : [];
-
+function _visionOwnedSet() {
   const ownedSet = Object.create(null);
   try {
     if (typeof readLedger === 'function') {
@@ -166,6 +280,85 @@ function visionScanCandidates(userText, cfgOpt) {
       });
     }
   } catch (e) {}
+  return ownedSet;
+}
+
+/** 供面板选图器使用：列出带图单位（优先已入编），标记当前是否在下轮队列/常驻 */
+function visionCatalog(query, onlyRoster) {
+  _visionEnsureQueueHydrated();
+  let idx = null;
+  try { idx = typeof Engine !== 'undefined' && Engine && typeof Engine.index === 'function' ? Engine.index() : null; } catch (e) { idx = null; }
+  const units = (idx && Array.isArray(idx.units)) ? idx.units : [];
+  const ownedSet = _visionOwnedSet();
+  const qMap = Object.create(null);
+  for (let i = 0; i < _visionQueue.length; i += 1) {
+    qMap[_visionQueue[i].url] = _visionQueue[i];
+  }
+
+  const kw = clean(query || '').toLowerCase();
+  const list = [];
+  for (let i = 0; i < units.length; i += 1) {
+    const u = units[i];
+    if (!u || !u.name) continue;
+    const hasImg = (Array.isArray(u.imgItems) && u.imgItems.length > 0) || (Array.isArray(u.imgs) && u.imgs.length > 0);
+    if (!hasImg) continue;
+    const inRoster = !!ownedSet[u.name];
+    if (onlyRoster && !inRoster) continue;
+
+    if (kw) {
+      const hay = [
+        u.name,
+        u.family || '',
+        u.work || '',
+        u.type || '',
+        Array.isArray(u.keys) ? u.keys.join(' ') : '',
+      ].join(' ').toLowerCase();
+      if (hay.indexOf(kw) < 0) continue;
+    }
+
+    const picked = visionPickUnitImage(u, '');
+    if (!picked || !picked.url) continue;
+    const q = qMap[picked.url];
+    list.push({
+      url: picked.url,
+      name: picked.name,
+      skin: picked.skin,
+      family: u.family || '',
+      work: u.work || '',
+      inRoster: inRoster,
+      queued: !!q,
+      pinned: !!(q && q.pinned),
+    });
+  }
+
+  list.sort(function (a, b) {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    if (a.queued !== b.queued) return a.queued ? -1 : 1;
+    if (a.inRoster !== b.inRoster) return a.inRoster ? -1 : 1;
+    return a.name.localeCompare(b.name, 'zh-CN');
+  });
+
+  const cap = onlyRoster ? 60 : (kw ? 48 : 36);
+  return {
+    total: list.length,
+    items: list.slice(0, cap),
+  };
+}
+
+/**
+ * 扫描本轮用户消息中提及的候选参考图（仅在开启 autoDetect 时供自动补充与控制条预览使用）。
+ */
+function visionScanCandidates(userText, cfgOpt) {
+  const cfg = cfgOpt || visionReadCfg();
+  const txt = clean(userText || '');
+  const limit = Math.max(1, Math.min(8, Number(cfg.maxImages) || 3));
+  const scanCap = Math.max(limit * 2, 8);
+  if (!txt || /[\[【(（]?\s*不带图\s*[\]】)）]?/.test(txt)) return [];
+
+  let idx = null;
+  try { idx = typeof Engine !== 'undefined' && Engine && typeof Engine.index === 'function' ? Engine.index() : null; } catch (e) { idx = null; }
+  const units = (idx && Array.isArray(idx.units)) ? idx.units : [];
+  const ownedSet = _visionOwnedSet();
 
   const blockedSet = Object.create(null);
   (cfg.blocked || []).forEach(function (nm) { if (nm) blockedSet[nm] = 1; });
@@ -251,17 +444,42 @@ function visionScanCandidates(userText, cfgOpt) {
 }
 
 /**
- * 兼容旧入口：返回本轮实际会被发送的参考图列表（已应用黑名单、逐张开关与上限）。
+ * 汇总本轮实际会被发送的参考图列表：
+ * 手动队列（含常驻锁定）优先，若开启 autoDetect 且未达上限，再用输入框提及项补位。
  */
 function visionFindMentionedImages(userText, maxImages) {
+  _visionEnsureQueueHydrated();
   const cfg = visionReadCfg();
-  if (maxImages !== undefined && maxImages !== null) {
-    cfg.maxImages = Math.max(1, Math.min(8, Number(maxImages) || 3));
+  const limit = (maxImages !== undefined && maxImages !== null)
+    ? Math.max(1, Math.min(8, Number(maxImages) || 3))
+    : cfg.maxImages;
+  const txt = clean(userText || '');
+  if (/[\[【(（]?\s*不带图\s*[\]】)）]?/.test(txt)) return [];
+
+  const picks = [];
+  const seenUrl = Object.create(null);
+  const seenName = Object.create(null);
+
+  for (let i = 0; i < _visionQueue.length && picks.length < limit; i += 1) {
+    const q = _visionQueue[i];
+    if (!q || !q.url || seenUrl[q.url]) continue;
+    seenUrl[q.url] = 1;
+    seenName[q.name] = 1;
+    picks.push({ url: q.url, name: q.name, skin: q.skin });
   }
-  const all = visionScanCandidates(userText, cfg);
-  return all
-    .filter(function (it) { return it.selected && !it.blocked; })
-    .map(function (it) { return { url: it.url, name: it.name, skin: it.skin }; });
+
+  if (cfg.autoDetect && picks.length < limit && txt) {
+    const autoCfg = Object.assign({}, cfg, { maxImages: limit });
+    const autoList = visionScanCandidates(txt, autoCfg);
+    for (let i = 0; i < autoList.length && picks.length < limit; i += 1) {
+      const it = autoList[i];
+      if (!it.selected || it.blocked || seenUrl[it.url] || seenName[it.name]) continue;
+      seenUrl[it.url] = 1;
+      seenName[it.name] = 1;
+      picks.push({ url: it.url, name: it.name, skin: it.skin });
+    }
+  }
+  return picks;
 }
 
 function _visionClearOverrides() {
@@ -277,7 +495,16 @@ function _visionReadTextareaText() {
 }
 
 function visionRefreshDraft(customText) {
+  _visionEnsureQueueHydrated();
   const cfg = visionReadCfg();
+  if (!cfg.autoDetect) {
+    _visionLastState.source = _visionLastState.lastSent.length ? 'sent' : 'idle';
+    _visionLastState.text = '';
+    _visionLastState.items = [];
+    _visionLastState.updatedAt = Date.now();
+    try { _visionRenderBar(); } catch (e) {}
+    return visionGetState();
+  }
   const txt = customText !== undefined ? String(customText || '') : _visionReadTextareaText();
   const trimmed = clean(txt);
   if (trimmed) {
@@ -336,7 +563,7 @@ function visionBlockName(name) {
     cfg.blocked.push(nm);
     visionWriteCfg({ blocked: cfg.blocked });
   }
-  if (_visionLastState.text) {
+  if (_visionLastState.text && cfg.autoDetect) {
     _visionLastState.items = visionScanCandidates(_visionLastState.text, visionReadCfg());
   }
   try { _visionRenderBar(); } catch (e) {}
@@ -349,7 +576,7 @@ function visionUnblockName(name) {
   const cfg = visionReadCfg();
   const next = cfg.blocked.filter(function (x) { return x !== nm; });
   visionWriteCfg({ blocked: next });
-  if (_visionLastState.text) {
+  if (_visionLastState.text && cfg.autoDetect) {
     _visionLastState.items = visionScanCandidates(_visionLastState.text, visionReadCfg());
   }
   try { _visionRenderBar(); } catch (e) {}
@@ -358,21 +585,28 @@ function visionUnblockName(name) {
 
 function visionClearBlocked() {
   visionWriteCfg({ blocked: [] });
-  if (_visionLastState.text) {
-    _visionLastState.items = visionScanCandidates(_visionLastState.text, visionReadCfg());
+  const cfg = visionReadCfg();
+  if (_visionLastState.text && cfg.autoDetect) {
+    _visionLastState.items = visionScanCandidates(_visionLastState.text, cfg);
   }
   try { _visionRenderBar(); } catch (e) {}
   return visionGetState();
 }
 
 function visionGetState() {
+  _visionEnsureQueueHydrated();
   const cfg = visionReadCfg();
-  const items = (_visionLastState.items || []).map(function (it) {
-    return Object.assign({}, it);
-  });
+  const queue = _visionQueue.map(function (q) { return Object.assign({}, q); });
+  const pinnedCount = queue.filter(function (q) { return !!q.pinned; }).length;
+  const items = cfg.autoDetect
+    ? (_visionLastState.items || []).map(function (it) { return Object.assign({}, it); })
+    : [];
   const selectedCount = items.filter(function (it) { return it.selected && !it.blocked; }).length;
   return {
     cfg: cfg,
+    queue: queue,
+    queueCount: queue.length,
+    pinnedCount: pinnedCount,
     source: _visionLastState.source,
     items: items,
     selectedCount: selectedCount,
@@ -463,9 +697,10 @@ async function visionFetchDataUrl(url, maxSide) {
 
 /**
  * 注入到 CHAT_COMPLETION_PROMPT_READY 的 eventData.chat 中（仅对本轮请求生效）。
- * 依赖可注入 fetcher 参数，方便本地自动化测试。
+ * 发完后自动清空未锁定的手动队列项，保留已开启「📌 常驻锁定」的单张图。
  */
 async function visionInjectPromptReady(eventData, fetcher) {
+  _visionEnsureQueueHydrated();
   if (!eventData || typeof eventData !== 'object') return { ok: false, count: 0 };
   if (eventData.dryRun || eventData.quiet) return { ok: false, count: 0, skipped: 'dry_or_quiet' };
   const chat = eventData.chat;
@@ -483,8 +718,10 @@ async function visionInjectPromptReady(eventData, fetcher) {
   const userMsg = chat[lastUserIdx];
   const userText = _visionMsgText(userMsg.content);
   const picks = visionFindMentionedImages(userText, cfg.maxImages);
-  // 本轮消费后清理单轮勾选覆写，避免影响下一轮
+  // 本轮消费后：清空单轮覆写，并清掉手动队列里未常驻锁定的项
   _visionClearOverrides();
+  _visionQueue = _visionQueue.filter(function (q) { return !!q.pinned; });
+
   if (!picks.length) {
     _visionLastState.lastSent = [];
     _visionLastState.items = [];
@@ -500,7 +737,10 @@ async function visionInjectPromptReady(eventData, fetcher) {
     return dataUrl ? { url: p.url, name: p.name, skin: p.skin, dataUrl: dataUrl } : null;
   }));
   const ready = resolved.filter(Boolean);
-  if (!ready.length) return { ok: false, count: 0, skipped: 'fetch_failed' };
+  if (!ready.length) {
+    try { _visionRenderBar(); } catch (e) {}
+    return { ok: false, count: 0, skipped: 'fetch_failed' };
+  }
 
   const labelList = ready.map(function (r) {
     return r.skin ? (r.name + '（' + r.skin + '）') : r.name;
@@ -533,7 +773,7 @@ async function visionInjectPromptReady(eventData, fetcher) {
   return { ok: true, count: ready.length, names: ready.map(function (r) { return r.name; }) };
 }
 
-/* ---------- 酒馆输入框上方「本轮参考图」实时预览与逐张开关条 ---------- */
+/* ---------- 酒馆输入框上方「下轮参考图」实时队列与控制条 ---------- */
 const _VISION_BAR_CSS = [
   '#' + VISION_BAR_ID + '{display:flex;align-items:center;gap:6px;padding:4px 8px;margin:0 0 4px 0;border-radius:9px;',
   'background:rgba(18,21,28,.82);border:1px solid rgba(255,255,255,.12);color:#e6eaf2;font-size:12px;line-height:1.2;',
@@ -545,7 +785,9 @@ const _VISION_BAR_CSS = [
   '#' + VISION_BAR_ID + ' .zbv-count{flex:0 0 auto;font-size:11px;color:#9aa6ba;white-space:nowrap;}',
   '#' + VISION_BAR_ID + ' .zbv-items{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto;overflow-x:auto;padding:1px 0;}',
   '#' + VISION_BAR_ID + ' .zbv-chip{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:2px 6px 2px 3px;border-radius:7px;',
-  'border:1px solid rgba(66,211,164,.5);background:rgba(45,179,138,.14);color:#eefaf5;cursor:pointer;user-select:none;transition:all .15s;}',
+  'border:1px solid rgba(66,211,164,.5);background:rgba(45,179,138,.14);color:#eefaf5;user-select:none;transition:all .15s;}',
+  '#' + VISION_BAR_ID + ' .zbv-chip.pinned{border-color:rgba(240,196,98,.72);background:rgba(240,196,98,.16);color:#fff4d2;}',
+  '#' + VISION_BAR_ID + ' .zbv-chip.auto{cursor:pointer;border-style:dashed;}',
   '#' + VISION_BAR_ID + ' .zbv-chip.off{border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#8f9bb0;opacity:.62;}',
   '#' + VISION_BAR_ID + ' .zbv-chip.off .zbv-nm{text-decoration:line-through;}',
   '#' + VISION_BAR_ID + ' .zbv-chip.blocked{border-color:rgba(229,115,115,.35);background:rgba(229,115,115,.08);color:#d79a9a;opacity:.55;}',
@@ -553,6 +795,9 @@ const _VISION_BAR_CSS = [
   '#' + VISION_BAR_ID + ' .zbv-nm{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;}',
   '#' + VISION_BAR_ID + ' .zbv-st{font-size:10.5px;padding:1px 4px;border-radius:4px;background:rgba(66,211,164,.22);color:#aef5dc;}',
   '#' + VISION_BAR_ID + ' .zbv-chip.off .zbv-st{background:rgba(255,255,255,.08);color:#9aa6ba;}',
+  '#' + VISION_BAR_ID + ' .zbv-pin{border:none;background:transparent;color:#9aa6ba;cursor:pointer;padding:0 2px;font-size:12px;line-height:1;opacity:.65;}',
+  '#' + VISION_BAR_ID + ' .zbv-pin.on{color:#f6cf6b;opacity:1;}',
+  '#' + VISION_BAR_ID + ' .zbv-pin:hover{opacity:1;}',
   '#' + VISION_BAR_ID + ' .zbv-blk{border:none;background:transparent;color:#9aa6ba;cursor:pointer;padding:0 2px;font-size:12px;line-height:1;}',
   '#' + VISION_BAR_ID + ' .zbv-blk:hover{color:#ff8a80;}',
   '#' + VISION_BAR_ID + ' .zbv-act{flex:0 0 auto;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#cbd4e2;',
@@ -586,7 +831,7 @@ function _visionEnsureBar() {
 
     bar = doc.createElement('div');
     bar.id = VISION_BAR_ID;
-    bar.setAttribute('aria-label', '本轮参考图发送控制');
+    bar.setAttribute('aria-label', '下轮参考图发送控制');
     if (sendForm && sendForm.parentNode === host) {
       host.insertBefore(bar, sendForm);
     } else {
@@ -602,16 +847,18 @@ function _visionEnsureBar() {
       if (act === 'master') {
         const cur = visionReadCfg();
         visionWriteCfg({ enabled: !cur.enabled });
+      } else if (act === 'q-pin') {
+        visionQueuePin(target.getAttribute('data-url') || '');
+      } else if (act === 'q-remove') {
+        visionQueueRemove(target.getAttribute('data-url') || '');
+      } else if (act === 'q-clear') {
+        visionQueueClear(false);
       } else if (act === 'toggle') {
         visionToggleItem(target.getAttribute('data-url') || '');
       } else if (act === 'block') {
         visionBlockName(target.getAttribute('data-name') || '');
       } else if (act === 'unblock') {
         visionUnblockName(target.getAttribute('data-name') || '');
-      } else if (act === 'all-on') {
-        visionSetAll(true);
-      } else if (act === 'all-off') {
-        visionSetAll(false);
       }
     });
     return bar;
@@ -633,48 +880,70 @@ function _visionRenderBar() {
 
   const html = [];
   html.push(
-    '<button type="button" class="zbv-master' + (cfg.enabled ? ' on' : '') + '" data-zbv="master" title="点击切换本轮提及自动带图总开关">'
-    + '📷 带图 ' + (cfg.enabled ? '开' : '关') + '</button>'
+    '<button type="button" class="zbv-master' + (cfg.enabled ? ' on' : '') + '" data-zbv="master" title="点击切换参考图发送总开关">'
+    + '📷 发图 ' + (cfg.enabled ? '开' : '关') + '</button>'
   );
 
   if (!cfg.enabled) {
-    html.push('<span class="zbv-hint">已暂停自动附带参考图（点击左侧按钮恢复）</span>');
-  } else if (st.items.length) {
-    html.push('<span class="zbv-count">待发 ' + st.selectedCount + '/' + st.items.length + '</span>');
-    html.push('<div class="zbv-items">');
-    for (let i = 0; i < st.items.length; i += 1) {
-      const it = st.items[i];
-      const label = it.skin ? (it.name + '·' + it.skin) : it.name;
-      if (it.blocked) {
+    html.push('<span class="zbv-hint">已暂停附带参考图（点击左侧按钮恢复）</span>');
+  } else {
+    const qUrls = Object.create(null);
+    st.queue.forEach(function (q) { qUrls[q.url] = 1; });
+    const extraAuto = cfg.autoDetect
+      ? st.items.filter(function (it) { return !qUrls[it.url]; })
+      : [];
+    const totalShown = st.queue.length + extraAuto.length;
+
+    if (totalShown) {
+      const autoSel = extraAuto.filter(function (it) { return it.selected && !it.blocked; }).length;
+      const sendCount = Math.min(cfg.maxImages, st.queue.length + autoSel);
+      html.push('<span class="zbv-count">下轮 ' + sendCount + '/' + cfg.maxImages + '</span>');
+      html.push('<div class="zbv-items">');
+      for (let i = 0; i < st.queue.length; i += 1) {
+        const q = st.queue[i];
+        const label = q.skin ? (q.name + '·' + q.skin) : q.name;
         html.push(
-          '<span class="zbv-chip blocked" title="已永久屏蔽：' + _visionEsc(it.name) + '（点右侧恢复）">'
-          + '<img class="zbv-thumb" src="' + _visionEsc(it.url) + '" alt="" loading="lazy">'
+          '<span class="zbv-chip' + (q.pinned ? ' pinned' : '') + '" title="' + (q.pinned ? '常驻锁定（每轮都会发送）' : '仅下一回合发送') + '">'
+          + '<img class="zbv-thumb" src="' + _visionEsc(q.url) + '" alt="" loading="lazy">'
           + '<span class="zbv-nm">' + _visionEsc(label) + '</span>'
-          + '<button type="button" class="zbv-blk" data-zbv="unblock" data-name="' + _visionEsc(it.name) + '" title="移出永久屏蔽">↩</button>'
-          + '</span>'
-        );
-      } else {
-        const cls = it.selected ? 'zbv-chip' : 'zbv-chip off';
-        html.push(
-          '<span class="' + cls + '" data-zbv="toggle" data-url="' + _visionEsc(it.url) + '" title="点击切换本轮是否发送「' + _visionEsc(label) + '」">'
-          + '<img class="zbv-thumb" src="' + _visionEsc(it.url) + '" alt="" loading="lazy">'
-          + '<span class="zbv-nm">' + _visionEsc(label) + '</span>'
-          + '<span class="zbv-st">' + (it.selected ? '发' : '不发') + '</span>'
-          + '<button type="button" class="zbv-blk" data-zbv="block" data-name="' + _visionEsc(it.name) + '" title="永久不自动带此图">⊘</button>'
+          + '<button type="button" class="zbv-pin' + (q.pinned ? ' on' : '') + '" data-zbv="q-pin" data-url="' + _visionEsc(q.url) + '" title="' + (q.pinned ? '取消常驻锁定' : '常驻锁定（发完不清空）') + '">📌</button>'
+          + '<button type="button" class="zbv-blk" data-zbv="q-remove" data-url="' + _visionEsc(q.url) + '" title="移出待发队列">×</button>'
           + '</span>'
         );
       }
+      for (let j = 0; j < extraAuto.length; j += 1) {
+        const it = extraAuto[j];
+        const label = it.skin ? (it.name + '·' + it.skin) : it.name;
+        if (it.blocked) {
+          html.push(
+            '<span class="zbv-chip blocked" title="已永久屏蔽：' + _visionEsc(it.name) + '（点右侧恢复）">'
+            + '<img class="zbv-thumb" src="' + _visionEsc(it.url) + '" alt="" loading="lazy">'
+            + '<span class="zbv-nm">' + _visionEsc(label) + '</span>'
+            + '<button type="button" class="zbv-blk" data-zbv="unblock" data-name="' + _visionEsc(it.name) + '" title="移出永久屏蔽">↩</button>'
+            + '</span>'
+          );
+        } else {
+          const cls = it.selected ? 'zbv-chip auto' : 'zbv-chip auto off';
+          html.push(
+            '<span class="' + cls + '" data-zbv="toggle" data-url="' + _visionEsc(it.url) + '" title="自动识别命中：点击切换本轮是否发送">'
+            + '<img class="zbv-thumb" src="' + _visionEsc(it.url) + '" alt="" loading="lazy">'
+            + '<span class="zbv-nm">' + _visionEsc(label) + '</span>'
+            + '<span class="zbv-st">' + (it.selected ? '自动' : '不发') + '</span>'
+            + '<button type="button" class="zbv-blk" data-zbv="block" data-name="' + _visionEsc(it.name) + '" title="永久不自动带此图">⊘</button>'
+            + '</span>'
+          );
+        }
+      }
+      html.push('</div>');
+      if (st.queue.length) {
+        html.push('<button type="button" class="zbv-act" data-zbv="q-clear" title="清空未锁定队列（若全为常驻则一并清空）">清空</button>');
+      }
+    } else if (st.lastSent.length) {
+      const names = st.lastSent.map(function (x) { return x.name; }).join('、');
+      html.push('<span class="zbv-hint">上轮已带 ' + st.lastSent.length + ' 张：' + _visionEsc(names) + '（在「09 模型同步」挑选下轮附图）</span>');
+    } else {
+      html.push('<span class="zbv-hint">在终端「09 模型同步」挑选下一回合发送的参考图' + (cfg.autoDetect ? '，或输入单位名自动补位' : '') + '</span>');
     }
-    html.push('</div>');
-    if (st.items.length >= 2) {
-      html.push('<button type="button" class="zbv-act" data-zbv="all-on">全发</button>');
-      html.push('<button type="button" class="zbv-act" data-zbv="all-off">全不发</button>');
-    }
-  } else if (st.lastSent.length) {
-    const names = st.lastSent.map(function (x) { return x.name; }).join('、');
-    html.push('<span class="zbv-hint">上轮已带 ' + st.lastSent.length + ' 张：' + _visionEsc(names) + '（输入单位名实时预览并逐张控图）</span>');
-  } else {
-    html.push('<span class="zbv-hint">提及招募书单位/车辆名时自动预览并可逐张开关</span>');
   }
 
   bar.innerHTML = html.join('');
@@ -731,10 +1000,11 @@ function visionMount() {
       ta.__zbVisionBound = true;
       const onInput = function () {
         if (_disposed) return;
+        if (!visionReadCfg().autoDetect) return;
         if (_draftTimer) clearTimeout(_draftTimer);
         _draftTimer = setTimeout(function () {
           _draftTimer = null;
-          if (!_disposed) visionRefreshDraft(ta.value);
+          if (!_disposed && visionReadCfg().autoDetect) visionRefreshDraft(ta.value);
         }, 180);
       };
       _boundTa = ta;
@@ -810,13 +1080,15 @@ function visionMount() {
         if (!cfg.enabled) return;
         const c = getStCtx();
         const chat = (c && c.chat) || [];
+        let lastText = '';
         for (let i = chat.length - 1; i >= 0; i -= 1) {
           const m = chat[i];
           if (!m || !m.is_user || m.is_system) continue;
-          const picks = visionFindMentionedImages(String(m.mes || ''), cfg.maxImages);
-          picks.forEach(function (p) { visionFetchDataUrl(p.url, cfg.maxSide); });
+          lastText = String(m.mes || '');
           break;
         }
+        const picks = visionFindMentionedImages(lastText, cfg.maxImages);
+        picks.forEach(function (p) { visionFetchDataUrl(p.url, cfg.maxSide); });
       } catch (e) {}
     };
 
@@ -845,6 +1117,7 @@ function visionMount() {
     // 由 lifecycle-boot 在完成旧版本热卸载后调用 visionMount() 挂载控制条
     _visionMountFn = function () {
       if (_disposed) return;
+      _visionEnsureQueueHydrated();
       bindTextarea();
       if (typeof setTimeout === 'function') {
         _initTimers.push(setTimeout(bindTextarea, 800));

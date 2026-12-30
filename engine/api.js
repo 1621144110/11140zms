@@ -278,10 +278,16 @@
       prompt: function () { return { system: mergedSystemText(readMarket()), user: mergedContextText(aiCfg()) }; },
       group: function () { return { system: groupSystemText(), ctx: groupCtxText() }; },
     },
-    // 本轮提及自动带图：总开关、逐张发送/跳过控制与永久屏蔽名单
+    // 下轮参考图发送（方案 B）：手动待发队列、单张图常驻锁定、图鉴选图与可选自动补充识别
     vision: {
       state: function () { return typeof visionGetState === 'function' ? visionGetState() : null; },
       setCfg: function (patch) { return typeof visionWriteCfg === 'function' ? visionWriteCfg(patch) : null; },
+      catalog: function (q, onlyRoster) { return typeof visionCatalog === 'function' ? visionCatalog(q, onlyRoster) : { total: 0, items: [] }; },
+      queueAdd: function (item) { return typeof visionQueueAdd === 'function' ? visionQueueAdd(item) : null; },
+      queueRemove: function (url) { return typeof visionQueueRemove === 'function' ? visionQueueRemove(url) : null; },
+      queueToggle: function (item) { return typeof visionQueueToggle === 'function' ? visionQueueToggle(item) : null; },
+      queuePin: function (url, on) { return typeof visionQueuePin === 'function' ? visionQueuePin(url, on) : null; },
+      queueClear: function (includePinned) { return typeof visionQueueClear === 'function' ? visionQueueClear(includePinned) : null; },
       toggle: function (url, on) { return typeof visionToggleItem === 'function' ? visionToggleItem(url, on) : null; },
       setAll: function (on) { return typeof visionSetAll === 'function' ? visionSetAll(on) : null; },
       block: function (name) { return typeof visionBlockName === 'function' ? visionBlockName(name) : null; },
