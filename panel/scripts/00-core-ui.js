@@ -706,7 +706,7 @@ var BRIDGE = (function(){
     channel: c.channel || 'zb-assistant',
     version: c.version || 1,
     token: String(c.token || ''),
-    cmds: ['theme', 'style', 'state', 'ready']
+    cmds: ['theme', 'style', 'state', 'ready', 'softRefresh']
   };
 })();
 
@@ -845,13 +845,20 @@ window.addEventListener('message', function(ev){
         refreshCash();
         try{ syncCartBadge(); }catch(e){}
         try{ if(typeof syncCouponBadge === 'function') syncCouponBadge(); }catch(e){}
+        try{ if(typeof syncGroupBadge === 'function') syncGroupBadge(); }catch(e){}
+        try{ if(typeof syncGaiaBadge === 'function') syncGaiaBadge(); }catch(e){}
+        try{ if(typeof renderBrief === 'function') renderBrief(); }catch(e){}
         if(state.pane === 'p-recruit'){
           _bootedRecruit = true;
           try{ renderClass(); }catch(e){}
           try{ search(); }catch(e){}
         }else{
           _bootedRecruit = false;
-          showPane(state.pane);
+          showPane(state.pane, { focus: false });
+          if(state.pane === 'p-sync'){
+            try{ if(typeof renderAiLog === 'function') renderAiLog(); }catch(e){}
+            try{ if(typeof renderCheckpoints === 'function') renderCheckpoints(); }catch(e){}
+          }
         }
       }
     }catch(e){ swallow('noisy', '软刷新面板', e); }
