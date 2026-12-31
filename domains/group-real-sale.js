@@ -535,8 +535,17 @@ if (typeof briefIncomePart === 'function') {
     } catch (e) { swallow('invariant', '读行情存档', e); }
     try {
       const g = readGroup();
-      hasGroup = (g.log || []).length > 0;
-      const last = (g.log || [])[(g.log || []).length - 1];
+      const logs = g.log || [];
+      hasGroup = logs.length > 0;
+      let last = null;
+      for (let i = logs.length - 1; i >= 0; i -= 1) {
+        const e = logs[i];
+        if (!e) continue;
+        const isTakeOnly = (e.days === 0 || String(e.notes || '').indexOf('指令提取：') === 0)
+          && !(Number(e.proceeds) > 0) && !(Array.isArray(e.sold) && e.sold.length)
+          && !(Array.isArray(e.added) && e.added.length);
+        if (!isTakeOnly) { last = e; break; }
+      }
       if (last) {
         sold = Number(last.proceeds) || 0;
         (last.sold || []).forEach(function (x) {
@@ -614,11 +623,22 @@ if (typeof briefStorePart === 'function') {
         saleTag: saleTagOf(k, unit, hasPrice ? price : 0),
       });
     });
+    const lineUnitMap = {};
+    try {
+      (groupBuildings() || []).forEach(function (b) {
+        const def = groupLineOf(g, b.name);
+        if (!def || def.none) return;
+        (def.items || []).forEach(function (it) {
+          if (it && it.name && it.unit && !lineUnitMap[it.name]) lineUnitMap[it.name] = String(it.unit);
+        });
+      });
+    } catch (e) {}
     const zeroSales = [];
     Object.keys((g && g.sale) || {}).forEach(function (k) {
       if (stocked[k]) return;
       const p = groupMatPrice(k, null);
-      const tag = saleTagOf(k, '', p);
+      const u = lineUnitMap[k] || '';
+      const tag = saleTagOf(k, u, p);
       if (tag) zeroSales.push(k + '（' + tag.replace(/^分销：/, '') + '）');
     });
     if (!rows.length && !zeroSales.length) return [];
