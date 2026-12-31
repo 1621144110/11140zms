@@ -370,9 +370,15 @@ function groupSetSale(mat, firm, ratio) {
   if (isCurrencyMat(k)) {
     return { ok: false, currency: true, mat: k, msg: '「' + k + '」本身就是货币，按 1:1 进余额，不用也不能挂分销渠道' };
   }
+  let ratioVal = ratio;
+  let activeOpt = null;
+  if (ratio && typeof ratio === 'object') {
+    ratioVal = ratio.ratio;
+    if (typeof ratio.active === 'boolean') activeOpt = ratio.active;
+  }
   const g = readGroup();
   const f = clean(firm);
-  const r = Number(String(ratio == null ? '' : ratio).replace(/[,，\s%％]/g, '')) || 0;
+  const r = Number(String(ratioVal == null ? '' : ratioVal).replace(/[,，\s%％]/g, '')) || 0;
   if (!f || r <= 0) {
     delete g.sale[k];
     writeGroup(g);
@@ -381,9 +387,12 @@ function groupSetSale(mat, firm, ratio) {
   if (!groupFirmOk(f)) return { ok: false, msg: '「' + f + '」不是你的上市公司，先去股市上市' };
   // 允许填 60 当 60% 用，也允许填 0.6
   const rr = r > 1 ? r / 100 : r;
-  g.sale[k] = { ratio: clamp(rr, 0, 1), firm: f };
+  const prev = g.sale && g.sale[k];
+  // 新建渠道默认待签约/谈判中（active: false），修改已有渠道时沿用原状态，显式传 active 时以入参为准
+  const isActive = activeOpt !== null ? activeOpt : (prev && prev.firm ? (prev.active !== false) : false);
+  g.sale[k] = { ratio: clamp(rr, 0, 1), firm: f, active: isActive };
   writeGroup(g);
-  return { ok: true, mat: k, firm: f, ratio: g.sale[k].ratio, state: groupState() };
+  return { ok: true, mat: k, firm: f, ratio: g.sale[k].ratio, active: isActive, state: groupState() };
 }
 
 /* ---------- 直接出售仓库存量 ----------
@@ -636,7 +645,7 @@ function readGroup() {
         const r = clamp(Number(v.ratio) || 0, 0, 1);
         const firm = clean(v.firm);
         if (!firm) return;
-        g.sale[k] = { ratio: r, firm: firm };
+        g.sale[k] = { ratio: r, firm: firm, active: v.active === undefined ? true : !!v.active };
       });
     }
     // 建筑等级：建筑名 -> 等级。老存档没有这一项，缺省即 1 级
@@ -715,7 +724,7 @@ function writeGroup(g) {
     if (!v || !v.firm) return;
     const r = clamp(Number(v.ratio) || 0, 0, 1);
     if (r <= 0) return;                         // 比例归零等于关掉这条渠道
-    sale[k] = { ratio: r, firm: v.firm };
+    sale[k] = { ratio: r, firm: v.firm, active: v.active !== false };
   });
   const level = {};
   Object.keys(g.level || {}).forEach(function (k) {
@@ -1107,6 +1116,7 @@ function groupTurn(opt) {
   Object.keys(g.sale || {}).forEach(function (mat) {
     const ch = g.sale[mat];
     if (!ch || !(ch.ratio > 0)) return;
+    if (ch.active === false) return;            // 谈判中/待签约或手动暂停：不扣库存不打钱
     if (!groupFirmOk(ch.firm)) return;          // 公司没了/不是自己的，这条渠道静默失效
     const hit = added.find(function (a) { return a.mat === mat; });
     if (!hit) return;
@@ -1202,7 +1212,7 @@ function groupState() {
     items.forEach(function (it) {
       const ch = g.sale[it.name];
       if (ch && ch.ratio > 0) {
-        lineSale.push({ mat: it.name, firm: ch.firm, ratio: ch.ratio, ok: groupFirmOk(ch.firm) });
+        lineSale.push({ mat: it.name, firm: ch.firm, ratio: ch.ratio, active: ch.active !== false, ok: groupFirmOk(ch.firm) });
       }
     });
     // 面板改产线时预填的「原文产线」：一栋楼原文有几条产物就列几行（已乘过等级，这里用基准值）
@@ -1231,7 +1241,7 @@ function groupState() {
     return {
       name: k, n: Number(s.n) || 0, unit: s.u || '', cap: Number(s.cap) || 0,
       price: groupMatPrice(k, s),
-      sale: sale ? { firm: sale.firm, ratio: sale.ratio } : null,
+      sale: sale ? { firm: sale.firm, ratio: sale.ratio, active: sale.active !== false } : null,
       firmOk: sale ? groupFirmOk(sale.firm) : false,
       sellFactor: sale ? groupSellFactor(sale.firm) : 1,
       // 「出售」（卖存量）用的那家与系数：没有挂渠道就用玩家第一家上市公司，都没有按 1
