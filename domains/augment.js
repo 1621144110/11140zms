@@ -1096,7 +1096,7 @@ function briefAugPart() {
   if (!who) {
     try { who = clean(personaName()); } catch (e) { who = ''; }
   }
-  if (!who || who === '{{user}}') who = '{{user}}';
+  if (!who || who === '{{user}}') who = '你';
   const names = [];
   AUG_SLOT_KEYS.forEach(function (k) {
     (a.slots[k] || []).forEach(function (it) {
@@ -1104,13 +1104,13 @@ function briefAugPart() {
     });
   });
   if (!names.length) return [];
-  const out = [who + '当前植入的义体:' + names.join(',')];
+  const out = ['【义体植入】' + who + '当前植入：' + names.join('、')];
   const bits = [];
   STAT_ORDER.forEach(function (k) {
     const v = tot.stats[k] || 0;
     if (v > 0) bits.push(k + ' +' + fmtMoney(v));
   });
-  if (bits.length) out.push('总属性加成：' + bits.join('　'));
+  if (bits.length) out.push('- 总属性加成：' + bits.join('　'));
   return [out.join('\n')];
 }
 
