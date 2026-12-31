@@ -1135,7 +1135,8 @@ function briefGunOneLines(g, headPrefix) {
   if (parts.length) out.push('- 配件：' + parts.map(function (x) { return x.name; }).join('、'));
   if (g.skin) {
     const sk = gunSkinCur(g);
-    out.push('- 涂装：' + g.skin + (sk && sk.tag ? '（' + sk.tag + '）' : '') + (sk && sk.look ? '——' + sk.look : (sk ? '' : '（' + g.skinDesc + '）')));
+    const customSkinDesc = (!sk && clean(g.skinDesc)) ? ('（' + clean(g.skinDesc) + '）') : '';
+    out.push('- 涂装：' + g.skin + (sk && sk.tag ? '（' + sk.tag + '）' : '') + (sk && sk.look ? '——' + sk.look : customSkinDesc));
     if (sk && sk.reload) out.push('  · 换弹/检视：' + sk.reload);
     if (sk && sk.muzzle) out.push('  · 开火/枪口：' + sk.muzzle);
     if (sk && sk.flavor) out.push('  · 铭文：' + sk.flavor);
