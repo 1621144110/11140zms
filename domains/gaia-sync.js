@@ -273,7 +273,7 @@ function gaiaWarLoreText() {
   try {
     const L = typeof Engine !== 'undefined' && Engine.ledger ? Engine.ledger() : null;
     const rows = (L && Array.isArray(L.roster) ? L.roster : []).filter(function (r) {
-      return r && r.qty > 0 && String(r.type || '').indexOf('建筑') !== 0;
+      return r && r.qty > 0 && !(typeof isBuilding === 'function' ? isBuilding(r) : String(r.type || '').indexOf('建筑') === 0);
     });
     if (rows.length) {
       lines.push('');

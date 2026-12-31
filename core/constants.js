@@ -16,7 +16,7 @@ const COMMENT_PRICE_RE = /[-—–_]{2,}\s*价格\s*[：:]?\s*[0-9]/;   // 条�
 const PRICE_LINE_RE = /(?:^|\n)\s*价格\s*[：:]?\s*[0-9]/;          // 正文里有独立的价格行
 const TYPE_PREFIX_RE = /^\s*([^：:\s]{1,12})\s*[：:]\s*\S/;        // 条目名开头的「分类：」
 const UNIT_HINT_RE = /单位名称|体型数据|基础属性面板|武器装备|被动技能|核心能力|物理防护|兵种定位|兵种层级|所属原型|单位形制|制式主武器|制式外貌/;
-const TYPE_WORD_RE = /兵种|单位|英雄|领主|史诗|神话|灾厄|禁忌|终焉|直升机|战斗机|机甲|种族|生物|兽|种$/;
+const TYPE_WORD_RE = /建筑|兵种|单位|英雄|领主|史诗|神话|灾厄|禁忌|终焉|直升机|战斗机|机甲|种族|生物|兽|种$/;
 
 const VAR_LEDGER = 'zb_ledger';
 const VAR_SETTINGS = 'zb_settings';

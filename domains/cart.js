@@ -41,7 +41,7 @@ function cartRows(items) {
     const bits = [it.work, it.type].filter(Boolean);
     const form = (it.form && it.form !== '原版') ? '（' + it.form + '）' : '';
     // 建筑招进来就落在这颗亚空间私属行星上，不是玩家当前所在的世界：名单里写明位置。
-    const at = (String(it.type || '').indexOf('建筑') === 0) ? ('　部署于' + gaiaHomeLabel()) : '';
+    const at = (typeof isBuilding === 'function' ? isBuilding(it) : String(it.type || '').indexOf('建筑') === 0) ? ('　部署于' + gaiaHomeLabel()) : '';
     return '· ' + it.name + form
       + (bits.length ? '（' + bits.join(' · ') + '）' : '')
       + ' × ' + it.qty

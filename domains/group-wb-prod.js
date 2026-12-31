@@ -6,6 +6,21 @@
  *   4. 解析不到有效产线或功能声明时返回 null，交回既有 AI 评估（g.learn）兜底
  */
 
+
+/** 兼容细分的建筑大类：建筑、生产建筑、军事建筑、防御建筑、科研建筑、民用建筑、奇观建筑、建筑·XX 等（不误伤建筑师/建筑工） */
+function isBuildingType(type) {
+  const t = clean(type);
+  if (!t) return false;
+  if (t === '建筑') return true;
+  if (/建筑$/.test(t)) return true;
+  if (/^建筑(?:类|设施)?(?:$|[\s·•\/\-—–_])/.test(t)) return true;
+  return false;
+}
+
+isBuilding = function (u) {
+  return !!u && isBuildingType(u.type);
+};
+
 function _parseProdScaledNum(numStr, mulStr) {
   const v = Number(String(numStr || '').replace(/[,，\s]/g, ''));
   if (!isFinite(v) || v <= 0) return 0;
