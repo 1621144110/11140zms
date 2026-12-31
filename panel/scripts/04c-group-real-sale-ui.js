@@ -19,14 +19,18 @@
     var assessed = (g.realPrice && g.realPrice[mat]) || (cur && cur.realPrice) || null;
     var wbPrice = Number((s && s.wbPrice) || (cur && cur.wbPrice) || (g.wbPriceMap && g.wbPriceMap[mat]) || 0) || 0;
     var wbLocked = wbPrice > 0;
-    var initActive = cur ? (cur.active !== false) : false; // 新建默认「谈判中」，防未成交偷跑打钱
+    var initActive = cur ? (cur.active !== false) : false; // 新建默认「谈判中/待交货」，防未交货偷跑打钱
+    var curFill = (cur && cur.fillRatio > 0 && cur.fillRatio < 1) ? cur.fillRatio : 1;
+    var curCapQty = (cur && cur.capQty > 0) ? cur.capQty : 0;
+    var hasBuyerCap = (curFill < 1) || (curCapQty > 0);
     var unitLbl = (s && s.unit) || '单位';
     var clearPriceFlag = false;
+    var clearCapFlag = false;
 
     $('sh-name').textContent = mat;
     if ($('sh-form')) {
       $('sh-form').textContent = cur
-        ? (cur.active === false ? '谈判中·暂未出货' : (cur.real ? '向现实分销中' : '分销中'))
+        ? (cur.active === false ? '谈判中/待交货' : (cur.real ? '向现实分销中' : '分销中'))
         : '未挂渠道';
     }
 
@@ -49,15 +53,26 @@
     $('sh-body').innerHTML =
       '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'
         + '<select class="inp" id="gs-firm" style="flex:1;min-width:170px" aria-label="分销渠道">' + firmHtml + '</select>'
-        + '<input class="inp" id="gs-ratio" type="number" min="1" max="100" step="5" value="' + ratio + '" aria-label="分销比例" style="width:90px">'
+        + '<span class="dim" style="font-size:11px">供货阈值</span>'
+        + '<input class="inp" id="gs-ratio" type="number" min="1" max="100" step="5" value="' + ratio + '" aria-label="最多可供分销阈值" style="width:76px">'
         + '<span class="dim" style="font-size:11px">%</span>'
       + '</div>'
       + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">'
         + '<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">'
           + '<input type="checkbox" id="gs-active"' + (initActive ? ' checked' : '') + '>'
-          + '<span>已签约生效（勾选后每回合自动出货入账；不勾选则保持「谈判中」，等剧情成交再激活）</span>'
+          + '<span>已生效出货（勾选后按供货阈值与买方吃单上限自动出货；不勾选则保持「谈判中/待交货」，囤货不打钱）</span>'
         + '</label>'
       + '</div>'
+      + (hasBuyerCap
+          ? ('<div id="gs-cap-row" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px">'
+              + '<span class="dim" style="font-size:11px">当前买方吃单上限：'
+              + (curFill < 1 ? (Math.round(curFill * 100) + '%') : '')
+              + (curFill < 1 && curCapQty > 0 ? ' · ' : '')
+              + (curCapQty > 0 ? ('每日最多 ' + fmtQty(curCapQty) + esc(unitLbl)) : '')
+              + '（余量自动留库）</span>'
+              + '<button class="btn" id="gs-clear-cap" style="padding:2px 8px;font-size:11px">重置吃单上限</button>'
+            + '</div>')
+          : '')
       + '<div id="gs-real-row" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px">'
         + '<span class="dim" style="font-size:11px">固定汇率：1 现实货币 =</span>'
         + '<input class="inp" id="gs-rate" type="number" min="0.0001" step="any" value="' + curRate + '" aria-label="现实换算CR比例" style="width:90px">'
@@ -77,6 +92,13 @@
       + '<button class="btn" id="gs-cancel">取消</button>';
     placeSheet(null);
 
+    if ($('gs-clear-cap')) {
+      $('gs-clear-cap').addEventListener('click', function () {
+        clearCapFlag = true;
+        var row = $('gs-cap-row');
+        if (row) row.innerHTML = '<span class="dim" style="font-size:11px">已标记重置买方吃单上限，保存后恢复按供货阈值出货。</span>';
+      });
+    }
     if ($('gs-reassess')) {
       $('gs-reassess').addEventListener('click', function () {
         clearPriceFlag = true;
@@ -101,7 +123,7 @@
       if ($('gs-note')) {
         var rVal = Number($('gs-rate') ? $('gs-rate').value : curRate);
         if (!isFinite(rVal) || rVal <= 0) rVal = curRate;
-        var phasePrefix = actOn ? '【已生效】每回合新产部分自动出货入账。' : '【谈判中】暂不扣库存不打钱，待剧情正式签约成交后自动启用（或随时手动开启）。';
+        var phasePrefix = actOn ? '【已生效】比例代表最多可供分销阈值，实际按买方吃单上限出货，余量自动留库。' : '【谈判中/待交货】暂不扣库存不打钱（仓库每日正常堆积），待剧情实际交货/收款后启用。';
         if (isR) {
           var noteTxt;
           if (wbLocked) {
@@ -144,12 +166,13 @@
         ? {
             ratio: r,
             active: actOn,
+            clearCap: clearCapFlag,
             realRate: ($('gs-rate') ? $('gs-rate').value : curRate),
             clearPrice: clearPriceFlag,
             unitPrice: (!clearPriceFlag && upStr !== '') ? upStr : undefined,
             currency: curStr || undefined,
           }
-        : { ratio: r, active: actOn };
+        : { ratio: r, active: actOn, clearCap: clearCapFlag };
       var res;
       try { res = ZB.group.setSale(mat, f, payload); }
       catch (e) { toast('设置失败：' + (e && e.message ? e.message : e), 'err'); return; }
@@ -197,20 +220,26 @@
         var dstName = isReal ? '现实分销' : (saleInfo.firmLabel || saleInfo.firm || '');
         var pctStr = Math.round((Number(saleInfo.ratio) || 0) * 100) + '%';
 
+        var fRat = (saleInfo.fillRatio > 0 && saleInfo.fillRatio < 1) ? saleInfo.fillRatio : 1;
+        var cQty = (saleInfo.capQty > 0) ? saleInfo.capQty : 0;
+        var capTag = '';
+        if (fRat < 1) capTag += '·吃单' + Math.round(fRat * 100) + '%';
+        if (cQty > 0) capTag += '·限' + fmtQty(cQty) + '/日';
+
         ch.classList.remove('acc', 'red', 'vio', 'sec', 'warn');
         if (!isActive) {
-          ch.textContent = pctStr + '→' + dstName + '（谈判中·未出货）';
+          ch.textContent = '≤' + pctStr + '→' + dstName + '（谈判中/待交货）';
           ch.classList.add('sec');
-          ch.title = '谈判中/待签约：过回合不扣库存、不打钱；剧情正式签约成交后自动启用，或点右侧「启用出货」手动开启';
+          ch.title = '供货阈值 ' + pctStr + '（谈判中/待交货）：过回合仓库照常堆积、不打钱；剧情实际交货/收款后自动启用，或点右侧「启用出货」手动开启';
           return;
         }
         if (isReal) {
           var suffix = wbp > 0
-            ? ('→现实分销（锁定 ' + fmt(wbp) + ' CR）')
+            ? ('→现实分销（锁定 ' + fmt(wbp) + ' CR' + capTag + '）')
             : (rp
-                ? ('→现实分销（' + fmt(rp.unitPrice) + (rp.currency || '') + '）')
-                : (mp > 0 ? ('→现实分销（' + fmt(mp) + ' CR）') : '→现实分销（未定价·禁售）'));
-          ch.textContent = pctStr + suffix;
+                ? ('→现实分销（' + fmt(rp.unitPrice) + (rp.currency || '') + capTag + '）')
+                : (mp > 0 ? ('→现实分销（' + fmt(mp) + ' CR' + capTag + '）') : '→现实分销（未定价·禁售）'));
+          ch.textContent = '≤' + pctStr + suffix;
           ch.classList.add(wbp > 0 || rp || mp > 0 ? 'vio' : 'red');
           ch.title = wbp > 0
             ? ('向现实分销（已生效）· 世界书锁定 ' + fmt(wbp) + ' CR' + (rp ? (' · 剧情价 ' + fmt(rp.unitPrice) + ' ' + (rp.currency || '')) : ''))
@@ -218,7 +247,8 @@
                 ? ('向现实分销（已生效）· 剧情价 ' + fmt(rp.unitPrice) + ' ' + (rp.currency || '现实货币') + ' · 固定汇率 1:' + rate + ' CR')
                 : (mp > 0 ? ('向现实分销（已生效）· 单价 ' + fmt(mp) + ' CR') : '向现实分销（已生效）· 未定价禁售'));
         } else {
-          ch.textContent = pctStr + '→' + dstName + (wbp > 0 ? ('（锁定 ' + fmt(wbp) + ' CR）') : '');
+          var fInner = (wbp > 0 ? ('锁定 ' + fmt(wbp) + ' CR') : '') + (wbp > 0 && capTag ? '' : '') + capTag.replace(/^·/, wbp > 0 ? '·' : '');
+          ch.textContent = '≤' + pctStr + '→' + dstName + (fInner ? ('（' + fInner + '）') : '');
           ch.classList.add(saleInfo.ok === false ? 'red' : 'acc');
           ch.title = '经「' + dstName + '」分销（已生效）' + (wbp > 0 ? (' · 世界书锁定 ' + fmt(wbp) + ' CR') : '');
         }
@@ -308,7 +338,8 @@
             sp.title = upTip + (sr.realNote || ('向现实分销，汇率 1:' + (sr.realRate || 1) + ' CR'));
             var rTxt = (sr.realGain != null && rCur !== 'CR') ? (fmt(sr.realGain) + ' ' + rCur + ' → ') : '';
             var lockTxt = sr.wbLocked ? '锁定 ' : '';
-            sp.textContent = '现实分销 ' + sr.mat + ' ' + fmtQty(sr.n) + (sr.unit || '') + '：' + rTxt + lockTxt + '+' + fmt(sr.gain) + ' CR';
+            var tagHead = sr.lumpSum ? '履约交货 ' : '现实分销 ';
+            sp.textContent = tagHead + sr.mat + ' ' + fmtQty(sr.n) + (sr.unit || '') + '：' + rTxt + lockTxt + '+' + fmt(sr.gain) + ' CR';
             row.appendChild(sp);
           });
         });
