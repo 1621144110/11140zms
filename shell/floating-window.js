@@ -28,7 +28,7 @@ const BRIDGE_STATE = 'state';
 const BRIDGE_FULL = 'full';        // 面板 → 外壳：Esc 要退出「铺满视口」的全屏
 const BRIDGE_CMD = 'cmd';
 /* 面板能执行的命令白名单。不在这张表里的一律丢弃。 */
-const BRIDGE_CMDS = ['theme', 'style', 'state', 'ready'];
+const BRIDGE_CMDS = ['theme', 'style', 'state', 'ready', 'softRefresh'];
 
 /* 每会话一个随机令牌：令牌只经 srcdoc 的 prelude 交给面板自己，
    宿主页面里别的脚本拿不到，于是「知道信道名」也不足以伪造消息。 */
@@ -714,6 +714,35 @@ function softRefreshFloat(host) {
     }
   } catch (e) { /* 跨源或未就绪时退回硬重载 */ }
   reloadFloat(host);
+}
+
+function syncFloatCash() {
+  try {
+    const W = stWin();
+    const host = W && W.document ? W.document.getElementById(FLOAT_ID) : null;
+    if (!host) return;
+    const L = readLedger();
+    const money = Number(L && L.money) || 0;
+    const cashEl = host.querySelector('.zb-f-cash b');
+    if (cashEl) cashEl.textContent = fmtMoney(money);
+    const box = host.querySelector('.zb-f-cash');
+    if (box) box.classList.toggle('warn', money <= 0);
+  } catch (e) { swallow('noisy', '同步顶栏余额', e); }
+}
+
+function syncFloatOnRefresh() {
+  syncFloatCash();
+  try {
+    const W = stWin();
+    const host = W && W.document ? W.document.getElementById(FLOAT_ID) : null;
+    if (!host || host.classList.contains('zb-hidden') || host.classList.contains('zb-min')) return;
+    const frame = host.querySelector('.zb-f-frame');
+    const win = frame && frame.contentWindow;
+    if (win && win.zbPanelReady) {
+      if (W) { try { W[HANDOFF_KEY] = Engine; } catch (e) {} }
+      barCommand(host, 'softRefresh');
+    }
+  } catch (e) { swallow('noisy', '推送面板刷新', e); }
 }
 
 function floatIsOpen(W) {
