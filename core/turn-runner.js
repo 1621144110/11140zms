@@ -237,6 +237,7 @@ function reportTurn(r) {
 }
 
 function emitPanelRefresh() {
+  try { if (typeof syncFloatOnRefresh === 'function') syncFloatOnRefresh(); } catch(e){ swallow('noisy', '同步悬浮窗', e); }
   try { if (typeof eventEmit === 'function') eventEmit('zb:refresh'); } catch(e){ swallow('noisy', '刷新界面', e); }
 }
 

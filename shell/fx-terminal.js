@@ -678,9 +678,10 @@ function briefFxPart() {
   const out = ['【外汇持仓】' + st.count + ' 笔仓位、占用保证金 ' + fmtMoney(st.used)
     + ' CR、浮动盈亏 ' + sg + fmtMoney(Math.abs(st.float)) + ' CR。'];
   (st.pos || []).slice(0, 12).forEach(function (p) {
+    const psg = p.pnl < 0 ? '−' : (p.pnl > 0 ? '+' : '');
     out.push('- ' + p.pair + ' ' + p.dirName + ' ' + p.lev + 'X · 保证金 ' + fmtMoney(p.margin)
       + ' CR · 开仓 ' + Number(p.entry).toFixed(2) + ' → 现价 ' + Number(p.price).toFixed(2)
-      + ' · 浮动 ' + (p.pnl < 0 ? '−' : '+') + fmtMoney(Math.abs(p.pnl)) + ' CR（'
+      + ' · 浮动 ' + psg + fmtMoney(Math.abs(p.pnl)) + ' CR（'
       + (p.roi > 0 ? '+' : '') + Number(p.roi).toFixed(1) + '%）');
   });
   return out;

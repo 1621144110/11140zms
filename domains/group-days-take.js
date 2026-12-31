@@ -504,9 +504,13 @@ try {
         if (typeof swallow === 'function') swallow('noisy', '玩家指令提取物资', e);
       }
     });
-    if (typeof wiredEvents !== 'undefined' && Array.isArray(wiredEvents)) {
-      wiredEvents.push(String(EV_MS));
-    }
+    setTimeout(function () {
+      try {
+        if (typeof wiredEvents !== 'undefined' && Array.isArray(wiredEvents) && wiredEvents.indexOf(String(EV_MS)) < 0) {
+          wiredEvents.push(String(EV_MS));
+        }
+      } catch (e) {}
+    }, 0);
   }
 } catch (e) {
   console.warn('[招募书助手] 仓库提取口令监听注册失败：', e);
