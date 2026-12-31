@@ -168,11 +168,17 @@ groupSetSale = function (mat, firm, ratio, realRate) {
   let manualPrice = null;
   let manualCur = '';
   let activeOpt = null;
+  let clearCap = false;
+  let fillOpt = null;
+  let capOpt = null;
   if (ratio && typeof ratio === 'object') {
     ratioVal = ratio.ratio;
     if (rateVal == null && ratio.realRate != null) rateVal = ratio.realRate;
     clearPrice = ratio.clearPrice === true;
+    clearCap = ratio.clearCap === true;
     if (typeof ratio.active === 'boolean') activeOpt = ratio.active;
+    if (ratio.fillRatio != null && isFinite(Number(ratio.fillRatio))) fillOpt = Number(ratio.fillRatio);
+    if (ratio.capQty != null && isFinite(Number(ratio.capQty))) capOpt = Number(ratio.capQty);
     if (ratio.unitPrice != null && String(ratio.unitPrice).trim() !== '') {
       manualPrice = Number(String(ratio.unitPrice).replace(/[,，\s]/g, ''));
     }
@@ -210,9 +216,16 @@ groupSetSale = function (mat, firm, ratio, realRate) {
     }
     const rr = r > 1 ? r / 100 : r;
     const prevSale = g.sale && g.sale[k];
-    // 新建渠道默认待签约/谈判中（active: false），避免剧情未成交前提前打钱
+    // 新建渠道默认谈判中/待交货（active: false），避免剧情未实际交货前提前打钱
     const isActive = activeOpt !== null ? activeOpt : (prevSale && prevSale.firm ? (prevSale.active !== false) : false);
-    g.sale[k] = { ratio: clamp(rr, 0, 1), firm: GROUP_REAL_FIRM, active: isActive };
+    const nextCh = { ratio: clamp(rr, 0, 1), firm: GROUP_REAL_FIRM, active: isActive };
+    if (!clearCap) {
+      const fr = fillOpt !== null ? (fillOpt > 1 ? fillOpt / 100 : fillOpt) : (prevSale && prevSale.fillRatio);
+      if (fr > 0 && fr < 1) nextCh.fillRatio = clamp(Math.round(fr * 10000) / 10000, 0.0001, 1);
+      const cq = capOpt !== null ? capOpt : (prevSale && prevSale.capQty);
+      if (cq > 0) nextCh.capQty = Math.min(1e12, Math.round(cq * 10000) / 10000);
+    }
+    g.sale[k] = nextCh;
     writeGroup(g);
     const wbPrice = groupWbPriceSafe(k);
     return {
@@ -222,10 +235,14 @@ groupSetSale = function (mat, firm, ratio, realRate) {
       wbPrice: wbPrice,
       wbLocked: wbPrice > 0,
       active: isActive,
-      ratio: g.sale[k].ratio, state: groupState(),
+      fillRatio: nextCh.fillRatio || 1,
+      capQty: nextCh.capQty || 0,
+      ratio: nextCh.ratio, state: groupState(),
     };
   }
-  const passArg = activeOpt !== null ? { ratio: ratioVal, active: activeOpt } : ratioVal;
+  const passArg = (activeOpt !== null || clearCap || fillOpt !== null || capOpt !== null)
+    ? { ratio: ratioVal, active: activeOpt, clearCap: clearCap, fillRatio: fillOpt, capQty: capOpt }
+    : ratioVal;
   return _rsOrigGroupSetSale(mat, firm, passArg);
 };
 
@@ -251,6 +268,8 @@ groupState = function () {
       s.real = isRealFirm(s.firm);
       s.firmLabel = groupSaleFirmLabel(s.firm);
       s.active = ch ? (ch.active !== false) : (s.active !== false);
+      s.fillRatio = (ch && ch.fillRatio > 0 && ch.fillRatio < 1) ? ch.fillRatio : 1;
+      s.capQty = (ch && ch.capQty > 0) ? ch.capQty : 0;
       const wbp = regWb(s.mat);
       s.wbPrice = wbp;
       s.wbLocked = wbp > 0;
@@ -266,6 +285,8 @@ groupState = function () {
       s.sale.real = isRealFirm(s.sale.firm);
       s.sale.firmLabel = groupSaleFirmLabel(s.sale.firm);
       s.sale.active = ch ? (ch.active !== false) : (s.sale.active !== false);
+      s.sale.fillRatio = (ch && ch.fillRatio > 0 && ch.fillRatio < 1) ? ch.fillRatio : 1;
+      s.sale.capQty = (ch && ch.capQty > 0) ? ch.capQty : 0;
       s.sale.wbPrice = wbp;
       s.sale.wbLocked = wbp > 0;
       if (s.sale.real) s.sale.realPrice = (g.realPrice && g.realPrice[s.name]) || null;
@@ -309,13 +330,35 @@ parseGroupPlan = function (src) {
       : (x.active != null ? x.active : (x.deal != null ? x.deal : (x.signed != null ? x.signed : null)));
     if (rawAct === true || rawAct === 'true' || rawAct === 1) act = true;
     else if (rawAct === false || rawAct === 'false' || rawAct === 0) act = false;
+    const rawFill = x.fillRatio != null ? x.fillRatio
+      : (x.fill_ratio != null ? x.fill_ratio : (x.absorbRatio != null ? x.absorbRatio : (x.capRatio != null ? x.capRatio : null)));
+    let fr = rawFill == null ? NaN : Number(String(rawFill).replace(/[,，\s%％]/g, ''));
+    if (isFinite(fr) && fr > 1 && fr <= 100) fr = fr / 100;
+    const hasFill = isFinite(fr) && fr >= 0 && fr <= 1;
+
+    const rawCap = x.capQty != null ? x.capQty
+      : (x.cap_qty != null ? x.cap_qty : (x.dailyCap != null ? x.dailyCap : (x.maxQty != null ? x.maxQty : null)));
+    const cq = rawCap == null ? NaN : Number(String(rawCap).replace(/[,，\s]/g, ''));
+    const hasCap = isFinite(cq) && cq > 0;
+
+    const rawDel = x.deliverQty != null ? x.deliverQty
+      : (x.deliver_qty != null ? x.deliver_qty : (x.shipQty != null ? x.shipQty : (x.fulfillQty != null ? x.fulfillQty : null)));
+    const dq = rawDel == null ? NaN : Number(String(rawDel).replace(/[,，\s]/g, ''));
+    const hasDel = isFinite(dq) && dq > 0;
+
+    const clearCap = x.clearCap === true || x.clear_cap === true;
+
     const hasUP = isFinite(up) && up >= 0;
     const hasRG = isFinite(rg) && rg >= 0;
     const hasAct = act !== null;
-    if (!hasUP && !hasRG && !hasAct) return;
+    if (!hasUP && !hasRG && !hasAct && !hasFill && !hasCap && !hasDel && !clearCap) return;
     plan.realSale.push({
       mat: mat,
       activated: act,
+      fillRatio: hasFill ? Math.round(fr * 10000) / 10000 : null,
+      capQty: hasCap ? Math.min(1e12, Math.round(cq * 10000) / 10000) : null,
+      deliverQty: hasDel ? Math.min(1e12, Math.round(dq * 10000) / 10000) : null,
+      clearCap: clearCap,
       unitPrice: hasUP ? Math.min(1e12, Math.round(up * 10000) / 10000) : null,
       realGain: hasRG ? Math.min(1e15, rg) : null,
       currency: clean(x.currency || x.cur || x.unit || '现实货币').slice(0, 16) || '现实货币',
@@ -352,13 +395,12 @@ const _rsOrigGroupSystemTextRaw = groupSystemTextRaw;
 groupSystemTextRaw = function () {
   return _rsOrigGroupSystemTextRaw() + '\n' + [
     '',
-    '【补充规矩：分销渠道成交激活与单价 realSale（严格剧情驱动）】',
-    '11. realSale（数组，默认 []）：当上下文出现「【分销渠道清单】」时，严格遵守以下三条铁律：',
-    '    · 铁律一（待签约/谈判中，严禁提前打钱与擅自估价）：标着「【谈判中·待成交】」的渠道，只有本轮剧情【明确出现正式签约、达成买卖协议、完成首批交付或实际收款】时，才在 realSale 中输出：',
-    '      {"mat": "清单中的准确物资名", "activated": true, "unitPrice": 剧情成交单价(如有), "currency": "剧情货币(如 人民币/美元/金币)", "note": "15字内成交依据"}。',
-    '      如果剧情仍在谈判、询价、试样、扯皮或尚未实际售出，【严禁】输出 activated: true，【严禁】凭空估算 unitPrice，直接留空或写 {"mat": "物资名", "activated": false}。',
-    '    · 铁律二（世界书锁定 CR 结算价）：标着「世界书锁定 X CR」的物资，汇入招募书的 CR 金额已强制锁定按世界书 CR 单价结算；剧情成交时只需输出 activated: true（若剧情有人民币/金币成交价可一并填入 unitPrice/currency 留作剧情记录，但不会覆盖招募书 CR 单价）。未标世界书锁定价的物资，只采用剧情明确谈妥的成交价（自动将中文大写数字转为阿拉伯数字，并匹配简称到清单完整物资名），无剧情成交价严禁自行估算。',
-    '    · 铁律三（已生效渠道）：标着「【已签约生效】」的渠道每回合自动结算，剧情无改价、无中断就写 []；若本轮剧情明确改价可报新 unitPrice；若本回合滞销、封锁、断供或毁约卖不出去，写 {"mat": "物资名", "realGain": 0}（若渠道彻底取消/暂停可加 "activated": false）。',
+    '【补充规矩：分销阈值、交货激活、买方吃单上限与单价 realSale（严格剧情驱动）】',
+    '11. realSale（数组，默认 []）：面板上的分销比例是【最多可供分销的出货阈值（上限）】，不是强制每回合卖光。当上下文出现「【分销渠道清单】」时，严格遵守以下四条铁律：',
+    '    · 铁律一（未实际交货/收款严禁激活；远期合同先囤货不打钱）：标着「【谈判中/待交货】」的渠道，如果剧情仍在谈判、询价、试样，或【刚签了远期合同但约定日后才交货、尚未实际发货/收款】，【严禁】输出 activated: true，也严禁凭空估算 unitPrice，让仓库每日正常堆积。只有剧情明确【开始持续交货或实际收到货款】时，才输出 {"mat": "完整物资名", "activated": true, ...}。',
+    '    · 铁律二（远期/囤货一次性履约交货 deliverQty）：若剧情明确「交货期到了，一次性交付前期囤积的 X 吨/单位货」，输出 {"mat": "完整物资名", "deliverQty": X, "note": "履约交货"}（会直接从仓库现有存量里扣 X 并按世界书锁定 CR 结算；若之后不每日自动出货，不要写 activated: true）。',
+    '    · 铁律三（买方吃单上限与余量留库）：若剧情明确买方只能吃下部分供货（如「对方只能吃下 50%」或「每天最多吃 500 吨」），在 realSale 里输出 "fillRatio": 0.5 或 "capQty": 500；引擎会按 min(供货阈值, 买方吃单上限) 结算并记住该上限，余量自动留在仓库。日后对方扩产或新签买家可报新值或 "clearCap": true。若仅本回合临时滞销/断供，写 {"mat": "完整物资名", "realGain": 0}（或 "fillRatio": 0），只停本回合不改长期上限。',
+    '    · 铁律四（世界书锁定 CR 结算价）：标着「世界书锁定 X CR」的物资，汇入招募书的 CR 金额强制锁定按世界书 CR 单价结算；剧情成交时只需输出 activated: true 或 deliverQty（若有人民币/金币报价可一并填入 unitPrice/currency 留作剧情记录，不覆盖 CR 单价）。未标世界书锁定价的物资，只采信剧情明确谈妥的成交价，无剧情成交价严禁自行估算。',
   ].join('\n');
 };
 
@@ -382,7 +424,11 @@ groupCtxText = function () {
     const pct = Math.round(ch.ratio * 100);
     const saved = g.realPrice && g.realPrice[mat];
     const wbPrice = groupWbPriceSafe(mat);
-    const phaseTag = isActive ? '【已签约生效】' : '【谈判中·待成交（未签约严禁激活/估价）】';
+    const phaseTag = isActive ? '【已生效出货】' : '【谈判中/待交货（未实际交货或收款严禁激活/估价）】';
+    const capBits = [];
+    if (ch.fillRatio > 0 && ch.fillRatio < 1) capBits.push('买方吃单上限 ' + Math.round(ch.fillRatio * 100) + '%');
+    if (ch.capQty > 0) capBits.push('买方日上限 ' + fmtQty(ch.capQty) + unit);
+    const capStr = capBits.length ? ('｜' + capBits.join('，')) : '';
     let priceStr;
     if (wbPrice > 0) {
       priceStr = '世界书锁定 ' + fmtMoney(wbPrice) + ' CR/' + unit
@@ -394,11 +440,11 @@ groupCtxText = function () {
     } else {
       priceStr = '【未定价·待剧情谈妥成交价】严禁无剧情凭空估价';
     }
-    saleRows.push('- ' + mat + '（渠道：' + groupSaleFirmLabel(ch.firm) + ' ' + pct + '%'
-      + (dailyOut > 0 ? ('，日均约 ' + fmtQty(dailyOut) + unit) : '') + '）｜' + phaseTag + '｜' + priceStr);
+    saleRows.push('- ' + mat + '（渠道：' + groupSaleFirmLabel(ch.firm) + '，最多供货阈值 ' + pct + '%'
+      + (dailyOut > 0 ? ('，日供上限约 ' + fmtQty(dailyOut) + unit) : '') + '）｜' + phaseTag + capStr + '｜' + priceStr);
   });
   if (saleRows.length) {
-    txt += '\n\n【分销渠道清单（谈判未成交严禁激活或估价；世界书有 CR 定价时锁定按世界书 CR 入账）】\n'
+    txt += '\n\n【分销渠道清单（比例=最多可供分销阈值；未实际交货严禁激活；支持 fillRatio/capQty 限制买方吃单量与 deliverQty 一次性履约交货）】\n'
       + '（无世界书锁定价时的默认换算比例：1 现实货币 = ' + st.realRate + ' CR；mat 请务必写清单里的完整物资名）\n'
       + saleRows.join('\n');
   }
@@ -411,7 +457,7 @@ groupTurn = function (opt) {
   const plan = (opt && opt.plan && typeof opt.plan === 'object') ? opt.plan : {};
   const realPlanList = Array.isArray(plan.realSale) ? plan.realSale : [];
 
-  // 先处理副模型上报的渠道激活/暂停状态，确保同回合刚签约的上市公司渠道也能正常走 _rsOrigGroupTurn
+  // 先处理副模型上报的渠道激活/暂停与买方吃单上限，确保同回合上市公司与现实分销渠道均按最新状态结算
   if (realPlanList.length) {
     const gPre = readGroup();
     let preDirty = false;
@@ -425,6 +471,27 @@ groupTurn = function (opt) {
       } else if (rs.activated === false && ch.active !== false) {
         ch.active = false;
         preDirty = true;
+      }
+      if (rs.activated !== false) {
+        if (rs.clearCap === true) {
+          if (ch.fillRatio != null || ch.capQty != null) {
+            delete ch.fillRatio;
+            delete ch.capQty;
+            preDirty = true;
+          }
+        }
+        if (rs.fillRatio != null && rs.fillRatio > 0) {
+          if (rs.fillRatio >= 1) {
+            if (ch.fillRatio != null) { delete ch.fillRatio; preDirty = true; }
+          } else if (ch.fillRatio !== rs.fillRatio) {
+            ch.fillRatio = rs.fillRatio;
+            preDirty = true;
+          }
+        }
+        if (rs.capQty != null && rs.capQty > 0 && ch.capQty !== rs.capQty) {
+          ch.capQty = rs.capQty;
+          preDirty = true;
+        }
       }
     });
     if (preDirty) writeGroup(gPre);
@@ -447,8 +514,8 @@ groupTurn = function (opt) {
     if (!rs || !rs.mat) return;
     realPlanMap[rs.mat] = rs;
     const ch = g.sale && g.sale[rs.mat];
-    // 只有渠道已生效（含本回合刚激活）且上报了明确正数单价时，才落盘剧情现实单价；谈判未成交绝不落盘估价
-    if (ch && isRealFirm(ch.firm) && ch.active !== false && rs.activated !== false && rs.unitPrice != null && rs.unitPrice > 0) {
+    // 只有渠道已生效或本回合实际履约交货（deliverQty>0）且上报了明确正数单价时，才落盘剧情现实单价；谈判未交货绝不落盘估价
+    if (ch && isRealFirm(ch.firm) && (ch.active !== false || (rs.deliverQty != null && rs.deliverQty > 0)) && rs.activated !== false && rs.unitPrice != null && rs.unitPrice > 0) {
       g.realPrice[rs.mat] = {
         unitPrice: rs.unitPrice,
         currency: rs.currency || '现实货币',
@@ -468,25 +535,40 @@ groupTurn = function (opt) {
   const extraSold = [];
   let extraProceeds = 0;
 
+  const turnDays = Math.max(1, Number(res.days) || Number(opt && opt.days) || 1);
+
   Object.keys(g.sale || {}).forEach(function (mat) {
     const ch = g.sale[mat];
     if (!ch || !(ch.ratio > 0) || !isRealFirm(ch.firm)) return;
-    // 方案 A：待签约/谈判中或手动暂停的渠道，绝不扣库存、绝不打钱
-    if (ch.active === false) return;
-
-    const hit = added.find(function (a) { return a.mat === mat; }) || null;
-    const curNewOut = (hit && hit.n > 0) ? (hit.n * ch.ratio) : 0;
-    if (!(curNewOut > 0)) return;
 
     const rs = realPlanMap[mat] || null;
-    if (rs && (rs.activated === false || (rs.realGain === 0 && !(rs.unitPrice > 0)))) {
-      // 副模型明示本回合未成交/滞销/封锁：不扣库存
-      return;
-    }
+    const isLumpDeliver = !!(rs && rs.deliverQty > 0 && rs.activated !== false);
 
+    // 方案 A：谈判中/待交货或手动暂停的渠道，日常绝不扣库存、绝不打钱（仅允许明确的一次性履约交货 deliverQty）
+    if (ch.active === false && !isLumpDeliver) return;
+
+    const hit = added.find(function (a) { return a.mat === mat; }) || null;
     const rec = g.store[mat];
     const have = rec ? Math.max(0, Number(rec.n) || 0) : 0;
-    const sellQty = Math.min(curNewOut, have);
+    if (!(have > 0)) return;
+
+    let sellQty = 0;
+    if (isLumpDeliver) {
+      // 远期合同到期 / 囤货一次性履约交货：可直接从仓库存量中扣减实际交货量
+      sellQty = Math.min(rs.deliverQty, have);
+    } else {
+      const maxOffer = (hit && hit.n > 0) ? (hit.n * ch.ratio) : 0;
+      if (!(maxOffer > 0)) return;
+      if (rs && (rs.activated === false || rs.fillRatio === 0 || (rs.realGain === 0 && !(rs.unitPrice > 0)))) {
+        // 副模型明示本回合临时滞销/封锁/断供：不扣库存，不改长期上限
+        return;
+      }
+      let targetQty = maxOffer;
+      if (ch.fillRatio > 0 && ch.fillRatio < 1) targetQty = targetQty * ch.fillRatio;
+      if (ch.capQty > 0) targetQty = Math.min(targetQty, ch.capQty * turnDays);
+      targetQty = Math.round(targetQty * 10000) / 10000;
+      sellQty = Math.min(targetQty, have);
+    }
     if (!(sellQty > 0)) return;
 
     const wbPrice = groupWbPriceSafe(mat);
@@ -570,6 +652,7 @@ groupTurn = function (opt) {
       unit: (hit && hit.unit) || (rec && rec.u) || '',
       firm: GROUP_REAL_LABEL,
       real: true,
+      lumpSum: isLumpDeliver,
       wbLocked: wbPrice > 0,
       wbPrice: wbPrice,
       unitPriceReal: unitPriceReal,
@@ -648,7 +731,8 @@ if (typeof briefIncomePart === 'function') {
             const rCur = x.realCurrency || '现实货币';
             const rPart = (x.realGain != null && rCur !== 'CR') ? ('剧情收入 ' + fmtMoney(x.realGain) + ' ' + rCur + ' → ') : '';
             const lockTxt = x.wbLocked ? '世界书锁定 ' : '';
-            soldList.push(x.mat + ' ' + qtyStr + '［向现实分销：' + rPart + lockTxt + fmtMoney(x.gain) + ' CR］');
+            const modeLbl = x.lumpSum ? '履约交货' : '向现实分销';
+            soldList.push(x.mat + ' ' + qtyStr + '［' + modeLbl + '：' + rPart + lockTxt + fmtMoney(x.gain) + ' CR］');
           } else {
             const via = x.firm ? ('经' + x.firm + '：') : '';
             soldList.push(x.mat + ' ' + qtyStr + '（' + via + fmtMoney(x.gain) + ' CR）');
@@ -683,26 +767,30 @@ if (typeof briefStorePart === 'function') {
       const isReal = isRealFirm(ch.firm);
       const isActive = ch.active !== false;
       const u = unit || '单位';
+      const capBits = [];
+      if (ch.fillRatio > 0 && ch.fillRatio < 1) capBits.push('买方吃单上限 ' + Math.round(ch.fillRatio * 100) + '%');
+      if (ch.capQty > 0) capBits.push('日上限 ' + fmtQty(ch.capQty) + u);
+      const capTxt = capBits.length ? ('，' + capBits.join('/')) : '';
       if (!isActive) {
-        const dst = isReal ? '向现实 ' : (ch.firm + ' ');
-        return '分销：' + dst + pct + '%（谈判中·暂未出货）';
+        const dst = isReal ? '向现实最多供货 ' : (ch.firm + '最多供货 ');
+        return '分销阈值：' + dst + pct + '%（谈判中/待交货·暂未出货' + capTxt + '）';
       }
       if (isReal) {
         const rp = g.realPrice && g.realPrice[mat];
         let priceInfo;
         if (wbPrice > 0) {
-          priceInfo = '已生效，锁定 ' + fmtMoney(wbPrice) + ' CR/' + u
+          priceInfo = '已生效' + capTxt + '，锁定 ' + fmtMoney(wbPrice) + ' CR/' + u
             + (rp ? ('；剧情价 ' + fmtMoney(rp.unitPrice) + ' ' + rp.currency + '/' + u) : '');
         } else if (rp) {
-          priceInfo = '已生效，' + fmtMoney(rp.unitPrice) + ' ' + rp.currency + '/' + u + '，1:' + realRate + ' CR';
+          priceInfo = '已生效' + capTxt + '，' + fmtMoney(rp.unitPrice) + ' ' + rp.currency + '/' + u + '，1:' + realRate + ' CR';
         } else if (price > 0) {
-          priceInfo = '已生效，' + fmtMoney(price) + ' CR/' + u;
+          priceInfo = '已生效' + capTxt + '，' + fmtMoney(price) + ' CR/' + u;
         } else {
-          priceInfo = '已生效·未定价禁售，1:' + realRate + ' CR';
+          priceInfo = '已生效' + capTxt + '·未定价禁售，1:' + realRate + ' CR';
         }
-        return '分销：向现实 ' + pct + '%（' + priceInfo + '）';
+        return '分销阈值：向现实最多供货 ' + pct + '%（' + priceInfo + '）';
       }
-      return '分销：' + ch.firm + ' ' + pct + '%' + (price > 0 ? '（已生效）' : '（未定价·禁售）');
+      return '分销阈值：' + ch.firm + '最多供货 ' + pct + '%' + (price > 0 ? ('（已生效' + capTxt + '）') : '（未定价·禁售）');
     };
     const keys = Object.keys((g && g.store) || {});
     const rows = [];
@@ -762,6 +850,12 @@ if (typeof briefStorePart === 'function') {
       } else {
         header = '【集团仓库】' + rows.length + ' 种物资，已估价部分约 ' + fmtMoney(Math.round(total)) + ' CR（另有 ' + unpricedCount + ' 种未定价）。';
       }
+    }
+    const hasAnySale = Object.keys((g && g.sale) || {}).some(function (k) {
+      return g.sale[k] && g.sale[k].ratio > 0;
+    });
+    if (hasAnySale) {
+      header += '（注：分销比例为最多可供分销的出货阈值，实际销量受交货期与买方吃单能力限制，未售出余量自动留库）';
     }
     const out = [header];
     rows.slice(0, 120).forEach(function (r) {
