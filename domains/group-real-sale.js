@@ -1,13 +1,12 @@
-/* ====================== 仓库向现实世界分销 + 全局图鉴跨版本迁移 ======================
-   1. 内置虚拟分销渠道「现实世界分销」（GROUP_REAL_FIRM = '__REAL__'），无需上市公司即可挂接；
-   2. 「先定价确认、再合算两回合」启动流程：
-      · 新挂现实分销（或点重评）后的第 1 回合：副模型只做定价并落盘（严格优先采用剧情中谈妥的价格），
-        本回合应分销数量先记入 realPending 暂不扣货也不发 CR；面板展示价格供玩家核对或手动修改；
-      · 第 2 回合：按最终确认的单价，将第 1 回合挂账 + 第 2 回合新产出合并一次性扣库折算 CR 结清；
-      · 第 3 回合及以后：恢复每回合自动按「出货量 × 现实单价 × 固定换算比例（预设 1:1）」结算；
-   3. 同步更新 groupMatPrice 与编制摘要：【集团仓库】的单价与估值跟随已评估现实单价（折算 CR）实时更新，
+/* ====================== 仓库向现实世界分销 + 无默认价禁售 + 全局图鉴跨版本迁移 ======================
+   1. 取消内置默认单价与 50 CR 兜底价：物资必须由「现实单价（手动或副模型评估）/ 世界书【物资单价】/ 单位原价」
+      提供明确单价才可出售或分销；无定价（单价 0）一律禁售，编制摘要亦隐藏单价与估值；
+   2. 内置虚拟分销渠道「现实世界分销」（GROUP_REAL_FIRM = '__REAL__'），无需上市公司即可挂接；
+   3. 取消延迟首次结算：只要物资已有明确单价（手动、世界书或本回合副模型报出），当回合直接按
+      「出货量 × 单价 × 固定换算比例（预设 1:1）」结算入账；无定价则不扣库存也不发 CR；
+   4. 同步更新 groupMatPrice 与编制摘要：【集团仓库】的单价与估值跟随已定价单价实时更新，
       【集团收益】标明向现实分销的现实收入与折算 CR 明细；
-   4. 顺带将全局自定义图鉴（VAR_UNITS_SAVED）迁移到 global 作用域，换版本不丢。 */
+   5. 顺带将全局自定义图鉴（VAR_UNITS_SAVED）迁移到 global 作用域，换版本不丢。 */
 
 const GROUP_REAL_FIRM = '__REAL__';
 const GROUP_REAL_LABEL = '现实世界分销';
@@ -48,25 +47,6 @@ function groupNormRealPriceMap(rawMap) {
   return out;
 }
 
-function groupNormRealPendingMap(rawMap) {
-  const out = {};
-  if (!rawMap || typeof rawMap !== 'object') return out;
-  Object.keys(rawMap).forEach(function (k) {
-    const mat = clean(k);
-    const v = rawMap[k];
-    if (!mat || !v || typeof v !== 'object') return;
-    const qty = Number(v.qty);
-    if (!isFinite(qty) || qty <= 0) return;
-    out[mat] = {
-      qty: Math.round(qty * 10000) / 10000,
-      unit: clean(v.unit || ''),
-      rounds: Math.max(1, Math.floor(Number(v.rounds) || 1)),
-      ts: Number(v.ts) || 0,
-    };
-  });
-  return out;
-}
-
 function groupSetRealRate(rate) {
   const n = Number(String(rate == null ? '' : rate).replace(/[,，\s]/g, ''));
   if (!isFinite(n) || n <= 0) return { ok: false, msg: '汇率必须大于 0' };
@@ -76,7 +56,7 @@ function groupSetRealRate(rate) {
   return { ok: true, realRate: g.realRate, state: groupState() };
 }
 
-/* ---------- 1. 包装 readGroup / writeGroup：持久化 realRate / realPrice / realPending ---------- */
+/* ---------- 1. 包装 readGroup / writeGroup：持久化 realRate / realPrice ---------- */
 const _rsOrigReadGroup = readGroup;
 readGroup = function () {
   const g = _rsOrigReadGroup();
@@ -87,9 +67,6 @@ readGroup = function () {
   g.realPrice = (raw && typeof raw === 'object')
     ? groupNormRealPriceMap(raw.realPrice)
     : {};
-  g.realPending = (raw && typeof raw === 'object')
-    ? groupNormRealPendingMap(raw.realPending)
-    : {};
   return g;
 };
 
@@ -97,33 +74,56 @@ const _rsOrigWriteGroup = writeGroup;
 writeGroup = function (g) {
   const rate = groupNormRealRate(g && g.realRate);
   const priceMap = groupNormRealPriceMap(g && g.realPrice);
-  const pendingMap = groupNormRealPendingMap(g && g.realPending);
   _rsOrigWriteGroup(g);
   const raw = getVar('chat', VAR_GROUP);
   if (raw && typeof raw === 'object') {
     raw.realRate = rate;
     raw.realPrice = priceMap;
-    raw.realPending = pendingMap;
+    delete raw.realPending;
     setVar('chat', VAR_GROUP, raw);
   }
 };
 
-/* ---------- 1b. 包装 groupMatPrice：已评估现实单价同步到仓库估值单价 ---------- */
-const _rsOrigGroupMatPrice = groupMatPrice;
+/* ---------- 1b. 重写 groupMatPrice：彻底移除默认单价与 50 兜底，仅认明确来源 ---------- */
 groupMatPrice = function (mat, rec) {
   const k = clean(mat);
+  if (!k) return 0;
+  if (isCurrencyMat(k)) return 1;
+  // 1. 玩家手动设定或副模型评估的现实单价（折算 CR）
+  try {
+    const g = readGroup();
+    const rp = g && g.realPrice && g.realPrice[k];
+    if (rp && rp.unitPrice > 0) {
+      const rate = groupNormRealRate(g.realRate);
+      const crPrice = Math.round(rp.unitPrice * rate * 100) / 100;
+      if (isFinite(crPrice) && crPrice > 0) return crPrice;
+    }
+  } catch (e) { swallow('invariant', '读现实单价', e); }
+  // 2. 世界书明确标注的物资单价（【物资单价】或【核心产能】行内单价）
+  try {
+    if (typeof groupWbMatPrice === 'function') {
+      const wbp = groupWbMatPrice(k);
+      if (isFinite(wbp) && wbp > 0) return wbp;
+    }
+  } catch (e) { swallow('invariant', '读世界书物资单价', e); }
+  // 3. 仓库条目自带单价（产线产出某可招募单位原价或世界书行内单价）
+  if (rec && Number(rec.price) > 0) return Number(rec.price);
+  // 4. 无明确来源一律返回 0（未定价，禁售）
+  return 0;
+};
+
+/* ---------- 1c. 包装 groupSell：未定价时给出清晰原因 ---------- */
+const _rsOrigGroupSell = groupSell;
+groupSell = function (mat, n) {
+  const k = clean(mat);
   if (k && !isCurrencyMat(k)) {
-    try {
-      const g = readGroup();
-      const rp = g && g.realPrice && g.realPrice[k];
-      if (rp && rp.unitPrice > 0) {
-        const rate = groupNormRealRate(g.realRate);
-        const crPrice = Math.round(rp.unitPrice * rate * 100) / 100;
-        if (isFinite(crPrice) && crPrice > 0) return crPrice;
-      }
-    } catch (e) { swallow('invariant', '读现实单价', e); }
+    const g = readGroup();
+    const rec = g && g.store && g.store[k];
+    if (rec && Number(rec.n) > 0 && !(groupMatPrice(k, rec) > 0)) {
+      return { ok: false, msg: '「' + k + '」未定价，不可出售（请在世界书写明单价、手动设定单价或接入副模型定价）' };
+    }
   }
-  return _rsOrigGroupMatPrice(mat, rec);
+  return _rsOrigGroupSell(mat, n);
 };
 
 /* ---------- 2. 包装渠道校验与设定：允许 __REAL__、汇率、手动改单价与重评 ---------- */
@@ -155,7 +155,6 @@ groupSellFirm = function (g, mat) {
 
 const _rsOrigGroupSetSale = groupSetSale;
 groupSetSale = function (mat, firm, ratio, realRate) {
-  // 兼容经由 Engine.group.setSale(mat, firm, { ratio, realRate, clearPrice, unitPrice, currency }) 3 参数传参
   let ratioVal = ratio;
   let rateVal = realRate;
   let clearPrice = false;
@@ -172,16 +171,6 @@ groupSetSale = function (mat, firm, ratio, realRate) {
   }
   const f = clean(firm);
   const k = clean(mat);
-  if (!f || Number(String(ratioVal == null ? '' : ratioVal).replace(/[,，\s%％]/g, '')) <= 0) {
-    // 撤下渠道时同步清理暂挂
-    if (k) {
-      const g0 = readGroup();
-      if (g0.realPending && g0.realPending[k]) {
-        delete g0.realPending[k];
-        writeGroup(g0);
-      }
-    }
-  }
   if (isRealFirm(f)) {
     if (!k) return { ok: false, msg: '要先说是哪样物资' };
     if (isCurrencyMat(k)) {
@@ -192,7 +181,6 @@ groupSetSale = function (mat, firm, ratio, realRate) {
     if (clearPrice && g.realPrice && g.realPrice[k]) delete g.realPrice[k];
     if (r <= 0) {
       delete g.sale[k];
-      if (g.realPending && g.realPending[k]) delete g.realPending[k];
       writeGroup(g);
       return { ok: true, mat: k, off: true, state: groupState() };
     }
@@ -218,14 +206,13 @@ groupSetSale = function (mat, firm, ratio, realRate) {
       ok: true, mat: k, firm: GROUP_REAL_FIRM, firmLabel: GROUP_REAL_LABEL,
       real: true, realRate: g.realRate,
       realPrice: g.realPrice[k] || null,
-      realPending: g.realPending[k] || null,
       ratio: g.sale[k].ratio, state: groupState(),
     };
   }
   return _rsOrigGroupSetSale(mat, firm, ratioVal);
 };
 
-/* ---------- 3. 包装 groupState：补充 real / firmLabel / realRate / realPrice / realPending ---------- */
+/* ---------- 3. 包装 groupState：补充 real / firmLabel / realRate / realPrice ---------- */
 const _rsOrigGroupState = groupState;
 groupState = function () {
   const st = _rsOrigGroupState();
@@ -234,25 +221,18 @@ groupState = function () {
   st.realFirmId = GROUP_REAL_FIRM;
   st.realFirmLabel = GROUP_REAL_LABEL;
   st.realPrice = g.realPrice || {};
-  st.realPending = g.realPending || {};
   (st.buildings || []).forEach(function (b) {
     (b.lineSale || []).forEach(function (s) {
       s.real = isRealFirm(s.firm);
       s.firmLabel = groupSaleFirmLabel(s.firm);
-      if (s.real) {
-        s.realPrice = (g.realPrice && g.realPrice[s.mat]) || null;
-        s.realPending = (g.realPending && g.realPending[s.mat]) || null;
-      }
+      if (s.real) s.realPrice = (g.realPrice && g.realPrice[s.mat]) || null;
     });
   });
   (st.store || []).forEach(function (s) {
     if (s.sale) {
       s.sale.real = isRealFirm(s.sale.firm);
       s.sale.firmLabel = groupSaleFirmLabel(s.sale.firm);
-      if (s.sale.real) {
-        s.sale.realPrice = (g.realPrice && g.realPrice[s.name]) || null;
-        s.sale.realPending = (g.realPending && g.realPending[s.name]) || null;
-      }
+      if (s.sale.real) s.sale.realPrice = (g.realPrice && g.realPrice[s.name]) || null;
     }
   });
   return st;
@@ -323,7 +303,7 @@ parseGroupBlock = function (text) {
   return null;
 };
 
-/* ---------- 5. 包装副模型提示词与上下文（第一优先采用剧情谈妥价） ---------- */
+/* ---------- 5. 包装副模型提示词与上下文（第一优先采用剧情谈妥价；无定价禁售） ---------- */
 const _rsOrigGroupSystemTextRaw = groupSystemTextRaw;
 groupSystemTextRaw = function () {
   return _rsOrigGroupSystemTextRaw() + '\n' + [
@@ -333,9 +313,8 @@ groupSystemTextRaw = function () {
     '    · 第一优先：严格采用本轮剧情或前情对话中已经谈妥、写明的现实成交价/结算价/协议价（自动将中文大写数字如「一千零八十元一吨」转为 1080，并匹配简称如「高密度铁矿砂」对应清单中的「高密度黑水铁矿砂」）。',
     '    · 标着「待评估现实单价」的物资，必须报出「每 1 仓库单位的现实售价 unitPrice」：',
     '      {"mat": "清单中的准确物资名", "unitPrice": 现实单价数字, "currency": "现实货币名(如 人民币/美元/现实货币)", "note": "15字内依据"}。',
-    '      只有剧情和前情完全没提价格时，才按现实市场行情与稀缺度自行估算。',
-    '    · 首次定价那回合引擎会先展示价格供玩家核对，下一回合再合并结算两回合账目；之后每回合自动按单价结算。',
-    '    · 即使物资标着「已评估」，只要本轮剧情里新谈妥、签协议或明确改价，就必须在 realSale 中输出新 unitPrice 覆盖旧价；若本回合滞销卖不出去可写 {"mat": "物资名", "realGain": 0}；无待评估项且无改价就写 []。',
+    '      只有剧情和前情完全没提价格时，才按现实市场行情与稀缺度自行估算；报出单价后当回合即按单价直接结算入账。',
+    '    · 即使物资标着「已定价」，只要本轮剧情里新谈妥、签协议或明确改价，就必须在 realSale 中输出新 unitPrice 覆盖旧价；若本回合滞销卖不出去可写 {"mat": "物资名", "realGain": 0}；无待评估项且无改价就写 []。',
   ].join('\n');
 };
 
@@ -352,41 +331,34 @@ groupCtxText = function () {
     const stItem = (st.store || []).find(function (x) { return x.name === mat; });
     const unit = (per && per.unit) || (stItem && stItem.unit) || '单位';
     const dailyOut = per ? per.n * ch.ratio : 0;
-    const basePrice = _rsOrigGroupMatPrice(mat, g.store[mat]);
     const pct = Math.round(ch.ratio * 100);
     const saved = g.realPrice && g.realPrice[mat];
-    const pend = g.realPending && g.realPending[mat];
+    const wbPrice = (typeof groupWbMatPrice === 'function') ? groupWbMatPrice(mat) : 0;
     let statusStr;
     if (saved) {
-      statusStr = '已评估现实单价 ' + fmtMoney(saved.unitPrice) + ' ' + saved.currency + '/' + unit
-        + (pend ? ('（含首轮挂账 ' + fmtQty(pend.qty) + unit + ' 将于本回合合算）') : '')
+      statusStr = '已定价 ' + fmtMoney(saved.unitPrice) + ' ' + saved.currency + '/' + unit
         + '（剧情未改价无需重复上报；若剧情谈妥新价请报新 unitPrice 覆盖）';
+    } else if (wbPrice > 0) {
+      statusStr = '世界书单价 ' + fmtMoney(wbPrice) + ' CR/' + unit
+        + '（剧情未另谈价时可直接按此价结算；若剧情谈妥现实价请报 unitPrice 覆盖）';
     } else {
-      statusStr = '【待评估现实单价】优先采用剧情谈妥价，无剧情价再按 1 ' + unit + ' 估算 unitPrice（本回合仅定价暂挂，下回合合算）';
+      statusStr = '【待评估现实单价】优先采用剧情谈妥价，无剧情价再按 1 ' + unit + ' 估算 unitPrice（无定价前不予出售）';
     }
     realRows.push('- ' + mat + '：分销比例 ' + pct + '%'
       + (dailyOut > 0 ? ('（日均出货约 ' + fmtQty(dailyOut) + unit + '）') : '')
-      + '，参考基价 ' + fmtMoney(basePrice) + ' CR/' + unit
       + '｜' + statusStr);
   });
   if (realRows.length) {
-    txt += '\n\n【向现实分销清单（先定价确认、后合算；剧情谈妥价绝对优先）】\n'
+    txt += '\n\n【向现实分销清单（剧情谈妥价绝对优先；无定价禁售）】\n'
       + '（固定换算比例：1 现实货币 = ' + st.realRate + ' CR；mat 请务必写清单里的完整物资名）\n'
       + realRows.join('\n');
   }
   return txt;
 };
 
-/* ---------- 6. 包装 groupTurn：第 1 回合只定价暂挂，第 2 回合合算两回合，第 3+ 回合常态结算 ---------- */
+/* ---------- 6. 包装 groupTurn：无延迟直接结算；未定价禁售（不扣库存不发 CR） ---------- */
 const _rsOrigGroupTurn = groupTurn;
 groupTurn = function (opt) {
-  // 在回合开始前记录哪些物资已经完成过定价（用来区分第 1 回合首次定价 vs 后续已确认回合）
-  const gBefore = readGroup();
-  const hadPriceBefore = {};
-  Object.keys(gBefore.realPrice || {}).forEach(function (k) {
-    if (gBefore.realPrice[k] && gBefore.realPrice[k].unitPrice > 0) hadPriceBefore[k] = true;
-  });
-
   let res;
   _realSaleBypass = true;
   try {
@@ -423,7 +395,6 @@ groupTurn = function (opt) {
   const added = Array.isArray(res.added) ? res.added : [];
 
   const extraSold = [];
-  const realDeferred = [];
   let extraProceeds = 0;
 
   Object.keys(g.sale || {}).forEach(function (mat) {
@@ -432,79 +403,64 @@ groupTurn = function (opt) {
 
     const hit = added.find(function (a) { return a.mat === mat; }) || null;
     const curNewOut = (hit && hit.n > 0) ? (hit.n * ch.ratio) : 0;
-    const pend = g.realPending && g.realPending[mat];
+    if (!(curNewOut > 0)) return;
+
     const rs = realPlanMap[mat] || null;
-
-    // 情况 A：本回合开始前尚未定价（第 1 回合 / 重评后的首回合）→ 只定价、暂挂本回合出货量，先不结清！
-    if (!hadPriceBefore[mat]) {
-      // 如果副模型只报了 realGain 没报 unitPrice，自动反推单价落盘
-      if (!(g.realPrice[mat] && g.realPrice[mat].unitPrice > 0) && rs && rs.realGain > 0 && curNewOut > 0) {
-        g.realPrice[mat] = {
-          unitPrice: Math.round((rs.realGain / curNewOut) * 10000) / 10000,
-          currency: rs.currency || '现实货币',
-          note: rs.note || '副模型首轮定价',
-          ts: Date.now(),
-        };
-        stateDirty = true;
-      }
-      if (curNewOut > 0) {
-        const prevQty = pend ? (Number(pend.qty) || 0) : 0;
-        const prevRounds = pend ? (Number(pend.rounds) || 0) : 0;
-        g.realPending[mat] = {
-          qty: Math.round((prevQty + curNewOut) * 10000) / 10000,
-          unit: (hit && hit.unit) || (pend && pend.unit) || '',
-          rounds: prevRounds + 1,
-          ts: Date.now(),
-        };
-        stateDirty = true;
-        const rp = g.realPrice[mat] || null;
-        realDeferred.push({
-          mat: mat,
-          qty: g.realPending[mat].qty,
-          unit: g.realPending[mat].unit,
-          unitPriceReal: rp ? rp.unitPrice : null,
-          currency: rp ? rp.currency : '现实货币',
-          note: rp ? rp.note : '待副模型定价',
-        });
-      }
-      return;
-    }
-
-    // 情况 B：本回合开始前已有定价 → 合并挂账（若有）+ 本回合新产出，一次性结算！
-    const pendQty = pend ? (Number(pend.qty) || 0) : 0;
-    const pendRounds = pend ? (Number(pend.rounds) || 0) : 0;
-    const wantQty = pendQty + curNewOut;
-    if (!(wantQty > 0)) return;
-
     if (rs && rs.realGain === 0 && !(rs.unitPrice > 0)) {
-      // 副模型明示本回合滞销/封锁卖不出去：不扣库存（若有旧挂账继续保留）
+      // 副模型明示本回合滞销/封锁卖不出去：不扣库存
       return;
     }
 
     const rec = g.store[mat];
     const have = rec ? Math.max(0, Number(rec.n) || 0) : 0;
-    const sellQty = Math.min(wantQty, have);
-    if (!(sellQty > 0)) {
-      if (pend) { delete g.realPending[mat]; stateDirty = true; }
-      return;
+    const sellQty = Math.min(curNewOut, have);
+    if (!(sellQty > 0)) return;
+
+    // 如果副模型只报了 realGain 没报 unitPrice，反推单价并落盘
+    if (!(g.realPrice[mat] && g.realPrice[mat].unitPrice > 0) && rs && rs.realGain > 0) {
+      g.realPrice[mat] = {
+        unitPrice: Math.round((rs.realGain / sellQty) * 10000) / 10000,
+        currency: rs.currency || '现实货币',
+        note: rs.note || '副模型结算定价',
+        ts: Date.now(),
+      };
+      stateDirty = true;
     }
 
     const saved = g.realPrice[mat];
-    let unitPriceReal = saved.unitPrice;
-    let realCurrency = saved.currency || '现实货币';
-    let realNote = saved.note || '按已确认现实单价结算';
-    let settledBy = (rs && rs.unitPrice > 0) ? 'ai-updated' : 'assessed';
-    let realGain = Math.round(sellQty * unitPriceReal * 100) / 100;
+    let unitPriceReal = 0;
+    let realCurrency = '现实货币';
+    let realNote = '';
+    let settledBy = 'assessed';
+    let realGain = 0;
+    let gain = 0;
 
-    if (rs && rs.realGain != null && rs.realGain > 0 && !(rs.unitPrice > 0)) {
-      realGain = Math.round(Number(rs.realGain) * 100) / 100;
-      unitPriceReal = Math.round((realGain / sellQty) * 10000) / 10000;
-      realCurrency = rs.currency || realCurrency;
-      realNote = rs.note || '副模型结算';
-      settledBy = 'ai';
+    if (saved && saved.unitPrice > 0) {
+      unitPriceReal = saved.unitPrice;
+      realCurrency = saved.currency || '现实货币';
+      realNote = saved.note || '按已确认现实单价结算';
+      settledBy = (rs && rs.unitPrice > 0) ? 'ai-updated' : 'assessed';
+      realGain = Math.round(sellQty * unitPriceReal * 100) / 100;
+      if (rs && rs.realGain != null && rs.realGain > 0 && !(rs.unitPrice > 0)) {
+        realGain = Math.round(Number(rs.realGain) * 100) / 100;
+        unitPriceReal = Math.round((realGain / sellQty) * 10000) / 10000;
+        realCurrency = rs.currency || realCurrency;
+        realNote = rs.note || '副模型结算';
+        settledBy = 'ai';
+      }
+      gain = Math.round(realGain * realRate * 100) / 100;
+    } else {
+      // 无现实单价时，检查世界书单价或单位原价；仍为 0 则严格禁售
+      const crPrice = groupMatPrice(mat, rec);
+      if (!(crPrice > 0)) return;
+      unitPriceReal = crPrice;
+      realCurrency = 'CR';
+      realNote = '世界书/条目单价';
+      settledBy = 'wb';
+      gain = Math.round(sellQty * crPrice * 100) / 100;
+      realGain = gain;
     }
 
-    const gain = Math.round(realGain * realRate * 100) / 100;
     if (!(gain > 0)) return;
 
     if (rec) {
@@ -512,19 +468,14 @@ groupTurn = function (opt) {
       if (rec.n <= 0) delete g.store[mat];
     }
     if (hit) {
-      const curDeduct = Math.min(hit.n, curNewOut);
-      hit.n = Math.max(0, hit.n - curDeduct);
+      hit.n = Math.max(0, hit.n - sellQty);
       hit.sold = (Number(hit.sold) || 0) + sellQty;
-    }
-    if (pend) {
-      delete g.realPending[mat];
-      stateDirty = true;
     }
     extraProceeds += gain;
     extraSold.push({
       mat: mat,
       n: sellQty,
-      unit: (hit && hit.unit) || (pend && pend.unit) || (rec && rec.u) || '',
+      unit: (hit && hit.unit) || (rec && rec.u) || '',
       firm: GROUP_REAL_LABEL,
       real: true,
       unitPriceReal: unitPriceReal,
@@ -533,13 +484,12 @@ groupTurn = function (opt) {
       realRate: realRate,
       realNote: realNote,
       settledBy: settledBy,
-      settledRounds: pendRounds + 1,
       gain: gain,
       ratio: ch.ratio,
     });
   });
 
-  if (extraSold.length || realDeferred.length || stateDirty) {
+  if (extraSold.length || stateDirty) {
     if (extraSold.length) {
       extraProceeds = Math.round(extraProceeds * 100) / 100;
       if (extraProceeds > 0) {
@@ -553,13 +503,6 @@ groupTurn = function (opt) {
         lastEntry.sold = (Array.isArray(lastEntry.sold) ? lastEntry.sold : []).concat(extraSold);
         lastEntry.proceeds = Math.round(((Number(lastEntry.proceeds) || 0) + extraProceeds) * 100) / 100;
         lastEntry.cash = Math.round(((Number(lastEntry.cash) || 0) + extraProceeds) * 100) / 100;
-      }
-    }
-    if (realDeferred.length) {
-      res.realDeferred = realDeferred;
-      if (g.log && g.log.length) {
-        const lastEntry = g.log[g.log.length - 1];
-        lastEntry.realDeferred = realDeferred;
       }
     }
     writeGroup(g);
@@ -600,9 +543,8 @@ if (typeof briefIncomePart === 'function') {
           const qtyStr = fmtQty(x.n) + (x.unit || '');
           if (x.real || isRealFirm(x.firm)) {
             const rCur = x.realCurrency || '现实货币';
-            const rPart = x.realGain != null ? ('现实收入 ' + fmtMoney(x.realGain) + ' ' + rCur + ' → ') : '';
-            const roundTag = (x.settledRounds && x.settledRounds > 1) ? ('，合算 ' + x.settledRounds + ' 回合') : '';
-            soldList.push(x.mat + ' ' + qtyStr + '［向现实分销：' + rPart + fmtMoney(x.gain) + ' CR' + roundTag + '］');
+            const rPart = (x.realGain != null && rCur !== 'CR') ? ('现实收入 ' + fmtMoney(x.realGain) + ' ' + rCur + ' → ') : '';
+            soldList.push(x.mat + ' ' + qtyStr + '［向现实分销：' + rPart + fmtMoney(x.gain) + ' CR］');
           } else {
             const via = x.firm ? ('经' + x.firm + '：') : '';
             soldList.push(x.mat + ' ' + qtyStr + '（' + via + fmtMoney(x.gain) + ' CR）');
@@ -629,73 +571,72 @@ if (typeof briefStorePart === 'function') {
     let g = null;
     try { g = readGroup(); } catch (e) { return []; }
     const realRate = groupNormRealRate(g && g.realRate);
-    const saleTagOf = function (mat, unit) {
+    const saleTagOf = function (mat, unit, price) {
       const ch = (g && g.sale && g.sale[mat]) || null;
       if (!ch || !(ch.ratio > 0)) return '';
       if (!groupFirmOk(ch.firm)) return '';
       const pct = Math.round(ch.ratio * 100);
       if (isRealFirm(ch.firm)) {
         const rp = g.realPrice && g.realPrice[mat];
-        const pend = g.realPending && g.realPending[mat];
-        const u = unit || (pend && pend.unit) || '单位';
+        const u = unit || '单位';
         const priceInfo = rp
           ? (fmtMoney(rp.unitPrice) + ' ' + rp.currency + '/' + u + '，1:' + realRate + ' CR')
-          : ('待评估单价，1:' + realRate + ' CR');
-        const pendInfo = pend ? ('，首轮暂挂 ' + fmtQty(pend.qty) + u + ' 待下回合合算') : '';
-        return '分销：向现实 ' + pct + '%（' + priceInfo + pendInfo + '）';
+          : (price > 0
+              ? (fmtMoney(price) + ' CR/' + u)
+              : ('未定价·禁售，1:' + realRate + ' CR'));
+        return '分销：向现实 ' + pct + '%（' + priceInfo + '）';
       }
-      return '分销：' + ch.firm + ' ' + pct + '%';
+      return '分销：' + ch.firm + ' ' + pct + '%' + (price > 0 ? '' : '（未定价·禁售）');
     };
     const keys = Object.keys((g && g.store) || {});
     const rows = [];
     const stocked = {};
     let total = 0;
     let pricedCount = 0;
-    let pendingPriceCount = 0;
+    let unpricedCount = 0;
     keys.forEach(function (k) {
       const s = g.store[k];
       const n = Number(s && s.n) || 0;
       if (!(n > 0)) return;
       stocked[k] = true;
-      const ch = (g && g.sale && g.sale[k]) || null;
-      const isPendingRealPrice = !!(ch && ch.ratio > 0 && isRealFirm(ch.firm)
-        && !(g.realPrice && g.realPrice[k] && g.realPrice[k].unitPrice > 0));
-      const price = isPendingRealPrice ? 0 : groupMatPrice(k, s);
+      const price = groupMatPrice(k, s);
+      const hasPrice = isFinite(price) && price > 0;
       const unit = (s && s.u) || '';
-      if (isPendingRealPrice) {
-        pendingPriceCount += 1;
-      } else {
+      if (hasPrice) {
         pricedCount += 1;
         total += n * price;
+      } else {
+        unpricedCount += 1;
       }
       rows.push({
-        name: k, n: n, unit: unit, price: price, value: n * price,
-        pendingRealPrice: isPendingRealPrice,
-        saleTag: saleTagOf(k, unit),
+        name: k, n: n, unit: unit, price: hasPrice ? price : 0, value: hasPrice ? (n * price) : 0,
+        unpriced: !hasPrice,
+        saleTag: saleTagOf(k, unit, hasPrice ? price : 0),
       });
     });
     const zeroSales = [];
     Object.keys((g && g.sale) || {}).forEach(function (k) {
       if (stocked[k]) return;
-      const tag = saleTagOf(k, '');
+      const p = groupMatPrice(k, null);
+      const tag = saleTagOf(k, '', p);
       if (tag) zeroSales.push(k + '（' + tag.replace(/^分销：/, '') + '）');
     });
     if (!rows.length && !zeroSales.length) return [];
     rows.sort(function (a, b) { return (b.value - a.value) || (b.n - a.n); });
     let header = '【集团仓库】当前无结余库存。';
     if (rows.length) {
-      if (pendingPriceCount === 0) {
+      if (unpricedCount === 0) {
         header = '【集团仓库】' + rows.length + ' 种物资，估值约 ' + fmtMoney(Math.round(total)) + ' CR。';
       } else if (pricedCount === 0) {
-        header = '【集团仓库】' + rows.length + ' 种物资（待评估单价）。';
+        header = '【集团仓库】' + rows.length + ' 种物资（未定价）。';
       } else {
-        header = '【集团仓库】' + rows.length + ' 种物资，已估价部分约 ' + fmtMoney(Math.round(total)) + ' CR（另有 ' + pendingPriceCount + ' 种待评估单价）。';
+        header = '【集团仓库】' + rows.length + ' 种物资，已估价部分约 ' + fmtMoney(Math.round(total)) + ' CR（另有 ' + unpricedCount + ' 种未定价）。';
       }
     }
     const out = [header];
     rows.slice(0, 120).forEach(function (r) {
-      const inner = r.pendingRealPrice
-        ? (r.saleTag || '待评估单价')
+      const inner = r.unpriced
+        ? (r.saleTag || '未定价')
         : ('单价 ' + fmtMoney(r.price) + '，估值 ' + fmtMoney(Math.round(r.value)) + (r.saleTag ? '，' + r.saleTag : ''));
       out.push('- ' + r.name + ' ' + fmtQty(r.n) + (r.unit ? ' ' + r.unit : '') + '（' + inner + '）');
     });

@@ -1,6 +1,6 @@
 /* ---------- 改装前置建筑锁定态面板渲染 ----------
  * 放在 panel/scripts/01-recruit-detail.js 之后加载：
- *   - 监听单位详情（ZB.detail）拿到的最新 refits 前置状态
+ *   - 同时监听 ZB.detail 与 ZB.detailByName 拿到的最新 refits 前置状态
  *   - 在 #sh-sec-refit 渲染后为带前置建筑的选项补上锁定/已解锁徽标
  *   - 捕获阶段拦截已锁定按钮的点击并弹出缺少前置建筑提示
  */
@@ -63,16 +63,24 @@
     }
   }
 
-  function hookDetailBridge() {
-    if (typeof ZB === 'undefined' || !ZB || typeof ZB.detail !== 'function' || ZB._refitPrereqHooked) return;
-    ZB._refitPrereqHooked = true;
-    var origDetail = ZB.detail;
-    ZB.detail = function () {
-      var d = origDetail.apply(ZB, arguments);
+  function wrapDetailFn(fnName) {
+    if (typeof ZB === 'undefined' || !ZB || typeof ZB[fnName] !== 'function') return;
+    var orig = ZB[fnName];
+    if (orig._refitPrereqWrapped) return;
+    var wrapped = function () {
+      var d = orig.apply(this, arguments);
       if (d && Array.isArray(d.refits)) _lastRefitSlots = d.refits;
-      else _lastRefitSlots = [];
+      else if (d) _lastRefitSlots = [];
+      setTimeout(applyRefitLocksDom, 0);
       return d;
     };
+    wrapped._refitPrereqWrapped = true;
+    ZB[fnName] = wrapped;
+  }
+
+  function hookDetailBridge() {
+    wrapDetailFn('detail');
+    wrapDetailFn('detailByName');
   }
 
   // 捕获阶段拦截锁定按钮点击，防止触发 01-recruit-detail.js 的选中逻辑
