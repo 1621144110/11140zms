@@ -615,7 +615,8 @@ function groupBuyText(lastText) {
   });
   lines.push('');
   lines.push('【最新一条回复】');
-  const body = String(lastText || '').replace(/\s+/g, ' ').slice(0, 6000);
+  const extracted = (typeof extractStoryContent === 'function') ? extractStoryContent(lastText, false) : String(lastText || '');
+  const body = String(extracted || '').replace(/\s+/g, ' ').trim();
   lines.push(body || '（没有回复）');
   return lines.join('\n');
 }
