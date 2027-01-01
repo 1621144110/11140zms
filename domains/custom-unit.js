@@ -1055,9 +1055,7 @@ function unitLoreText(u) {
   const out = [];
   out.push('【自建作战单位 · ' + u.name + '】');
   out.push('基本规格：' + th + ' · ' + sc.name + '（' + sc.sub + '） · ' + tr
-    + ' · 有效战力 ' + fmtMoney(calc.power)
-    + '（进攻 ' + calc.off + ' × 生存 ' + calc.def + '）'
-    + (calc.power > calc.basePower ? ('（原 ' + fmtMoney(calc.basePower) + '，神国赐福 +' + calc.warPct + '%）') : '')
+    + (calc.warPct > 0 ? ('（神国赐福 +' + calc.warPct + '%）') : '')
     + ' · 造价 ' + fmtMoney(calc.price) + ' CR');
   if (calc.stats) {
     out.push('九维面板：' + STAT_ORDER.map(function (k) {
@@ -1198,7 +1196,7 @@ function unitBrief() {
       rows.push(line + ' · 战区驻防（未随行）');
       return;
     }
-    line += ' · 战力 ' + fmtMoney(calc.power) + (calc.power > calc.basePower ? ('(赐福+' + calc.warPct + '%)') : '');
+    if (calc.warPct > 0) line += ' · 神国赐福+' + calc.warPct + '%';
     if (syncedHere) {
       line += ' · 详见蓝灯世界书';
       rows.push(line);
