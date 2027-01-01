@@ -282,7 +282,20 @@ function parseGroupTakeCommands(text) {
   return out;
 }
 
-function _groupLastUserMsg() {
+function _groupLastUserMsg(messageId) {
+  try {
+    if (messageId != null && typeof getChatMessages === 'function') {
+      const idx = Number(messageId);
+      if (isFinite(idx) && idx >= 0) {
+        const arr = getChatMessages(String(idx) + '-' + String(idx), { include_swipes: false }) || [];
+        const m0 = arr[0];
+        if (m0 && (m0.is_user || m0.role === 'user') && !m0.is_system) {
+          const t0 = String(m0.message != null ? m0.message : (m0.mes != null ? m0.mes : ''));
+          if (t0) return { id: idx, text: t0 };
+        }
+      }
+    }
+  } catch (e) {}
   try {
     const W = typeof stWin === 'function' ? stWin() : (typeof window !== 'undefined' ? window : null);
     const ctx = (typeof SillyTavern !== 'undefined' && SillyTavern.getContext)
@@ -306,26 +319,45 @@ function parseGroupAddLineCommands(text) {
   if (!/(?:新增|增加|添加|加|开设|增设)[^\n。！？!?]{0,16}(?:产线|生产线)/.test(raw)) return out;
   if (typeof groupResolveBuilding !== 'function') return out;
 
+  const stripWrap = typeof _groupStripWrap === 'function'
+    ? _groupStripWrap
+    : function (s) { return clean(s); };
+
   const parseMatAndQty = function (segRaw) {
     let seg = clean(segRaw).replace(/^[：:，,\s]+|[，,。；;！？!?.\s]+$/g, '');
     seg = seg.replace(/^(?:一条|两条|新|的)+/, '').trim();
     if (!seg) return null;
     // 去掉末尾常见的「/日」「/天」「/回合」「每日」「每天」修饰
-    const body = seg.replace(/(?:每[日天昼夜]|\/[日天]|\/回合)\s*$/g, '').trim();
-    // 1) 产物在前 + 数量单位在后（如「防弹衣 5000件」「医疗兵200名」）
-    let m = /^([^\d\s，,。；;：:]{1,24}?)\s*[:：]?\s*(?:约\s*)?([0-9][0-9,，]*(?:\.[0-9]+)?)\s*(亿|万|千)?\s*([^\d\s，,。；;/／]{0,8})?$/.exec(body);
-    if (m && clean(m[1])) {
+    const body = seg.replace(/(?:每[日天昼夜]|\s*[\/／]\s*(?:日|天|回合))\s*$/g, '').trim();
+    // 1a) 产物在前（允许含数字型号与【】括号，如「ZTZ-100【瓷白金缮】1辆」「M1A2 50辆」）+ 末尾数量+单位
+    let m = /^(.{1,24}?)(?:\s*[:：]\s*|\s+|(?=[0-9]))(?:约\s*)?([0-9][0-9,，]*(?:\.[0-9]+)?)\s*(亿|万|千)?\s*([^\d\s，,。；;/／【】「」『』（）()]{1,8})$/.exec(body);
+    if (m) {
+      const mat1 = stripWrap(m[1]);
+      // 防止把纯型号里的横杠数字拆开（如「ZTZ-100件」以外的「ZTZ-100」无单位已由 {1,8} 挡住；若前面紧挨字母/横杠且无空格，要求单位是常见量词）
+      const endsWithModelChar = /[A-Za-z0-9\-_]$/.test(mat1) && body.indexOf(m[2], m[1].length) === m[1].length;
       const n1 = _groupParseNum(m[2], m[3]);
-      if (n1 > 0) return { mat: clean(m[1]), n: n1, unit: clean(m[4] || '') };
+      if (mat1 && mat1.length <= 24 && n1 > 0 && !endsWithModelChar) {
+        return { mat: mat1, n: n1, unit: clean(m[4] || '') };
+      }
     }
-    // 2) 数量单位在前 + 产物在后（如「5000件防弹衣」「200名 医疗兵」）
-    m = /^(?:约\s*)?([0-9][0-9,，]*(?:\.[0-9]+)?)\s*(亿|万|千)?\s*([吨千克公斤斤克升毫升立方米方台架辆艘门挺具套箱袋包件块根支发颗枚名个人座所套轮]+)\s*([^\d\s，,。；;]{1,24})$/.exec(body);
+    // 1b) 产物在前 + 空白或冒号 + 纯数字（无单位，如「防弹衣 5000」「ZTZ-100 10」，不会误拆「ZTZ-100」）
+    m = /^(.{1,24}?)(?:\s*[:：]\s*|\s+)(?:约\s*)?([0-9][0-9,，]*(?:\.[0-9]+)?)\s*(亿|万|千)?$/.exec(body);
+    if (m) {
+      const mat1b = stripWrap(m[1]);
+      const n1b = _groupParseNum(m[2], m[3]);
+      if (mat1b && mat1b.length <= 24 && n1b > 0) {
+        return { mat: mat1b, n: n1b, unit: '' };
+      }
+    }
+    // 2) 数量单位在前 + 产物在后（如「5000件防弹衣」「1辆 ZTZ-100【瓷白金缮】」）
+    m = /^(?:约\s*)?([0-9][0-9,，]*(?:\.[0-9]+)?)\s*(亿|万|千)?\s*([吨千克公斤斤克升毫升立方米方台架辆艘门挺具套箱袋包件块根支发颗枚名个人座所套轮]+)\s*(.{1,24})$/.exec(body);
     if (m && clean(m[4])) {
+      const mat2 = stripWrap(m[4]);
       const n2 = _groupParseNum(m[1], m[2]);
-      if (n2 > 0) return { mat: clean(m[4]), n: n2, unit: clean(m[3] || '') };
+      if (mat2 && mat2.length <= 24 && n2 > 0) return { mat: mat2, n: n2, unit: clean(m[3] || '') };
     }
-    // 3) 纯产物名（未写数量，交由剧情/副模型定产）
-    const pureMat = body.replace(/^[「『【（(]+|[」』】）)]+$/g, '').trim();
+    // 3) 纯产物名（未写数量，交由剧情/副模型定产；保留【】等内部括号）
+    const pureMat = stripWrap(body);
     if (!pureMat || pureMat.length > 24) return null;
     return { mat: pureMat, n: 0, unit: '' };
   };
@@ -427,7 +459,11 @@ function groupHandleUserText(text, msgId) {
 
   if (needRefresh) {
     try { if (typeof syncFab === 'function') syncFab(); } catch (e) {}
-    try { if (typeof eventEmit === 'function') eventEmit('zb:refresh'); } catch (e) {}
+    if (typeof emitPanelRefresh === 'function') {
+      try { emitPanelRefresh(); } catch (e) {}
+    } else {
+      try { if (typeof eventEmit === 'function') eventEmit('zb:refresh'); } catch (e) {}
+    }
   }
 
   return { take: res, addedLines: addedLines, skippedLines: skippedLines };
@@ -603,14 +639,19 @@ groupTurn = function (opt) {
 try {
   if (typeof eventOn === 'function') {
     const EV_MS = (typeof tavern_events !== 'undefined' && tavern_events && tavern_events.MESSAGE_SENT) || 'message_sent';
-    eventOn(EV_MS, function (messageId) {
+    const EV_UMR = (typeof tavern_events !== 'undefined' && tavern_events && tavern_events.USER_MESSAGE_RENDERED) || 'user_message_rendered';
+    const EV_GAC = (typeof tavern_events !== 'undefined' && tavern_events && tavern_events.GENERATION_AFTER_COMMANDS) || 'generation_after_commands';
+    const onUserSent = function (messageId) {
       try {
-        const u = _groupLastUserMsg();
-        if (u && u.text) groupHandleUserText(u.text, messageId != null ? messageId : u.id);
+        const u = _groupLastUserMsg(typeof messageId === 'number' ? messageId : null);
+        if (u && u.text) groupHandleUserText(u.text, u.id != null ? u.id : messageId);
       } catch (e) {
         if (typeof swallow === 'function') swallow('noisy', '玩家指令提取物资', e);
       }
-    });
+    };
+    eventOn(EV_MS, onUserSent);
+    eventOn(EV_UMR, onUserSent);
+    eventOn(EV_GAC, function () { onUserSent(null); });
     setTimeout(function () {
       try {
         if (typeof wiredEvents !== 'undefined' && Array.isArray(wiredEvents) && wiredEvents.indexOf(String(EV_MS)) < 0) {

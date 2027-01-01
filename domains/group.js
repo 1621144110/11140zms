@@ -324,8 +324,25 @@ function groupSetLines(name, rowsIn) {
 }
 
 /** 按名字匹配已部署的集团建筑：支持精确名、去作品/派系前缀简称，避免普通剧情台词误触发。 */
+function _groupStripWrap(s) {
+  let out = clean(s);
+  const pairs = [['「', '」'], ['『', '』'], ['【', '】'], ['（', '）'], ['(', ')'], ['"', '"'], ['“', '”']];
+  let changed = true;
+  while (changed && out.length >= 2) {
+    changed = false;
+    for (const p of pairs) {
+      if (out.startsWith(p[0]) && out.endsWith(p[1])) {
+        out = clean(out.slice(p[0].length, out.length - p[1].length));
+        changed = true;
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 function groupResolveBuilding(rawName) {
-  const q = clean(rawName).replace(/^[「『【（(\s]+|[」』】）)\s]+$/g, '');
+  const q = _groupStripWrap(rawName);
   if (!q) return null;
   const bs = groupBuildings();
   if (!bs.length) return null;
@@ -354,7 +371,7 @@ function groupAddLine(name, mat, n, unit) {
   const b = groupResolveBuilding(name);
   if (!b) return { ok: false, notFound: true, msg: '集团里没有「' + clean(name) + '」，先招募部署它' };
   const nm = b.name;
-  const key = clean(mat).replace(/^[「『【（(\s]+|[」』】）)\s]+$/g, '');
+  const key = _groupStripWrap(mat);
   if (!key) return { ok: false, msg: '要先说新增什么产物' };
   if (key.length > 24) return { ok: false, msg: '「' + key.slice(0, 10) + '…」太长了，产物名最多 24 个字' };
   if (isCurrencyMat(key)) return { ok: false, currency: true, msg: '「' + key + '」是货币，直接进余额，不用挂产线' };
