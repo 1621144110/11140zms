@@ -269,7 +269,7 @@
       basePower: warRes.basePower,
       power: warRes.power,
       powerBreakdown: ref ? ref.powerBreakdown : (typeof calcUnitPowerBreakdown === 'function' ? calcUnitPowerBreakdown(warRes.stats) : null),
-      baseStats: u.stats, stats: warRes.stats, warBonus: warRes.bonusMap,
+      baseStats: u.stats, stats: warRes.stats, ratings: Array.isArray(u.ratings) ? u.ratings : [], warBonus: warRes.bonusMap,
       refits: Array.isArray(u.refits) ? u.refits : [],
       isRefit: !!(ref && ref.isRefit),
       refitKey: activeKey,
