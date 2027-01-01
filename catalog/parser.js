@@ -428,6 +428,62 @@ function _getExtraRegex() {
   return _RE_EXTRA_CACHE;
 }
 
+const RATING_GRADES = ['差', '中', '良', '优'];
+let _RE_RATING_LINE_CACHE = null;
+function _getRatingLineRegex() {
+  if (!_RE_RATING_LINE_CACHE) {
+    const tiers = ELITE_RANKS.join('|');
+    _RE_RATING_LINE_CACHE = new RegExp(
+      '^\\s*(?:[-*•·]\\s*)?([一二三四五六七八九十]+、\\s*)?([^：:\\n]{1,24})\\s*[：:]\\s*(' + tiers + ')[-－–—](优|良|中|差)\\s*$',
+      'gm'
+    );
+  }
+  return _RE_RATING_LINE_CACHE;
+}
+
+/** 解析单条 <层级>-<优/良/中/差> 评级文本为 1..32 档位分值。 */
+function parseRatingScore(label) {
+  const m = new RegExp('^(' + ELITE_RANKS.join('|') + ')[-－–—](优|良|中|差)$').exec(String(label || '').trim());
+  if (!m) return null;
+  const tierIdx = ELITE_RANKS.indexOf(m[1]);
+  const gradeIdx = RATING_GRADES.indexOf(m[2]);
+  if (tierIdx < 0 || gradeIdx < 0) return null;
+  return {
+    tier: m[1],
+    grade: m[2],
+    value: m[1] + '-' + m[2],
+    tierIdx: tierIdx,
+    gradeIdx: gradeIdx,
+    score: tierIdx * 4 + gradeIdx + 1,
+  };
+}
+
+/** 通用解析条目内所有「项目名：<层级>-<优/良/中/差>」整行评级（不写死项目名）。 */
+function parseRatedEntries(body) {
+  const out = [];
+  const seen = Object.create(null);
+  const re = _getRatingLineRegex();
+  re.lastIndex = 0;
+  let m;
+  while ((m = re.exec(body || ''))) {
+    const hasHeadingPrefix = !!m[1];
+    const key = clean(m[2]);
+    if (!key || seen[key]) continue;
+    const info = parseRatingScore(m[3] + '-' + m[4]);
+    if (!info) continue;
+    seen[key] = 1;
+    out.push({
+      k: key,
+      v: info.value,
+      tier: info.tier,
+      grade: info.grade,
+      score: info.score,
+      group: (hasHeadingPrefix || key.length > 4) ? 'ability' : 'stat',
+    });
+  }
+  return out;
+}
+
 /**
  * 统一单体战力公式：
  *   综合战力 = 进攻分(OFF) × 生存分(DEF)
@@ -603,6 +659,8 @@ function parseUnit(content, entryName, section) {
     if (stats[hit[1]] == null) stats[hit[1]] = parseNum(hit[2]);
   }
 
+  const ratings = parseRatedEntries(body);
+
   const mBody = _RE_BODY.exec(body);
   const mBg = _RE_BG.exec(body);
 
@@ -621,6 +679,7 @@ function parseUnit(content, entryName, section) {
     org: parseOrg(body),
     price,
     stats,
+    ratings,
     power,
     body: mBody ? clean(mBody[1]) : '',
     bg: mBg ? clean(mBg[1]) : '',
