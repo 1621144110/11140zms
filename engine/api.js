@@ -270,6 +270,25 @@
       prompt: function () { return { system: mergedSystemText(readMarket()), user: mergedContextText(aiCfg()) }; },
       group: function () { return { system: groupSystemText(), ctx: groupCtxText() }; },
     },
+    // 下轮参考图发送：图鉴挑图队列、自动识别候选与配置订阅（对应 shell/vision-inject.js）
+    vision: {
+      state: visionGetState,
+      cfg: visionReadCfg,
+      setCfg: visionWriteCfg,
+      catalog: visionCatalog,
+      refresh: visionRefreshDraft,
+      toggle: visionToggleItem,
+      setAll: visionSetAll,
+      block: visionBlockName,
+      unblock: visionUnblockName,
+      clearBlocked: visionClearBlocked,
+      queueAdd: visionQueueAdd,
+      queueRemove: visionQueueRemove,
+      queueToggle: visionQueueToggle,
+      queuePin: visionQueuePin,
+      queueClear: visionQueueClear,
+      onChange: visionSubscribe,
+    },
   };
   /* 编制变动后同步悬浮球上的徽标。放在这里而不是面板里，
      是因为脚本按钮、楼层形态、悬浮窗都走同一批入口。 */

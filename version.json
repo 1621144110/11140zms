@@ -1,5 +1,5 @@
 {
-  "version": "6.20.7",
+  "version": "6.20.8",
   "channel": "stable",
-  "notes": "修复副模型读剧情四大问题：1) 修正 chatSlice / aiAnalyze 按 role === 'user'|'system' 识别楼层身份，本轮玩家发言不再被误踢进前情；2) 大模型回复仅提取 <content>...</content> 之间的纯剧情（无标签时自动剥离思考链与 style/script 兜底）；3) 取消本轮 4000 字截断限额；4) 合并输出模板与顶层兜底补齐 days / take / lineQuota / realSale"
+  "notes": "修复参考图发送面板一直显示「引擎未就绪」：在 engine/api.js 补挂 vision 接口（state / cfg / setCfg / catalog / refresh / toggle / setAll / block / unblock / clearBlocked / queueAdd / queueRemove / queueToggle / queuePin / queueClear / onChange），打通 panel/scripts/10b-vision-ui.js 与 shell/vision-inject.js 的桥接"
 }
