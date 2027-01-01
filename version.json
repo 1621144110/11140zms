@@ -1,5 +1,5 @@
 {
-  "version": "6.20.8",
+  "version": "6.20.9",
   "channel": "stable",
-  "notes": "修复参考图发送面板一直显示「引擎未就绪」：在 engine/api.js 补挂 vision 接口（state / cfg / setCfg / catalog / refresh / toggle / setAll / block / unblock / clearBlocked / queueAdd / queueRemove / queueToggle / queuePin / queueClear / onChange），打通 panel/scripts/10b-vision-ui.js 与 shell/vision-inject.js 的桥接"
+  "notes": "输入栏新增「新增生产线 / 新增产线」与「设置分销」快捷弹窗（方案 A）：输入触发词弹出交互表单，确认后立即写入集团产线/分销渠道并刷新面板，同时将触发词替换为干净剧情文本；支持合并仓库与产线物资、比例快捷预设及一键撤下分销渠道"
 }
