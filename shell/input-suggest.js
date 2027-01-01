@@ -1,14 +1,15 @@
 /* ---------- 输入框快捷选单与快速设定弹窗 ----------
  * 放在 shell/vision-inject.js 之后加载：
  *   1. 在酒馆主页面 #send_textarea 光标紧邻前输入触发词时，于输入框上方弹出悬浮卡片；日常句中路过不误弹。
- *   2. 「单位」：列出当前编制内（qty > 0）的单位，点击后替换「单位」为真实单位名。
- *   3. 「提取」：列出当前集团仓库（n > 0）的货物，点击后保留「提取」并填入「提取 物资名 1单位」，
+ *   2. 点击「发图 开/关」右侧的圆圈感叹号（!）按钮，可随时查看全部触发词并点击直接弹出对应窗口。
+ *   3. 「单位」：列出当前编制内（qty > 0）的单位，点击后替换「单位」为真实单位名。
+ *   4. 「提取」：列出当前集团仓库（n > 0）的货物，点击后保留「提取」并填入「提取 物资名 1单位」，
  *      自动选中数字「1」方便直接改数量，且可直接触发 group-days-take 口令即时扣库。
- *   4. 「新增生产线」/「新增产线」：弹出快捷表单（选已部署建筑、填产物名、可选日产量与单位），
+ *   5. 「新增生产线」/「新增产线」：弹出快捷表单（选已部署建筑、填产物名、可选日产量与单位），
  *      确认后立即调用 groupAddLine 写入并刷新面板，同时将触发词替换为干净剧情文本（方案 A）。
- *   5. 「设置分销」：弹出快捷表单（选仓库或产线物资、自有上市公司、分销比例，支持撤下渠道），
- *      确认后立即调用 groupSetSale 写入并刷新面板，同时将触发词替换为干净剧情文本（方案 A）。
- *   6. 支持中文输入法（IME）防闪烁、不主动抢焦点防误触、Esc/点击外部即时收起、完整热切换卸载。
+ *   6. 「设置分销」：弹出快捷表单（选仓库或产线物资、自有上市公司或「向现实世界分销」、分销比例、
+ *      现实单价/货币/汇率与生效开关，支持撤下渠道），确认后立即调用 groupSetSale 写入并刷新面板并回填剧情。
+ *   7. 支持中文输入法（IME）防闪烁、不主动抢焦点防误触、Esc/点击外部即时收起、完整热切换卸载。
  */
 
 const INPUT_SUGGEST_ID = 'zb-input-suggest';
@@ -43,6 +44,7 @@ const _INPUT_SUGGEST_CSS = [
   '#' + INPUT_SUGGEST_ID + ' .zbs-form{padding:8px 10px;display:flex;flex-direction:column;gap:7px;}',
   '#' + INPUT_SUGGEST_ID + ' .zbs-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;}',
   '#' + INPUT_SUGGEST_ID + ' .zbs-lbl{font-size:11px;color:#9aa6ba;white-space:nowrap;}',
+  '#' + INPUT_SUGGEST_ID + ' .zbs-chk{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:#cbd5e1;cursor:pointer;user-select:none;}',
   '#' + INPUT_SUGGEST_ID + ' .zbs-inp,#' + INPUT_SUGGEST_ID + ' .zbs-sel{height:28px;padding:0 8px;',
   'border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(10,12,18,.88);color:#eef2f7;',
   'font-size:12px;box-sizing:border-box;outline:none;max-width:100%;}',
@@ -60,7 +62,24 @@ const _INPUT_SUGGEST_CSS = [
   '#' + INPUT_SUGGEST_ID + ' .zbs-btn.danger:hover{background:rgba(239,68,68,.32);color:#fff;}',
   '#' + INPUT_SUGGEST_ID + ' .zbs-err{font-size:11px;color:#fca5a5;min-height:14px;}',
   '#' + INPUT_SUGGEST_ID + ' .zbs-note{font-size:11px;color:#9aa6ba;}',
+  '#' + INPUT_SUGGEST_ID + ' .zbs-help-grid{padding:7px 9px;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;}',
+  '#' + INPUT_SUGGEST_ID + ' .zbs-help-card{display:flex;flex-direction:column;gap:3px;padding:7px 9px;border-radius:8px;',
+  'border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#e6eaf2;text-align:left;cursor:pointer;transition:all .14s;}',
+  '#' + INPUT_SUGGEST_ID + ' .zbs-help-card:hover{border-color:rgba(66,211,164,.68);background:rgba(45,179,138,.18);color:#fff;}',
+  '#' + INPUT_SUGGEST_ID + ' .zbs-help-top{display:flex;align-items:center;justify-content:space-between;gap:6px;}',
+  '#' + INPUT_SUGGEST_ID + ' .zbs-help-kw{font-size:12px;font-weight:700;color:#aef5dc;}',
+  '#' + INPUT_SUGGEST_ID + ' .zbs-help-go{font-size:10.5px;color:#9aa6ba;padding:1px 6px;border-radius:4px;background:rgba(255,255,255,.07);}',
+  '#' + INPUT_SUGGEST_ID + ' .zbs-help-card:hover .zbs-help-go{background:rgba(66,211,164,.25);color:#d7fff0;}',
+  '#' + INPUT_SUGGEST_ID + ' .zbs-help-desc{font-size:11px;color:#9aa6ba;line-height:1.35;}',
+  '#' + INPUT_SUGGEST_ID + ' .zbs-help-card:hover .zbs-help-desc{color:#d1e9e0;}',
 ].join('');
+
+const _INPUT_SUGGEST_HELP_ITEMS = [
+  { mode: 'unit', kw: '单位', desc: '选择当前编制内单位，替换填入真实单位名' },
+  { mode: 'take', kw: '提取', desc: '选择仓库货物，自动带库存单位填入提取口令' },
+  { mode: 'addline', kw: '新增生产线 / 新增产线', desc: '弹窗选建筑填产物，同步面板并回填剧情' },
+  { mode: 'sale', kw: '设置分销', desc: '弹窗挂上市公司或向现实世界分销，同步面板并回填剧情' },
+];
 
 function _suggestHostDoc() {
   if (typeof _visionHostDoc === 'function') return _visionHostDoc();
@@ -86,6 +105,16 @@ function _suggestFmtQty(n) {
   if (!isFinite(v)) return '0';
   if (Math.abs(v - Math.round(v)) < 1e-6) return String(Math.round(v));
   return String(Math.round(v * 100) / 100);
+}
+
+function _suggestRealFirmId() {
+  return typeof GROUP_REAL_FIRM !== 'undefined' ? GROUP_REAL_FIRM : '__REAL__';
+}
+
+function _suggestIsRealFirm(firm) {
+  if (typeof isRealFirm === 'function') return isRealFirm(firm);
+  const f = clean(firm);
+  return f === '__REAL__' || f === '现实世界分销' || f === '现实分销' || f === '现实世界';
 }
 
 /**
@@ -256,11 +285,13 @@ function inputSuggestBuildings() {
   } catch (e) { return []; }
 }
 
-/** 读取可分销物资（仓库存量 + 建筑产线产物，排除货币）及自有上市公司列表 */
+/** 读取可分销物资（仓库存量 + 建筑产线产物，排除货币）、自有上市公司列表与现实分销配置 */
 function inputSuggestSaleData() {
-  const g = (typeof readGroup === 'function') ? readGroup() : { store: {}, sale: {} };
+  const g = (typeof readGroup === 'function') ? readGroup() : { store: {}, sale: {}, realRate: 1, realPrice: {} };
   const saleMap = (g && g.sale) || {};
   const store = (g && g.store) || {};
+  const realPriceMap = (g && g.realPrice) || {};
+  const realRate = (g && Number(g.realRate) > 0) ? Number(g.realRate) : 1;
   const matMap = Object.create(null);
 
   function addMat(name, unit, stock, fromLine) {
@@ -269,12 +300,24 @@ function inputSuggestSaleData() {
     if (typeof isCurrencyMat === 'function' && isCurrencyMat(k)) return;
     if (!matMap[k]) {
       const ch = saleMap[k] && saleMap[k].firm ? saleMap[k] : null;
+      const isReal = !!(ch && _suggestIsRealFirm(ch.firm));
+      const rp = realPriceMap[k] && realPriceMap[k].unitPrice > 0 ? realPriceMap[k] : null;
+      let wbPrice = 0;
+      try { if (typeof groupWbPriceSafe === 'function') wbPrice = Number(groupWbPriceSafe(k)) || 0; } catch (e) {}
       matMap[k] = {
         name: k,
         unit: clean(unit || ''),
         stock: Number(stock) || 0,
         fromLine: !!fromLine,
-        sale: ch ? { firm: ch.firm, ratio: Number(ch.ratio) || 0, active: ch.active !== false } : null,
+        wbPrice: wbPrice,
+        realPrice: rp ? { unitPrice: rp.unitPrice, currency: rp.currency || '人民币' } : null,
+        sale: ch ? {
+          firm: isReal ? _suggestRealFirmId() : ch.firm,
+          firmLabel: isReal ? '现实世界分销' : ch.firm,
+          real: isReal,
+          ratio: Number(ch.ratio) || 0,
+          active: ch.active !== false,
+        } : null,
       };
     } else {
       if (!matMap[k].unit && unit) matMap[k].unit = clean(unit);
@@ -328,7 +371,7 @@ function inputSuggestSaleData() {
     }
   } catch (e) { firms = []; }
 
-  return { mats: mats, firms: firms };
+  return { mats: mats, firms: firms, realRate: realRate };
 }
 
 /** 构造方案 A 回填剧情文本（新增生产线） */
@@ -340,11 +383,17 @@ function inputSuggestBuildAddLineText(res) {
   return res.name + '新增产线 ' + res.mat + ' ' + _suggestFmtQty(res.n) + (res.unit || '') + '/天';
 }
 
-/** 构造方案 A 回填剧情文本（设置/撤下分销） */
+/** 构造方案 A 回填剧情文本（设置/撤下分销，兼容向现实世界分销） */
 function inputSuggestBuildSaleText(res) {
   if (!res || !res.mat) return '';
   if (res.off) return '撤下【' + res.mat + '】的分销渠道';
   const pct = Math.round((Number(res.ratio) || 0) * 100);
+  if (res.real || _suggestIsRealFirm(res.firm)) {
+    const rp = res.realPrice && res.realPrice.unitPrice > 0
+      ? ('，单价 ' + _suggestFmtQty(res.realPrice.unitPrice) + (res.realPrice.currency || ''))
+      : '';
+    return '设置【' + res.mat + '】向现实世界分销（比例 ' + pct + '%' + rp + '）';
+  }
   return '设置【' + res.mat + '】由【' + res.firm + '】按 ' + pct + '% 比例分销';
 }
 
@@ -395,11 +444,19 @@ function inputSuggestBuildInsert(text, trigger, item) {
 
 let _inputSuggestMountFn = null;
 let _inputSuggestDisposeFn = null;
+let _inputSuggestToggleHelpFn = null;
+let _inputSuggestOpenModeFn = null;
 function inputSuggestMount() {
   try { if (typeof _inputSuggestMountFn === 'function') _inputSuggestMountFn(); } catch (e) {}
 }
 function inputSuggestDispose() {
   try { if (typeof _inputSuggestDisposeFn === 'function') _inputSuggestDisposeFn(); } catch (e) {}
+}
+function inputSuggestToggleHelp() {
+  try { if (typeof _inputSuggestToggleHelpFn === 'function') _inputSuggestToggleHelpFn(); } catch (e) {}
+}
+function inputSuggestOpenMode(mode) {
+  try { if (typeof _inputSuggestOpenModeFn === 'function') _inputSuggestOpenModeFn(mode); } catch (e) {}
 }
 
 (function () {
@@ -420,7 +477,7 @@ function inputSuggestDispose() {
   let _saleData = null;
 
   function isFormMode(mode) {
-    return mode === 'addline' || mode === 'sale';
+    return mode === 'addline' || mode === 'sale' || mode === 'help';
   }
 
   function applyTextareaReplacement(res) {
@@ -447,34 +504,56 @@ function inputSuggestDispose() {
     if (el) el.textContent = msg || '';
   }
 
+  function syncSaleRealRow(box) {
+    if (!box) return;
+    const firmEl = box.querySelector('[data-zbs-field="firm"]');
+    const realRow = box.querySelector('[data-zbs-real-row]');
+    if (!firmEl || !realRow) return;
+    realRow.style.display = _suggestIsRealFirm(firmEl.value) ? '' : 'none';
+  }
+
   function syncSaleFormByMat(box) {
     if (!box || !_saleData) return;
     const matEl = box.querySelector('[data-zbs-field="mat"]');
     const firmEl = box.querySelector('[data-zbs-field="firm"]');
     const ratioEl = box.querySelector('[data-zbs-field="ratio"]');
+    const priceEl = box.querySelector('[data-zbs-field="unitPrice"]');
+    const curEl = box.querySelector('[data-zbs-field="currency"]');
+    const rateEl = box.querySelector('[data-zbs-field="realRate"]');
+    const actEl = box.querySelector('[data-zbs-field="active"]');
     const offBtn = box.querySelector('[data-zbs-submit="sale-off"]');
     const noteEl = box.querySelector('[data-zbs-sale-note]');
     if (!matEl) return;
     const matName = matEl.value;
     const rec = _saleData.mats.find(function (m) { return m.name === matName; }) || null;
+
+    if (rateEl) rateEl.value = String(_saleData.realRate || 1);
+    if (priceEl) priceEl.value = (rec && rec.realPrice && rec.realPrice.unitPrice > 0) ? String(rec.realPrice.unitPrice) : '';
+    if (curEl) curEl.value = (rec && rec.realPrice && rec.realPrice.currency) ? rec.realPrice.currency : '人民币';
+
     if (rec && rec.sale) {
       if (firmEl && rec.sale.firm) firmEl.value = rec.sale.firm;
       if (ratioEl) ratioEl.value = String(Math.max(1, Math.round(rec.sale.ratio * 100)));
+      if (actEl) actEl.checked = !!rec.sale.active;
       if (offBtn) offBtn.style.display = '';
       if (noteEl) {
-        noteEl.textContent = '当前渠道：' + rec.sale.firm + ' · ' + Math.round(rec.sale.ratio * 100) + '%'
-          + (rec.sale.active ? '（生效中）' : '（待交货）');
+        const wbTxt = rec.wbPrice > 0 ? (' · 世界书锁定 ' + _suggestFmtQty(rec.wbPrice) + ' CR') : '';
+        noteEl.textContent = '当前渠道：' + (rec.sale.firmLabel || rec.sale.firm) + ' · ' + Math.round(rec.sale.ratio * 100) + '%'
+          + (rec.sale.active ? '（生效中）' : '（待交货）') + wbTxt;
       }
     } else {
       if (ratioEl && (!ratioEl.value || Number(ratioEl.value) <= 0)) ratioEl.value = '100';
+      if (actEl) actEl.checked = false;
       if (offBtn) offBtn.style.display = 'none';
       if (noteEl) {
         const src = rec && rec.stock > 0
           ? ('仓库存量 ' + _suggestFmtQty(rec.stock) + (rec.unit ? (' ' + rec.unit) : ''))
           : '来自建筑产线（未入库也可预先挂分销）';
-        noteEl.textContent = '当前未挂分销 · ' + src;
+        const wbTxt = (rec && rec.wbPrice > 0) ? (' · 世界书锁定 ' + _suggestFmtQty(rec.wbPrice) + ' CR') : '';
+        noteEl.textContent = '当前未挂分销 · ' + src + wbTxt;
       }
     }
+    syncSaleRealRow(box);
     setFormError(box, '');
   }
 
@@ -518,9 +597,15 @@ function inputSuggestDispose() {
     const matEl = box.querySelector('[data-zbs-field="mat"]');
     const firmEl = box.querySelector('[data-zbs-field="firm"]');
     const ratioEl = box.querySelector('[data-zbs-field="ratio"]');
+    const priceEl = box.querySelector('[data-zbs-field="unitPrice"]');
+    const curEl = box.querySelector('[data-zbs-field="currency"]');
+    const rateEl = box.querySelector('[data-zbs-field="realRate"]');
+    const actEl = box.querySelector('[data-zbs-field="active"]');
+
     const mat = clean(matEl ? matEl.value : '');
     const firm = clean(firmEl ? firmEl.value : '');
     const ratio = Number(ratioEl ? ratioEl.value : 0);
+    const active = !!(actEl && actEl.checked);
 
     if (!mat) { setFormError(box, '请先选择物资'); return; }
     if (typeof groupSetSale !== 'function') { setFormError(box, '集团引擎未就绪'); return; }
@@ -529,13 +614,25 @@ function inputSuggestDispose() {
     if (isOff) {
       res = groupSetSale(mat, '', 0);
     } else {
-      if (!firm) { setFormError(box, '请先选择自有上市公司'); return; }
+      if (!firm) { setFormError(box, '请先选择分销渠道'); return; }
       if (!isFinite(ratio) || ratio <= 0 || ratio > 100) {
         setFormError(box, '分销比例请填 1～100 之间的数字');
         if (ratioEl) try { ratioEl.focus(); } catch (e) {}
         return;
       }
-      res = groupSetSale(mat, firm, ratio);
+      if (_suggestIsRealFirm(firm)) {
+        const opts = { ratio: ratio, active: active };
+        const rateRaw = rateEl ? String(rateEl.value || '').trim() : '';
+        if (rateRaw) opts.realRate = rateRaw;
+        const priceRaw = priceEl ? String(priceEl.value || '').trim() : '';
+        if (priceRaw) {
+          opts.unitPrice = priceRaw;
+          opts.currency = clean(curEl ? curEl.value : '') || '人民币';
+        }
+        res = groupSetSale(mat, _suggestRealFirmId(), opts);
+      } else {
+        res = groupSetSale(mat, firm, { ratio: ratio, active: active });
+      }
     }
 
     if (!res || !res.ok) {
@@ -554,6 +651,34 @@ function inputSuggestDispose() {
 
     const replaced = inputSuggestReplaceTrigger(_boundTa ? _boundTa.value : '', _trigger, saleText);
     applyTextareaReplacement(replaced);
+  }
+
+  function openModeAtCaret(mode) {
+    if (_disposed) return;
+    if (!_boundTa) bindTextarea();
+    const val = _boundTa ? String(_boundTa.value || '') : '';
+    const caret = (_boundTa && typeof _boundTa.selectionStart === 'number') ? _boundTa.selectionStart : val.length;
+    const trig = { mode: mode, keyword: '', query: '', start: caret, end: caret };
+    _dismissedKey = '';
+    _trigger = trig;
+    _activeIdx = -1;
+    if (mode === 'unit') {
+      _items = inputSuggestRosterItems('');
+    } else if (mode === 'take') {
+      _items = inputSuggestStoreItems('');
+    } else {
+      _items = [];
+    }
+    renderPopup();
+  }
+
+  function toggleHelpPopup() {
+    if (_disposed) return;
+    if (_open && _trigger && _trigger.mode === 'help') {
+      hidePopup();
+      return;
+    }
+    openModeAtCaret('help');
   }
 
   function ensurePopup() {
@@ -598,9 +723,10 @@ function inputSuggestDispose() {
 
     box.addEventListener('change', function (ev) {
       const t = ev && ev.target;
-      if (t && t.getAttribute && t.getAttribute('data-zbs-field') === 'mat' && _trigger && _trigger.mode === 'sale') {
-        syncSaleFormByMat(box);
-      }
+      if (!t || !t.getAttribute || !_trigger || _trigger.mode !== 'sale') return;
+      const field = t.getAttribute('data-zbs-field');
+      if (field === 'mat') syncSaleFormByMat(box);
+      else if (field === 'firm') syncSaleRealRow(box);
     });
 
     box.addEventListener('keydown', function (ev) {
@@ -609,12 +735,12 @@ function inputSuggestDispose() {
       if (k === 'Escape') {
         ev.preventDefault();
         ev.stopPropagation();
-        if (_trigger) _dismissedKey = _trigger.mode + ':' + _trigger.start;
+        if (_trigger && _trigger.keyword) _dismissedKey = _trigger.mode + ':' + _trigger.start;
         hidePopup();
         if (_boundTa) try { _boundTa.focus(); } catch (e) {}
         return;
       }
-      if (k === 'Enter' && _trigger && isFormMode(_trigger.mode)) {
+      if (k === 'Enter' && _trigger && (_trigger.mode === 'addline' || _trigger.mode === 'sale')) {
         const t = ev && ev.target;
         const tag = t && t.tagName ? String(t.tagName).toUpperCase() : '';
         if (tag === 'INPUT') {
@@ -630,9 +756,16 @@ function inputSuggestDispose() {
       const closeBtn = ev.target && ev.target.closest ? ev.target.closest('[data-zbs-close]') : null;
       if (closeBtn) {
         ev.preventDefault();
-        if (_trigger) _dismissedKey = _trigger.mode + ':' + _trigger.start;
+        if (_trigger && _trigger.keyword) _dismissedKey = _trigger.mode + ':' + _trigger.start;
         hidePopup();
         if (_boundTa) try { _boundTa.focus(); } catch (e) {}
+        return;
+      }
+      const launchBtn = ev.target && ev.target.closest ? ev.target.closest('[data-zbs-launch]') : null;
+      if (launchBtn) {
+        ev.preventDefault();
+        const mode = launchBtn.getAttribute('data-zbs-launch');
+        if (mode) openModeAtCaret(mode);
         return;
       }
       const ratioChip = ev.target && ev.target.closest ? ev.target.closest('[data-zbs-ratio]') : null;
@@ -673,6 +806,31 @@ function inputSuggestDispose() {
       const box = doc ? doc.getElementById(INPUT_SUGGEST_ID) : null;
       if (box) box.classList.add('zb-sug-hidden');
     } catch (e) {}
+  }
+
+  function renderHelpPopup(box) {
+    const html = [];
+    html.push(
+      '<div class="zbs-hd"><b>输入栏快捷触发词</b>'
+      + '<span>打字输入以下关键词即可弹窗，或直接点击下方卡片快速打开 · Esc 关闭</span>'
+      + '<span class="zbs-sp"></span>'
+      + '<button type="button" class="zbs-close" data-zbs-close="1" title="关闭弹窗">×</button></div>'
+    );
+    html.push('<div class="zbs-help-grid">');
+    for (let i = 0; i < _INPUT_SUGGEST_HELP_ITEMS.length; i += 1) {
+      const it = _INPUT_SUGGEST_HELP_ITEMS[i];
+      html.push(
+        '<button type="button" class="zbs-help-card" data-zbs-launch="' + _suggestEsc(it.mode) + '">'
+        + '<span class="zbs-help-top"><span class="zbs-help-kw">' + _suggestEsc(it.kw) + '</span>'
+        + '<span class="zbs-help-go">点击弹出</span></span>'
+        + '<span class="zbs-help-desc">' + _suggestEsc(it.desc) + '</span>'
+        + '</button>'
+      );
+    }
+    html.push('</div>');
+    box.innerHTML = html.join('');
+    box.classList.remove('zb-sug-hidden');
+    _open = true;
   }
 
   function renderAddLinePopup(box) {
@@ -729,47 +887,59 @@ function inputSuggestDispose() {
     _saleData = inputSuggestSaleData();
     const mats = _saleData.mats;
     const firms = _saleData.firms;
+    const realId = _suggestRealFirmId();
     const html = [];
     html.push(
       '<div class="zbs-hd"><b>设置分销</b>'
-      + '<span>选物资与自有上市公司，确认后立即同步面板并回填剧情 · Esc 关闭</span>'
+      + '<span>支持向现实世界分销或挂自有上市公司，确认后同步面板并回填剧情 · Esc 关闭</span>'
       + '<span class="zbs-sp"></span>'
       + '<button type="button" class="zbs-close" data-zbs-close="1" title="关闭弹窗">×</button></div>'
     );
-    if (!firms.length) {
-      html.push('<div class="zbs-empty">当前还没有自有上市公司，请先在股市面板完成上市后再挂分销渠道。</div>');
-    } else if (!mats.length) {
+    if (!mats.length) {
       html.push('<div class="zbs-empty">当前仓库与建筑产线暂无可分销物资（货币直接进余额，不走分销）。</div>');
     } else {
       const matOpts = mats.map(function (m) {
         const tag = m.sale
-          ? ('已挂 ' + m.sale.firm + ' ' + Math.round(m.sale.ratio * 100) + '%')
+          ? ('已挂 ' + (m.sale.firmLabel || m.sale.firm) + ' ' + Math.round(m.sale.ratio * 100) + '%')
           : (m.stock > 0 ? ('库存 ' + _suggestFmtQty(m.stock) + (m.unit || '')) : '产线产物');
         return '<option value="' + _suggestEsc(m.name) + '">' + _suggestEsc(m.name) + '（' + _suggestEsc(tag) + '）</option>';
       }).join('');
-      const firmOpts = firms.map(function (f) {
+      const firmOpts = [
+        '<option value="' + _suggestEsc(realId) + '">🌍 向现实世界分销（固定汇率，无需上市公司）</option>',
+      ].concat(firms.map(function (f) {
         return '<option value="' + _suggestEsc(f.name) + '">' + _suggestEsc(f.name)
           + (f.catName ? (' · ' + _suggestEsc(f.catName)) : '')
           + '（' + _suggestFmtQty(f.price) + ' CR/股）</option>';
-      }).join('');
+      })).join('');
       html.push('<div class="zbs-form">');
       html.push(
         '<div class="zbs-row">'
         + '<span class="zbs-lbl">物资</span>'
         + '<select class="zbs-sel" data-zbs-field="mat" style="flex:1 1 180px;min-width:150px">' + matOpts + '</select>'
-        + '<span class="zbs-lbl">公司</span>'
-        + '<select class="zbs-sel" data-zbs-field="firm" style="flex:1 1 180px;min-width:150px">' + firmOpts + '</select>'
+        + '<span class="zbs-lbl">渠道</span>'
+        + '<select class="zbs-sel" data-zbs-field="firm" style="flex:1 1 190px;min-width:160px">' + firmOpts + '</select>'
+        + '</div>'
+      );
+      html.push(
+        '<div class="zbs-row" data-zbs-real-row="1">'
+        + '<span class="zbs-lbl">现实单价</span>'
+        + '<input type="number" class="zbs-inp" data-zbs-field="unitPrice" min="0" step="any" placeholder="留空=世界书/剧情价" style="width:128px">'
+        + '<span class="zbs-lbl">货币</span>'
+        + '<input type="text" class="zbs-inp" data-zbs-field="currency" maxlength="16" value="人民币" placeholder="人民币" style="width:74px">'
+        + '<span class="zbs-lbl">汇率(1现实=CR)</span>'
+        + '<input type="number" class="zbs-inp" data-zbs-field="realRate" min="0.0001" step="any" value="' + _suggestEsc(String(_saleData.realRate || 1)) + '" style="width:76px">'
         + '</div>'
       );
       html.push(
         '<div class="zbs-row">'
         + '<span class="zbs-lbl">分销比例</span>'
-        + '<input type="number" class="zbs-inp" data-zbs-field="ratio" min="1" max="100" step="5" value="100" style="width:74px">'
+        + '<input type="number" class="zbs-inp" data-zbs-field="ratio" min="1" max="100" step="5" value="100" style="width:70px">'
         + '<span class="zbs-lbl">%</span>'
         + '<button type="button" class="zbs-chip" data-zbs-ratio="25">25%</button>'
         + '<button type="button" class="zbs-chip" data-zbs-ratio="50">50%</button>'
         + '<button type="button" class="zbs-chip" data-zbs-ratio="80">80%</button>'
         + '<button type="button" class="zbs-chip" data-zbs-ratio="100">100%</button>'
+        + '<label class="zbs-chk" title="勾选后立刻生效出货；不勾则新建为「谈判中/待交货」"><input type="checkbox" data-zbs-field="active">立即出货</label>'
         + '<span class="zbs-sp"></span>'
         + '<button type="button" class="zbs-btn pri" data-zbs-submit="sale">确认分销</button>'
         + '<button type="button" class="zbs-btn danger" data-zbs-submit="sale-off" style="display:none">撤下渠道</button>'
@@ -788,13 +958,17 @@ function inputSuggestDispose() {
     box.innerHTML = html.join('');
     box.classList.remove('zb-sug-hidden');
     _open = true;
-    if (firms.length && mats.length) syncSaleFormByMat(box);
+    if (mats.length) syncSaleFormByMat(box);
   }
 
   function renderPopup() {
     const box = ensurePopup();
     if (!box || !_trigger) {
       hidePopup();
+      return;
+    }
+    if (_trigger.mode === 'help') {
+      renderHelpPopup(box);
       return;
     }
     if (_trigger.mode === 'addline') {
@@ -879,7 +1053,6 @@ function inputSuggestDispose() {
     _dismissedKey = '';
 
     if (isFormMode(trig.mode)) {
-      // 同位置已打开同类表单时不重绘，避免清空玩家已填的内容
       if (_open && _trigger && _trigger.mode === trig.mode && _trigger.start === trig.start && _trigger.end === trig.end) {
         return;
       }
@@ -894,7 +1067,6 @@ function inputSuggestDispose() {
       ? inputSuggestRosterItems(trig.query)
       : inputSuggestStoreItems(trig.query);
 
-    // 若用户输入了筛选词且完全无匹配，自动收起避免干扰正常打字
     if (trig.query && !items.length) {
       if (_open) hidePopup();
       return;
@@ -963,7 +1135,7 @@ function inputSuggestDispose() {
           if (k === 'Escape') {
             ev.preventDefault();
             ev.stopPropagation();
-            if (_trigger) _dismissedKey = _trigger.mode + ':' + _trigger.start;
+            if (_trigger && _trigger.keyword) _dismissedKey = _trigger.mode + ':' + _trigger.start;
             hidePopup();
             return;
           }
@@ -998,6 +1170,7 @@ function inputSuggestDispose() {
         const t = ev && ev.target;
         const box = doc.getElementById(INPUT_SUGGEST_ID);
         if (t === ta || (box && box.contains && box.contains(t))) return;
+        if (t && t.closest && t.closest('[data-zbv="triggers"]')) return;
         hidePopup();
       };
 
@@ -1015,6 +1188,9 @@ function inputSuggestDispose() {
       _docClickHandler = onDocMouseDown;
     } catch (e) {}
   }
+
+  _inputSuggestToggleHelpFn = toggleHelpPopup;
+  _inputSuggestOpenModeFn = openModeAtCaret;
 
   _inputSuggestDisposeFn = function () {
     if (_disposed) return;

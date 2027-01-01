@@ -846,6 +846,8 @@ const _VISION_BAR_CSS = [
   '#' + VISION_BAR_ID + ' .zbv-master{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;',
   'border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#cfd6e4;cursor:pointer;font-size:11.5px;white-space:nowrap;transition:all .15s;}',
   '#' + VISION_BAR_ID + ' .zbv-master.on{background:rgba(45,179,138,.2);border-color:rgba(66,211,164,.55);color:#aef5dc;}',
+  '#' + VISION_BAR_ID + ' .zbv-help{flex:0 0 auto;width:20px;height:20px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#cfd6e4;cursor:pointer;font-size:12px;font-weight:700;line-height:1;transition:all .15s;}',
+  '#' + VISION_BAR_ID + ' .zbv-help:hover{border-color:rgba(66,211,164,.7);background:rgba(45,179,138,.22);color:#aef5dc;}',
   '#' + VISION_BAR_ID + ' .zbv-count{flex:0 0 auto;font-size:11px;color:#9aa6ba;white-space:nowrap;}',
   '#' + VISION_BAR_ID + ' .zbv-items{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto;overflow-x:auto;padding:1px 0;}',
   '#' + VISION_BAR_ID + ' .zbv-chip{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:2px 6px 2px 3px;border-radius:7px;',
@@ -911,6 +913,8 @@ function _visionEnsureBar() {
       if (act === 'master') {
         const cur = visionReadCfg();
         visionWriteCfg({ enabled: !cur.enabled });
+      } else if (act === 'triggers') {
+        if (typeof inputSuggestToggleHelp === 'function') inputSuggestToggleHelp();
       } else if (act === 'q-pin') {
         visionQueuePin(target.getAttribute('data-url') || '');
       } else if (act === 'q-remove') {
@@ -947,6 +951,9 @@ function _visionRenderBar() {
   html.push(
     '<button type="button" class="zbv-master' + (cfg.enabled ? ' on' : '') + '" data-zbv="master" title="点击切换参考图发送总开关">'
     + '📷 发图 ' + (cfg.enabled ? '开' : '关') + '</button>'
+  );
+  html.push(
+    '<button type="button" class="zbv-help" data-zbv="triggers" title="查看输入栏快捷触发词（点击可快速弹出窗口）" aria-label="查看输入栏快捷触发词">!</button>'
   );
 
   if (!cfg.enabled) {
