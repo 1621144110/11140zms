@@ -285,8 +285,7 @@ function gaiaWarLoreText() {
           const b = r.warBonus && r.warBonus[k];
           return k + ' ' + fmtMoney(stMap[k]) + (b ? ('(原' + fmtMoney(b.base) + ',+' + b.pct + '%)') : '');
         }).join(' / ');
-        lines.push('- ' + r.name + ' ×' + r.qty + '｜战力 ' + fmtMoney(r.power)
-          + (r.basePower && r.power > r.basePower ? ('（原' + fmtMoney(r.basePower) + '）') : '')
+        lines.push('- ' + r.name + ' ×' + r.qty
           + (statTxt ? ('｜' + statTxt) : ''));
       });
     }
