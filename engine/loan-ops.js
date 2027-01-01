@@ -23,7 +23,7 @@
     out.push('【异世界招募书 · 编制清单】');
     out.push('');
     out.push('资金余额：' + fmtMoney(L.money) + ' CR　累计支出：' + fmtMoney(L.spent) + ' CR');
-    out.push('编制规模：' + fmtMoney(L.count) + ' 单位　总战力：' + fmtMoney(L.power));
+    out.push('编制规模：' + fmtMoney(L.count) + ' 单位（' + (L.roster ? L.roster.length : 0) + ' 类）');
     out.push('');
     if (!L.roster.length) {
       out.push('（编制为空）');

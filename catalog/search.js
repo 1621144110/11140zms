@@ -117,7 +117,15 @@ function searchIndex(d, opt) {
         if (sort === 'price-asc') hits.sort((a, b) => a.price - b.price);
         else if (sort === 'price-desc') hits.sort((a, b) => b.price - a.price);
         else if (sort === 'name') hits.sort((a, b) => ZH_COLLATOR.compare(a.name, b.name));
-        else if (sort === 'power-desc') hits.sort((a, b) => b.power - a.power);
+        else if (sort === 'rank-desc' || sort === 'power-desc') {
+          hits.sort((a, b) => {
+            const ra = ELITE_RANKS.indexOf(a.rank || '');
+            const rb = ELITE_RANKS.indexOf(b.rank || '');
+            if (rb !== ra) return rb - ra;
+            if ((b.price || 0) !== (a.price || 0)) return (b.price || 0) - (a.price || 0);
+            return ZH_COLLATOR.compare(a.name, b.name);
+          });
+        }
       }
       total = hits.length;
       const start = Math.min(wantStart, total);
