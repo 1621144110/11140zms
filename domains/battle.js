@@ -77,6 +77,7 @@ function battleCampStats(camp) {
       name: r.name, qty: r.qty,
       price: ref ? ref.price : (u ? u.price : cuPrice), power: u ? uPower : cuPower,
       type: u ? u.type : (cu ? '自定义单位' : '未知'),
+      rank: u ? (u.rank || '') : '',
       work: u ? u.work : (cu ? (cu.origin || '自建编制') : '（世界书里没有）'),
       form: u ? u.form : '原版', missing: !u && !cu,
       have: Number(roster[r.name]) || 0,
@@ -117,10 +118,9 @@ function battleState() {
 function battleCampText(c, ix) {
   const NL = String.fromCharCode(10);
   const lines = ['【第 ' + (ix + 1) + ' 阵营：' + c.name + '】'
-    + c.rows.length + ' 类单位 / 共 ' + c.count + ' 个 / 战力合计 ' + c.power
-    + ' / 估值 ' + fmtMoney(c.value) + ' CR'];
+    + c.rows.length + ' 类单位 / 共 ' + c.count + ' 个 / 估值 ' + fmtMoney(c.value) + ' CR'];
   for (const r of c.rows) {
-    const bits = [r.work, r.type].filter(Boolean).join(' · ');
+    const bits = [r.work, r.type, r.rank].filter(Boolean).join(' · ');
     const form = (r.form && r.form !== '原版') ? '（' + r.form + '）' : '';
     lines.push('· ' + r.name + form + ' ×' + r.qty + (bits ? '（' + bits + '）' : '')
       + (r.missing ? '［世界书里查不到，按名字推演］' : ''));

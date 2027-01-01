@@ -34,7 +34,7 @@ function renderUnits(){
   var s = unitSafe();
 
   $('un-tabs').innerHTML = (s.tabs || []).map(function(t){
-    return '<button class="untab' + (t.on ? ' on' : '') + '" data-utab="' + esc(t.id) + '" title="' + esc(t.name) + ' · 战力 ' + fmt(t.power) + '">'
+    return '<button class="untab' + (t.on ? ' on' : '') + '" data-utab="' + esc(t.id) + '" title="' + esc(t.name) + '">'
       + (t.wbActive ? '<i class="udot" title="已接入世界书蓝灯同步"></i>' : '')
       + '<span>' + esc(t.name) + '</span>'
       + (t.owned > 0 ? ('<span class="dim" style="font-size:9.5px">×' + esc(String(t.owned)) + '</span>') : '')
@@ -63,7 +63,7 @@ function renderUnits(){
   }
   if($('un-scales')){
     $('un-scales').innerHTML = (s.scales || []).map(function(x){
-      return '<button class="unchip' + (x.id === s.scale ? ' on' : '') + '" data-uscale="' + esc(x.id) + '" title="' + esc(x.sub) + ' · 基准战力 ' + fmt(x.basePower) + '">' + esc(x.name) + '</button>';
+      return '<button class="unchip' + (x.id === s.scale ? ' on' : '') + '" data-uscale="' + esc(x.id) + '" title="' + esc(x.sub) + '">' + esc(x.name) + '</button>';
     }).join('');
   }
   if($('un-tiers')){
@@ -122,14 +122,14 @@ function renderUnits(){
     }
     gsel.value = curGid;
     if($('un-link-gun-lbl')){
-      $('un-link-gun-lbl').textContent = (s.linkGun && s.gunInfo && s.gunInfo.ready) ? '配发枪械（+15% 战力/造价）' : '配发枪械';
+      $('un-link-gun-lbl').textContent = (s.linkGun && s.gunInfo && s.gunInfo.ready) ? '配发枪械（+15% 造价）' : '配发枪械';
     }
   }
   if($('un-link-gaia')){
     $('un-link-gaia').checked = !!s.linkGaia;
     if($('un-link-gaia-lbl')){
       var ga = s.gaiaInfo || {};
-      $('un-link-gaia-lbl').textContent = ga.ready ? ('协同亚空间星球：「' + ga.name + '」（+15% 战力与造价）') : '协同亚空间星球（需先在星球改造命名）';
+      $('un-link-gaia-lbl').textContent = ga.ready ? ('协同亚空间星球：「' + ga.name + '」（+15% 造价）') : '协同亚空间星球（需先在星球改造命名）';
     }
   }
 
@@ -149,11 +149,9 @@ function renderUnits(){
     }
   }
   if($('un-v-formula')){
-    var fParts = ['进攻分 ' + (s.off != null ? s.off : 0) + ' × 生存分 ' + (s.def != null ? s.def : 0)];
-    if(s.stats){
-      fParts.push(Object.keys(s.stats).map(function(k){ return k + ' ' + fmt(s.stats[k]); }).join(' · '));
-    }
-    $('un-v-formula').textContent = fParts.join('｜');
+    $('un-v-formula').textContent = s.stats
+      ? Object.keys(s.stats).map(function(k){ return k + ' ' + fmt(s.stats[k]); }).join(' · ')
+      : '';
   }
   if($('un-v-price')) $('un-v-price').textContent = s.testMode ? ('0 CR（原 ' + fmt(s.calcPrice || 0) + '）') : (fmt(s.calcPrice || 0) + (s.priceOverride ? '（手改）' : ''));
   if($('un-pow-man') && document.activeElement !== $('un-pow-man')) $('un-pow-man').value = s.powerManual != null ? String(s.powerManual) : '';
