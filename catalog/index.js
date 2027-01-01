@@ -202,20 +202,38 @@ function assemble(units, rules) {
   }
 
   /* 预排序池 + 按作品倒排索引：searchIndex 查询时零 .sort()，翻页与筛选达百倍提速 */
-  const makeSorted = arr => ({
-    'price-asc': arr.slice().sort((a, b) => a.price - b.price),
-    'price-desc': arr.slice().sort((a, b) => b.price - a.price),
-    'power-desc': arr.slice().sort((a, b) => b.power - a.power),
-    'name': arr.slice().sort((a, b) => ZH_COLLATOR.compare(a.name, b.name)),
-  });
+  const rankOrd = u => {
+    const idx = ELITE_RANKS.indexOf(u && u.rank ? u.rank : '');
+    return idx >= 0 ? idx : -1;
+  };
+  const cmpRankDesc = (a, b) => {
+    const rd = rankOrd(b) - rankOrd(a);
+    if (rd !== 0) return rd;
+    const pd = (b.price || 0) - (a.price || 0);
+    if (pd !== 0) return pd;
+    return ZH_COLLATOR.compare(a.name, b.name);
+  };
+  const makeSorted = arr => {
+    const byRank = arr.slice().sort(cmpRankDesc);
+    return {
+      'price-asc': arr.slice().sort((a, b) => a.price - b.price),
+      'price-desc': arr.slice().sort((a, b) => b.price - a.price),
+      'rank-desc': byRank,
+      'power-desc': byRank,
+      'name': arr.slice().sort((a, b) => ZH_COLLATOR.compare(a.name, b.name)),
+    };
+  };
   const sortedBase = makeSorted(baseUnits);
   const sortedAll = makeSorted(units);
 
   const byWorkBase = Object.create(null);
   for (let wi = 0; wi < works.length; wi++) {
-    byWorkBase[works[wi]] = { 'price-asc': [], 'price-desc': [], 'power-desc': [], 'name': [] };
+    byWorkBase[works[wi]] = { 'price-asc': [], 'price-desc': [], 'rank-desc': [], 'power-desc': [], 'name': [] };
   }
-  const sortKeys = ['price-asc', 'price-desc', 'power-desc', 'name'];
+  const sortKeys = ['price-asc', 'price-desc', 'rank-desc', 'name'];
+  for (let wi = 0; wi < works.length; wi++) {
+    byWorkBase[works[wi]]['power-desc'] = byWorkBase[works[wi]]['rank-desc'];
+  }
   for (let sk = 0; sk < sortKeys.length; sk++) {
     const sKey = sortKeys[sk];
     const arr = sortedBase[sKey];
