@@ -63,14 +63,14 @@ function briefRosterPart() {
           const sgn = b.delta >= 0 ? '+' : '';
           return k + ' ' + fmtMoney(b.after) + '(' + sgn + fmtMoney(b.delta) + ')';
         }).join(' / ');
-        line += (hasWarBonus ? '｜综合战力 ' : '｜改装战力 ') + fmtMoney(r.power) + (rbTxt ? ('｜' + rbTxt) : '');
+        if (rbTxt) line += '｜改装加成：' + rbTxt;
       }
     }
     if (hasWarBonus) {
       const bTxt = Object.keys(r.warBonus).map(function (k) {
         return k + ' ' + fmtMoney(r.warBonus[k].buffed) + '(+' + r.warBonus[k].pct + '%)';
       }).join(' / ');
-      line += (hasRefitBonus ? '｜赐福：' : ('｜受福战力 ' + fmtMoney(r.power) + (bTxt ? '｜' : ''))) + bTxt;
+      if (bTxt) line += '｜神国赐福：' + bTxt;
     }
     return line;
   };
@@ -126,13 +126,12 @@ function briefLegionPart() {
       return r.name + '×' + r.qty + (r.missing ? '（世界书里查不到）' : '');
     });
     return head + '：' + (bits.length ? bits.join('、') : '（空）')
-      + '｜共 ' + lg.count + ' 个单位，战力 ' + fmtMoney(lg.power);
+      + '｜共 ' + lg.count + ' 个单位';
   };
 
   const filtered = typeof presenceIsFiltered === 'function' && presenceIsFiltered();
   if (!filtered) {
-    const out = ['【军团】' + st.count + ' 支，编入 ' + fmtMoney(st.totalUnits) + ' 个单位，战力合计 '
-      + fmtMoney(st.totalPower) + '。'];
+    const out = ['【军团】' + st.count + ' 支，编入 ' + fmtMoney(st.totalUnits) + ' 个单位。'];
     st.list.forEach(function (lg) { out.push(fmtLegion(lg)); });
     return out;
   }
@@ -145,9 +144,9 @@ function briefLegionPart() {
     else pList.push(lg);
   });
 
-  let pUnits = 0, pPower = 0;
-  pList.forEach(function (lg) { pUnits += lg.count; pPower += lg.power; });
-  const out = ['【军团】随行 ' + pList.length + ' 支（' + fmtMoney(pUnits) + ' 单位，战力 ' + fmtMoney(pPower) + '）'
+  let pUnits = 0;
+  pList.forEach(function (lg) { pUnits += lg.count; });
+  const out = ['【军团】随行 ' + pList.length + ' 支（' + fmtMoney(pUnits) + ' 单位）'
     + (gList.length ? ' · 驻防 ' + gList.length + ' 支' : '')
     + (sList.length ? ' · 待命 ' + sList.length + ' 支' : '') + '。'];
   pList.forEach(function (lg) { out.push(fmtLegion(lg)); });
