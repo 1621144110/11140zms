@@ -193,7 +193,7 @@ function groupDef(name) {
    口径死守「1 级 · 单座 · 1 回合」：座数、等级、天数都在结算时另乘，
    模型只负责「这栋楼本身一天能出多少」，绝不替玩家乘倍数。 */
 const GROUP_LEARN_MAX = 4;      // 一次请求最多补几栋，免得模型一口气编一整本
-const GROUP_LINE_MAX = 6;       // 一栋建筑最多同时挂几条产线
+const GROUP_LINE_MAX = 0;       // 0 表示单栋建筑产线不设上限
 const GROUP_LEARN_ITEMS = 4;    // 一栋建筑最多几样产物
 
 /** 这栋建筑有没有 AI 评估过的产能记录；有就拼成和 GROUP_PROD 同形的定义。 */
@@ -225,7 +225,8 @@ function groupDefOf(g, name) {
 /** 一条产线 → 结算用的产物项。产物是单位时，带上这个单位自己的单价。 */
 function lineItemOf(row) {
   const price = Number(row.price) > 0 ? Number(row.price) : unitPriceOf(row.mat);
-  return { name: row.mat, n: Number(row.n) || 0, unit: row.unit || '', price: price };
+  const n = Number(row.n) || 0;
+  return { name: row.mat, n: n, unit: row.unit || '', price: price, pending: !!(row.pending || !(n > 0)) };
 }
 
 function groupLineOf(g, name) {
@@ -294,25 +295,115 @@ function groupSetLines(name, rowsIn) {
   }
 
   const rows = [];
+  const seenMat = {};
   for (const r0 of kept) {
-    if (rows.length >= GROUP_LINE_MAX) break;
+    if (GROUP_LINE_MAX > 0 && rows.length >= GROUP_LINE_MAX) break;
     const mat = clean(r0.mat);
     if (mat.length > 24) return { ok: false, msg: '「' + mat.slice(0, 10) + '…」太长了，产物名最多 24 个字' };
     if (isCurrencyMat(mat)) return { ok: false, msg: '「' + mat + '」是货币，它本来就直接进账本，不用改产线' };
-    let qty = Number(String(r0.n == null ? '' : r0.n).replace(/[,，\s]/g, ''));
-    if (!isFinite(qty) || qty <= 0) qty = baseQty;
-    if (!isFinite(qty) || qty <= 0) {
-      return { ok: false, msg: '「' + mat + '」这条产线原来没写产量，请自己填一个每回合数量' };
+    if (seenMat[mat]) continue;
+    seenMat[mat] = true;
+    const rawNStr = String(r0.n == null ? '' : r0.n).replace(/[,，\s]/g, '');
+    let qty = rawNStr === '' ? 0 : Number(rawNStr);
+    const wantPending = r0.pending === true || rawNStr === '' || !isFinite(qty) || qty <= 0;
+    if (wantPending) {
+      qty = 0;
+    } else {
+      if (qty > 1e12) qty = 1e12;
     }
-    if (qty > 1e12) qty = 1e12;
     const unit = clean(r0.unit);
-    rows.push({ mat: mat, n: qty, unit: unit, price: unitPriceOf(mat) });
+    const rowObj = { mat: mat, n: qty, unit: unit, price: unitPriceOf(mat) };
+    if (qty <= 0) rowObj.pending = true;
+    rows.push(rowObj);
   }
   if (!rows.length) return { ok: false, msg: '至少要留一条产线' };
 
   g.line[nm] = { rows: rows, cur: false };
   writeGroup(g);
   return { ok: true, name: nm, rows: rows, mat: rows[0].mat, n: rows[0].n, unit: rows[0].unit, state: groupState() };
+}
+
+/** 按名字匹配已部署的集团建筑：支持精确名、去作品/派系前缀简称，避免普通剧情台词误触发。 */
+function groupResolveBuilding(rawName) {
+  const q = clean(rawName).replace(/^[「『【（(\s]+|[」』】）)\s]+$/g, '');
+  if (!q) return null;
+  const bs = groupBuildings();
+  if (!bs.length) return null;
+  let hit = bs.find(function (b) { return b.name === q; });
+  if (hit) return hit;
+  // 去前缀匹配（如「凝玉精炼厂」匹配「龙帝禁军·凝玉精炼厂」）
+  const stripPrefix = function (s) {
+    return String(s || '').replace(/^[^·・/\-—]+[·・/\-—]+/, '').replace(/[「『』」]/g, '').trim();
+  };
+  const qNorm = q.replace(/[「『』」]/g, '').trim();
+  hit = bs.find(function (b) { return stripPrefix(b.name) === qNorm; });
+  if (hit) return hit;
+  // 唯一后缀/包含匹配（至少 2 个字，避免单字误命中）
+  if (qNorm.length >= 2) {
+    const cands = bs.filter(function (b) {
+      const bn = b.name.replace(/[「『』」]/g, '');
+      return bn.indexOf(qNorm) >= 0 || qNorm.indexOf(bn) >= 0;
+    });
+    if (cands.length === 1) return cands[0];
+  }
+  return null;
+}
+
+/** 为某栋已部署建筑追加一条新产线：保留原有产线；同名产线已存在时直接跳过；数量未填则标为待定产。 */
+function groupAddLine(name, mat, n, unit) {
+  const b = groupResolveBuilding(name);
+  if (!b) return { ok: false, notFound: true, msg: '集团里没有「' + clean(name) + '」，先招募部署它' };
+  const nm = b.name;
+  const key = clean(mat).replace(/^[「『【（(\s]+|[」』】）)\s]+$/g, '');
+  if (!key) return { ok: false, msg: '要先说新增什么产物' };
+  if (key.length > 24) return { ok: false, msg: '「' + key.slice(0, 10) + '…」太长了，产物名最多 24 个字' };
+  if (isCurrencyMat(key)) return { ok: false, currency: true, msg: '「' + key + '」是货币，直接进余额，不用挂产线' };
+
+  const g = readGroup();
+  const ov = g.line && g.line[nm];
+  const rows = [];
+  if (ov && Array.isArray(ov.rows) && ov.rows.length) {
+    ov.rows.forEach(function (r0) {
+      if (!r0 || !clean(r0.mat)) return;
+      const rn = Number(r0.n) || 0;
+      const item = { mat: clean(r0.mat), n: rn > 0 ? rn : 0, unit: clean(r0.unit) || '', price: Math.max(0, Number(r0.price) || 0) };
+      if (r0.pending || !(rn > 0)) item.pending = true;
+      rows.push(item);
+    });
+  } else {
+    const base = groupDefOf(g, nm);
+    if (base && Array.isArray(base.items)) {
+      base.items.forEach(function (it) {
+        if (!it || !clean(it.name)) return;
+        const rn = Number(it.n) || 0;
+        const item = { mat: clean(it.name), n: rn > 0 ? rn : 0, unit: clean(it.unit) || '', price: Math.max(0, Number(it.price) || unitPriceOf(it.name)) };
+        if (!(rn > 0)) item.pending = true;
+        rows.push(item);
+      });
+    }
+  }
+
+  // 同名产线已存在：直接跳过，不覆盖原有产量
+  if (rows.some(function (r) { return r.mat === key; })) {
+    return { ok: true, skipped: true, exists: true, name: nm, mat: key, msg: nm + ' 已有「' + key + '」产线，已跳过', state: groupState() };
+  }
+
+  const rawNStr = String(n == null ? '' : n).replace(/[,，\s]/g, '');
+  const parsedN = rawNStr === '' ? 0 : Number(rawNStr);
+  const qty = (isFinite(parsedN) && parsedN > 0) ? Math.min(1e12, Math.round(parsedN * 10000) / 10000) : 0;
+  const u = clean(unit).slice(0, 8);
+  const newRow = { mat: key, n: qty, unit: u, price: unitPriceOf(key) };
+  if (!(qty > 0)) newRow.pending = true;
+  rows.push(newRow);
+
+  g.line[nm] = { rows: rows, cur: false };
+  writeGroup(g);
+  try { syncFab(); } catch (e) { swallow('noisy', '摆放浮窗', e); }
+  return {
+    ok: true, added: true, pending: !(qty > 0),
+    name: nm, mat: key, n: qty, unit: u, row: newRow, rows: rows,
+    state: groupState(),
+  };
 }
 
 /** 物资基准单价：表里写死的优先，货币类固定 1，没登记的走兜底价 */
@@ -635,16 +726,19 @@ function readGroup() {
         const rows = [];
         src.forEach(function (r0) {
           if (!r0 || typeof r0 !== 'object') return;
-          if (rows.length >= GROUP_LINE_MAX) return;
+          if (GROUP_LINE_MAX > 0 && rows.length >= GROUP_LINE_MAX) return;
           const mat = clean(r0.mat);
           if (!mat) return;
           const n = Number(r0.n);
-          rows.push({
+          const rn = isFinite(n) && n > 0 ? n : 0;
+          const rowObj = {
             mat: mat,
-            n: isFinite(n) && n > 0 ? n : 0,
+            n: rn,
             unit: clean(r0.unit) || '',
             price: Math.max(0, Number(r0.price) || 0),
-          });
+          };
+          if (r0.pending || rn <= 0) rowObj.pending = true;
+          rows.push(rowObj);
         });
         if (!rows.length) return;
         g.line[k] = { rows: rows, cur: !!v.cur };
@@ -728,10 +822,13 @@ function writeGroup(g) {
     const rows = [];
     v.rows.forEach(function (r0) {
       if (!r0 || !clean(r0.mat)) return;
-      rows.push({
-        mat: clean(r0.mat), n: Number(r0.n) || 0,
+      const rn = Number(r0.n) || 0;
+      const outRow = {
+        mat: clean(r0.mat), n: rn > 0 ? rn : 0,
         unit: String(r0.unit || ''), price: Math.max(0, Number(r0.price) || 0),
-      });
+      };
+      if (r0.pending || !(rn > 0)) outRow.pending = true;
+      rows.push(outRow);
     });
     if (!rows.length) return;
     line[k] = { rows: rows, cur: !!v.cur };
@@ -830,7 +927,7 @@ function fmtQty(n) {
  * 其余一律丢掉，不做猜测性补全。
  */
 function parseGroupPlan(src) {
-  const plan = { halt: [], mult: {}, produce: [], learn: [], notes: '', date: '' };
+  const plan = { halt: [], mult: {}, produce: [], learn: [], lineQuota: [], notes: '', date: '' };
   if (src == null) return plan;
   let o = src;
   if (typeof src === 'string') {
@@ -888,6 +985,27 @@ function parseGroupPlan(src) {
     });
   });
 
+  const rawLQ = []
+    .concat(Array.isArray(o.lineQuota) ? o.lineQuota : [])
+    .concat(Array.isArray(o.line_quota) ? o.line_quota : [])
+    .concat(Array.isArray(o.newLineQuota) ? o.newLineQuota : [])
+    .concat(Array.isArray(o.addLineQuota) ? o.addLineQuota : []);
+  rawLQ.forEach(function (x) {
+    if (!x || typeof x !== 'object') return;
+    const nm = clean(x.name || x.building);
+    const mat = clean(x.mat || x.material || x.goods || x.item);
+    const rawN = x.n != null ? x.n : (x.qty != null ? x.qty : x.count);
+    const n = Number(String(rawN == null ? '' : rawN).replace(/[,，\s]/g, ''));
+    if (!nm || !mat || !isFinite(n) || n <= 0) return;
+    plan.lineQuota.push({
+      name: nm,
+      mat: mat,
+      n: Math.min(1e12, Math.round(n * 10000) / 10000),
+      unit: clean(x.unit || '').slice(0, 8),
+      note: clean(x.note || x.reason || '').slice(0, 80),
+    });
+  });
+
   plan.notes = clean(o.notes || o.reason || '');
   plan.date = clean(o.date || '');
   return plan;
@@ -905,7 +1023,7 @@ function parseGroupBlock(text) {
     const m = s.match(p[0]);
     if (!m) continue;
     const plan = parseGroupPlan(m[p[1]]);
-    if (plan.halt.length || plan.produce.length || plan.learn.length || Object.keys(plan.mult).length) {
+    if (plan.halt.length || plan.produce.length || plan.learn.length || (plan.lineQuota && plan.lineQuota.length) || Object.keys(plan.mult).length) {
       plan.fromBlock = true;
       return plan;
     }
@@ -984,6 +1102,32 @@ function applyGroupLearn(g, list) {
   return out;
 }
 
+/** 回填玩家新增但尚未定产（n=0 / pending）的产线日产能（1 级单座口径）；已有正数产能的产线绝不覆盖。 */
+function applyGroupLineQuota(g, list) {
+  const out = [];
+  if (!Array.isArray(list) || !list.length || !g || !g.line) return out;
+  list.forEach(function (it) {
+    if (!it || !it.mat || !(Number(it.n) > 0)) return;
+    let targetName = clean(it.name);
+    if (!g.line[targetName]) {
+      const resolved = groupResolveBuilding(targetName);
+      if (resolved && g.line[resolved.name]) targetName = resolved.name;
+    }
+    const ov = g.line[targetName];
+    if (!ov || !Array.isArray(ov.rows)) return;
+    const hit = ov.rows.find(function (r) {
+      return r && r.mat === it.mat && (r.pending || !(Number(r.n) > 0));
+    });
+    if (!hit) return;
+    hit.n = Math.min(1e12, Math.round(Number(it.n) * 10000) / 10000);
+    if (it.unit && !hit.unit) hit.unit = clean(it.unit).slice(0, 8);
+    else if (it.unit) hit.unit = clean(it.unit).slice(0, 8);
+    delete hit.pending;
+    out.push({ name: targetName, mat: hit.mat, n: hit.n, unit: hit.unit || '', note: it.note || '' });
+  });
+  return out;
+}
+
 /* ---------- 一回合的入库 ----------
    顺序很重要：先按原文把确定产量算出来，再让模型的 produce 覆盖「随剧情」那几栋，
    最后统一夹上限、写仓库、结货币。停产（halt）连原文产量一起停。 */
@@ -992,9 +1136,10 @@ function groupTurn(opt) {
   const g = readGroup();
   if (!g.on) return { ok: false, off: true, msg: '集团系统已暂停：每回合不会自动入库' };
 
-  // 模型这回合给的「1 级产能评估」先落盘：这一步必须在算产量之前，评估完这栋当回合就开工
+  // 模型这回合给的「1 级产能评估」与「待定产新增产线定产」先落盘，当回合即可按新产能开工
   const learnedNow = applyGroupLearn(g, (o.plan && o.plan.learn) || []);
-  if (learnedNow.length) writeGroup(g);
+  const quotaNow = applyGroupLineQuota(g, (o.plan && o.plan.lineQuota) || []);
+  if (learnedNow.length || quotaNow.length) writeGroup(g);
 
   // 先把老存档仓库里的货币条目折进余额（幂等：折完就删键，重复调用不会重复加钱）
   const folded = groupFoldCurrency(g);
@@ -1230,6 +1375,7 @@ function groupState() {
           price: Number(it.price) || unitPriceOf(it.name),
           cap: (Number(it.cap) || 0) * lv,
           stored: st ? Number(st.n) || 0 : 0,
+          pending: !!(it.pending || !(Number(it.n) > 0)),
         });
       });
     }
@@ -1358,6 +1504,8 @@ function groupSystemTextRaw() {
     '   产物给具体名字（「成品钢锭」而不是「物资」），数量取正文量级；正文没数字就按规模合理估，宁保守不浮夸。',
     '   不要乘座数、不要乘等级，引擎会乘。没标的建筑不许写进 learn，已经评估过的也别重复报。',
     '7. learn 一次最多 4 栋；清单里没有待评估建筑就写空数组。',
+    '7b. 清单里出现「【待定产的新增产线】」时，说明玩家刚给建筑新增了产线但未写数量：',
+    '    请优先采信本回合剧情里明确提到的日产量填入 lineQuota；若剧情没写数字，则按该建筑「1 级、单座、1 日」规模合理评估并填入 lineQuota（不要乘座数和等级，引擎会乘）。没有待定产线就写空数组。',
     '8. 只输出 JSON，不要解释，不要代码块围栏。',
     '',
     '【输出格式】',
@@ -1365,8 +1513,9 @@ function groupSystemTextRaw() {
     ' "produce": [{"name": "奴隶处理设施", "mat": "劳役物资", "n": 9000, "unit": "吨"}],',
     ' "learn": [{"name": "居住站行政中心", "items": [{"mat": "生活物资", "n": 1200, "unit": "吨"}],',
     '            "cur": 0, "note": "按驻留人口与补给标准估"}],',
+    ' "lineQuota": [{"name": "民用工业体", "mat": "防弹衣", "n": 5000, "unit": "件", "note": "按剧情或建筑规模估"}],',
     ' "notes": "一句话说明"}',
-    '· 三样都没有就写 {"halt": [], "mult": {}, "produce": [], "learn": [], "notes": ""}。',
+    '· 都没有就写 {"halt": [], "mult": {}, "produce": [], "learn": [], "lineQuota": [], "notes": ""}。',
   ].join('\n');
 }
 
@@ -1384,6 +1533,7 @@ function groupCtxText() {
     if (b.cash > 0) bits.push('货币 ' + fmtQty(b.cash) + ' CR/回合');
     b.items.forEach(function (it) {
       if (it.n > 0) bits.push(it.name + ' ' + fmtQty(it.n) + (it.unit || '') + '/回合');
+      else if (it.pending) bits.push(it.name + '（新增产线·待定产）');
       if (it.cap > 0) bits.push('（' + it.name + '上限 ' + fmtQty(it.cap) + (it.unit || '') + '，现存 ' + fmtQty(it.stored) + '）');
     });
     if (b.scale) bits.push('产能随剧情·待你判定');
@@ -1403,6 +1553,21 @@ function groupCtxText() {
       const raw = u && (u.content || u.bg) ? String(u.content || u.bg) : '';
       const txt = raw.replace(/[#*>\s]+/g, ' ').trim().slice(0, 320);
       out.push('- ' + b.name + '（' + b.work + '）：' + (txt || '（正文没取到，按名字与类型估）'));
+    });
+  }
+  const pendingLines = [];
+  st.buildings.forEach(function (b) {
+    (b.items || []).forEach(function (it) {
+      if (it && it.pending && !(it.n > 0)) {
+        pendingLines.push({ name: b.name, work: b.work, mat: it.name, unit: it.unit || '' });
+      }
+    });
+  });
+  if (pendingLines.length) {
+    out.push('');
+    out.push('【待定产的新增产线】（优先采信剧情明确提到的日产量填入 lineQuota；剧情未写则按该建筑「1 级单座 1 日」规模合理评估，不要乘座数和等级）');
+    pendingLines.forEach(function (pl) {
+      out.push('- ' + pl.name + '（' + (pl.work || '') + '）新增产线：' + pl.mat + (pl.unit ? ('（单位：' + pl.unit + '）') : ''));
     });
   }
   if (st.store.length) {
