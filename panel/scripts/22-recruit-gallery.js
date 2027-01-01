@@ -195,7 +195,6 @@
             (isUnique ? '<span class="gc-pill gc-r-amber">唯一</span>' : '')+
             (hasForms ? '<span class="gc-pill gc-r-vio">'+u.formN+' 形制</span>' : '')+
           '</div>'+
-          (u.power ? '<span class="gc-pill pw">战力 '+fmt(u.power)+'</span>' : '')+
         '</div>'+
         (hasForms
           ? '<button type="button" class="gc-fnav prev" data-fdir="-1" title="切换上一个形制" aria-label="上一个形制">‹</button>'+

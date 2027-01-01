@@ -236,7 +236,7 @@ function renderBattle(){
       + '<span class="sp"></span>'
       + (st.camps.length > 2 ? '<button class="btn mini bt-delcamp" data-camp="' + ix + '" title="删掉这个阵营">×</button>' : '')
       + '</div>';
-    h += '<div class="camp-stat">战力 <b>' + c.power + '</b> · 估值 <b>' + btMoney(c.value) + '</b> CR</div>';
+    h += '<div class="camp-stat">估值 <b>' + btMoney(c.value) + '</b> CR</div>';
     h += '<div class="camp-rows">';
     c.rows.forEach(function(r, ri){
       h += '<div class="camp-row">'
@@ -246,7 +246,7 @@ function renderBattle(){
         + '<input class="inp bt-qty" type="number" min="1" max="9999" data-camp="' + ix + '" data-row="' + ri
         + '" aria-label="该单位数量" value="' + r.qty + '">'
         + '<span class="dim cr-info">'
-        + (r.missing ? '世界书里查不到' : '战力 ' + (r.power * r.qty) + ' · ' + btMoney(r.price * r.qty) + ' CR')
+        + (r.missing ? '世界书里查不到' : (r.rank ? (esc(r.rank) + ' · ') : '') + btMoney(r.price * r.qty) + ' CR')
         + '</span>'
         + '<button class="btn mini bt-delrow" data-camp="' + ix + '" data-row="' + ri + '" title="从这一边移除">×</button>'
         + '</div>';
@@ -265,16 +265,17 @@ function renderBattle(){
   box.innerHTML = h;
   /* 每一边的分类下拉与候选表按它自己的分类 + 搜索词重建 */
   battleCatSync(st);
-  /* 战力天平：阵营 1 是「我方」，其余合计算「敌方」；两边都空时对半分 */
-  var lp = 0, rp = 0;
+  /* 规模天平：按估值（CR，若全 0 则按单位数）对比阵营 1 与其余阵营 */
+  var lv = 0, rv = 0, lc = 0, rc = 0;
   st.camps.forEach(function(c, ix){
-    var v = Math.max(0, Number(c.power) || 0);
-    if(ix) rp += v; else lp += v;
+    var val = Math.max(0, Number(c.value) || 0);
+    var cnt = Math.max(0, Number(c.count) || 0);
+    if(ix){ rv += val; rc += cnt; } else { lv += val; lc += cnt; }
   });
-  var share = (lp + rp) > 0 ? Math.round(lp / (lp + rp) * 100) : 50;
+  var share = (lv + rv) > 0 ? Math.round(lv / (lv + rv) * 100) : ((lc + rc) > 0 ? Math.round(lc / (lc + rc) * 100) : 50);
   if($('bs-l')) $('bs-l').style.width = share + '%';
   if($('bs-r')) $('bs-r').style.width = (100 - share) + '%';
-  $('battle-sum').textContent = st.camps.length + ' 个阵营 · ' + st.count + ' 个单位 · 战力合计 ' + st.power;
+  $('battle-sum').textContent = st.camps.length + ' 个阵营 · ' + st.count + ' 个单位 · 估值合计 ' + btMoney(st.value) + ' CR';
   var go = $('btn-battle-go');
   go.disabled = !st.ready;
   go.title = st.ready ? '把阵容拼成文案填进输入框并发出去' : st.why;
