@@ -242,15 +242,29 @@ function statBars(stats, ratings){
     });
   }
 
+  var allRated = ratedStats.concat(ratedAbilities);
+  var minScore = Infinity, maxScore = -Infinity;
+  allRated.forEach(function(it){
+    if(it.score < minScore) minScore = it.score;
+    if(it.score > maxScore) maxScore = it.score;
+  });
+  function calcRatedPct(score){
+    if(!isFinite(minScore) || !isFinite(maxScore)) return 100;
+    var span = maxScore - minScore;
+    if(span <= 0) return 100;
+    var raw = ((score - minScore + 1) / (span + 1)) * 100;
+    return Math.max(4, Math.min(100, Math.round(raw * 10) / 10));
+  }
+
   var html = '';
   if(ratedStats.length){
     html += ratedStats.map(function(it){
-      var pct = Math.max(4, Math.round(it.score / 32 * 100));
+      var pct = calcRatedPct(it.score);
       var cls = rankChipCls(it.tier);
-      var hi = it.grade === '优' || it.score >= 17;
+      var hi = it.score === maxScore || it.grade === '优' || it.score >= 17;
       return '<div class="st is-rated"><i>'+esc(it.k)+'</i>'+
         '<div class="bar"><b class="st-bar-'+cls+(hi?' hi':'')+'" style="width:'+pct+'%"></b></div>'+
-        '<em class="st-rate-wrap"><span class="st-rate '+cls+'">'+esc(it.label)+'</span></em></div>';
+        '<em class="st-rate-wrap"><span class="st-rate st-rate-'+cls+'">'+esc(it.label)+'</span></em></div>';
     }).join('');
   }
   if(numPairs.length){
@@ -266,8 +280,14 @@ function statBars(stats, ratings){
   }
   if(ratedAbilities.length){
     html += '<div class="st-abilities">' + ratedAbilities.map(function(it){
+      var pct = calcRatedPct(it.score);
       var cls = rankChipCls(it.tier);
-      return '<div class="st-ab-row"><span class="st-ab-k">'+esc(it.k)+'</span><span class="st-rate '+cls+'">'+esc(it.label)+'</span></div>';
+      var hi = it.score === maxScore || it.grade === '优' || it.score >= 17;
+      return '<div class="st is-rated is-wide">'+
+        '<div class="st-wide-hd"><span class="st-ab-k">'+esc(it.k)+'</span>'+
+          '<em class="st-rate-wrap"><span class="st-rate st-rate-'+cls+'">'+esc(it.label)+'</span></em></div>'+
+        '<div class="bar"><b class="st-bar-'+cls+(hi?' hi':'')+'" style="width:'+pct+'%"></b></div>'+
+      '</div>';
     }).join('') + '</div>';
   }
   return html;
