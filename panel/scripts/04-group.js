@@ -77,6 +77,9 @@ function renderGroup(){
           if(it.n > 0){
             per.push('<span class="chip amber" title="' + esc(it.price ? '按 ' + fmt(it.price) + ' CR/单位出售或分销' : '') + '">'
               + esc(it.name) + ' ' + fmtQty(it.n * b.qty) + esc(it.unit||'') + '/回合</span>');
+          }else if(it.pending){
+            per.push('<span class="chip vio" title="新增产线待定产：下回合由剧情或副模型自动定产，也可点卡片手动填写">'
+              + esc(it.name) + '（待定产）</span>');
           }
           if(it.cap > 0){
             var pct = it.cap > 0 ? Math.min(100, (it.stored / it.cap) * 100) : 0;
@@ -341,7 +344,7 @@ function glRowHtml(r, ix){
     + '<select class="sel gl-cat" data-i="' + ix + '" style="width:130px" aria-label="产物分类">' + glCatHtml(r.cat) + '</select>'
     + '<input class="inp gl-mat" data-i="' + ix + '" list="gl-dl-' + ix + '" maxlength="24" placeholder="产物：打名字（可搜索，也可自己输入）" style="flex:1;min-width:170px" value="' + esc(r.mat || '') + '">'
     + '<datalist id="gl-dl-' + ix + '">' + glDlHtml(ix, r.cat) + '</datalist>'
-    + '<input class="inp gl-n" data-i="' + ix + '" type="number" step="any" min="0" placeholder="每回合数量" style="width:110px" value="' + (r.n || '') + '">'
+    + '<input class="inp gl-n" data-i="' + ix + '" type="number" step="any" min="0" placeholder="日产量(留空=待定)" style="width:122px" value="' + (r.n > 0 ? r.n : '') + '">'
     + '<input class="inp gl-unit" data-i="' + ix + '" maxlength="8" placeholder="单位" style="width:64px" value="' + esc(r.unit || '') + '">'
     + '<span class="dim gl-price" data-i="' + ix + '" style="min-width:118px;font-size:11px">' + glMatPriceText(r.mat) + '</span>'
     + '<button class="btn mini" data-gdel="' + ix + '" title="删掉这条产线">×</button>'
@@ -357,10 +360,12 @@ function glSheetBody(){
     ? baseItems.map(function(it){ return it.name + ' ' + fmtQty(it.n) + (it.unit || '') + '/回合'; }).join('、')
     : (b.cash > 0 ? '货币 ' + fmt(b.cash * b.qty) + ' CR/回合' : '（原文没写产量）');
   var rows = GL_ROWS.map(glRowHtml).join('');
+  var lmax = ZB.group.lineMax ? Number(ZB.group.lineMax()) : 0;
+  var limTxt = lmax > 0 ? ('最多 ' + lmax + ' 条') : ('共 ' + GL_ROWS.length + ' 条 · 不限条数（数量留空=待剧情/副模型定产）');
   return '<div class="note" style="margin-bottom:8px">原文产线：' + esc(baseHint) + '</div>'
-    + rows
+    + '<div style="max-height:280px;overflow-y:auto;padding-right:4px">' + rows + '</div>'
     + '<div class="row" style="margin-top:8px"><button class="btn" id="gl-add">＋ 加一条产线</button>'
-      + '<span class="dim" style="align-self:center;font-size:11px">最多 ' + (ZB.group.lineMax ? ZB.group.lineMax() : 6) + ' 条</span></div>';
+      + '<span class="dim" style="align-self:center;font-size:11px">' + limTxt + '</span></div>';
 }
 function glPaint(){
   var body = $('sh-body');
@@ -404,8 +409,9 @@ function bindGlSheet(){
   });
   var add = $('gl-add');
   if(add) add.addEventListener('click', function(){
-    if(GL_ROWS.length >= (ZB.group.lineMax ? ZB.group.lineMax() : 6)){
-      toast('最多 ' + (ZB.group.lineMax ? ZB.group.lineMax() : 6) + ' 条产线', 'err'); return;
+    var lmax = ZB.group.lineMax ? Number(ZB.group.lineMax()) : 0;
+    if(lmax > 0 && GL_ROWS.length >= lmax){
+      toast('最多 ' + lmax + ' 条产线', 'err'); return;
     }
     glSyncRow(GL_ROWS.length - 1);
     GL_ROWS.push({ mat: '', n: '', unit: '', cat: '' });
@@ -452,7 +458,8 @@ function openGroupLine(name){
   if($('gl-ok')) $('gl-ok').addEventListener('click', function(){
     GL_ROWS.forEach(function(r, ix){ glSyncRow(ix); });
     var rows = GL_ROWS.filter(function(r){ return r.mat; }).map(function(r){
-      return { mat: r.mat, n: r.n, unit: r.unit };
+      var nv = String(r.n == null ? '' : r.n).trim();
+      return { mat: r.mat, n: nv, unit: r.unit, pending: nv === '' || !(Number(nv) > 0) };
     });
     if(!rows.length){ toast('先填一条产线', 'err'); return; }
     var r2;

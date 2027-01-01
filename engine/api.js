@@ -1,14 +1,5 @@
   const api = {
     version: VERSION,
-    buildId: typeof BUILD_ID !== 'undefined' ? BUILD_ID : '',
-    versionInfo: function () {
-      const base = (typeof VERSION_INFO !== 'undefined' && VERSION_INFO && typeof VERSION_INFO === 'object') ? VERSION_INFO : { version: VERSION, build: '' };
-      const rt = (typeof _zbHotSwapInfo !== 'undefined' && _zbHotSwapInfo) ? _zbHotSwapInfo : {};
-      return Object.assign({}, base, {
-        hotSwapped: !!rt.hotSwapped,
-        previousVersion: rt.previousVersion || '',
-      });
-    },
     ready: ready,
     sources: sources,
     switchWorldbook: switchWorldbook,
@@ -154,6 +145,7 @@
       setLine: function (name, mat, n, unit) { return groupSetLine(name, mat, n, unit); },
       // 一栋建筑多条产线：rows = [{mat, n, unit}]，空数组 = 还原原文
       setLines: function (name, rows) { return groupSetLines(name, rows); },
+      addLine: function (name, mat, n, unit) { return groupAddLine(name, mat, n, unit); },
       // 面板的产物选择器用：所有可产的单位（名字 + 作品 + 类型 + 单价），含分类
       linePool: function () {
         let d = null;
@@ -277,24 +269,6 @@
       settle: turnSettle, once: turnOnMessage,
       prompt: function () { return { system: mergedSystemText(readMarket()), user: mergedContextText(aiCfg()) }; },
       group: function () { return { system: groupSystemText(), ctx: groupCtxText() }; },
-    },
-    // 下轮参考图发送（方案 B）：手动待发队列、单张图常驻锁定、图鉴选图与可选自动补充识别
-    vision: {
-      state: function () { return typeof visionGetState === 'function' ? visionGetState() : null; },
-      setCfg: function (patch) { return typeof visionWriteCfg === 'function' ? visionWriteCfg(patch) : null; },
-      catalog: function (q, onlyRoster) { return typeof visionCatalog === 'function' ? visionCatalog(q, onlyRoster) : { total: 0, items: [] }; },
-      queueAdd: function (item) { return typeof visionQueueAdd === 'function' ? visionQueueAdd(item) : null; },
-      queueRemove: function (url) { return typeof visionQueueRemove === 'function' ? visionQueueRemove(url) : null; },
-      queueToggle: function (item) { return typeof visionQueueToggle === 'function' ? visionQueueToggle(item) : null; },
-      queuePin: function (url, on) { return typeof visionQueuePin === 'function' ? visionQueuePin(url, on) : null; },
-      queueClear: function (includePinned) { return typeof visionQueueClear === 'function' ? visionQueueClear(includePinned) : null; },
-      toggle: function (url, on) { return typeof visionToggleItem === 'function' ? visionToggleItem(url, on) : null; },
-      setAll: function (on) { return typeof visionSetAll === 'function' ? visionSetAll(on) : null; },
-      block: function (name) { return typeof visionBlockName === 'function' ? visionBlockName(name) : null; },
-      unblock: function (name) { return typeof visionUnblockName === 'function' ? visionUnblockName(name) : null; },
-      clearBlocked: function () { return typeof visionClearBlocked === 'function' ? visionClearBlocked() : null; },
-      refresh: function (txt) { return typeof visionRefreshDraft === 'function' ? visionRefreshDraft(txt) : null; },
-      onChange: function (fn) { return typeof visionSubscribe === 'function' ? visionSubscribe(fn) : function () {}; },
     },
   };
   /* 编制变动后同步悬浮球上的徽标。放在这里而不是面板里，
