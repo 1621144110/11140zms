@@ -162,7 +162,6 @@ function search(){
           (u.bg ? '<div class="c-bg">'+esc(u.bg)+'</div>' : '')+
         '</div>'+
         '<div class="c-val">'+
-          '<span class="c-power"><i>战力</i>'+(u.power?fmt(u.power):'—')+'</span>'+
           '<span class="c-price">'+fmt(u.price)+' CR</span>'+
         '</div>'+
       '</div>'+
@@ -182,30 +181,96 @@ function search(){
 /* ========================================================
    5. 详情面板
    ======================================================== */
-function statBars(stats){
-  var pairs = [];
+var RATING_TIER_LIST = ['常备', '精锐', '王牌', '史诗', '神话', '灾厄', '禁忌', '终焉'];
+var RATING_GRADE_LIST = ['差', '中', '良', '优'];
+function parseRatingLabel(v){
+  var m = /^(常备|精锐|王牌|史诗|神话|灾厄|禁忌|终焉)[-－–—](优|良|中|差)$/.exec(String(v || '').trim());
+  if(!m) return null;
+  var ti = RATING_TIER_LIST.indexOf(m[1]);
+  var gi = RATING_GRADE_LIST.indexOf(m[2]);
+  if(ti < 0 || gi < 0) return null;
+  return { tier: m[1], grade: m[2], label: m[1] + '-' + m[2], score: ti * 4 + gi + 1 };
+}
+
+function statBars(stats, ratings){
+  var ratedStats = [];
+  var ratedAbilities = [];
+  var seenRated = {};
+  if(Array.isArray(ratings) && ratings.length){
+    ratings.forEach(function(r){
+      if(!r || !r.k) return;
+      var info = (r.score && r.tier && r.grade)
+        ? { tier: r.tier, grade: r.grade, label: r.v || (r.tier + '-' + r.grade), score: Number(r.score) }
+        : parseRatingLabel(r.v);
+      if(!info) return;
+      seenRated[r.k] = 1;
+      var item = { k: String(r.k), label: info.label, tier: info.tier, grade: info.grade, score: info.score };
+      if(r.group === 'ability' || item.k.length > 4) ratedAbilities.push(item);
+      else ratedStats.push(item);
+    });
+  }
+
+  var numPairs = [];
   if (Array.isArray(stats)) {
     stats.forEach(function(x){
       if (x && typeof x === 'object') {
         var kk = x.k || x.key || x.name || x.label;
         var vv = x.v != null ? x.v : (x.value != null ? x.value : x.val);
-        if (kk != null && isFinite(Number(vv))) pairs.push([String(kk), Number(vv)]);
+        if (kk == null || seenRated[kk]) return;
+        var ri = parseRatingLabel(vv);
+        if (ri) {
+          seenRated[kk] = 1;
+          var item = { k: String(kk), label: ri.label, tier: ri.tier, grade: ri.grade, score: ri.score };
+          if (item.k.length > 4) ratedAbilities.push(item); else ratedStats.push(item);
+        } else if (isFinite(Number(vv))) {
+          numPairs.push([String(kk), Number(vv)]);
+        }
       }
     });
   } else if (stats && typeof stats === 'object') {
     Object.keys(stats).forEach(function(k){
-      if (isFinite(Number(stats[k]))) pairs.push([k, Number(stats[k])]);
+      if (seenRated[k]) return;
+      var raw = stats[k];
+      var ri = parseRatingLabel(raw);
+      if (ri) {
+        seenRated[k] = 1;
+        var item = { k: String(k), label: ri.label, tier: ri.tier, grade: ri.grade, score: ri.score };
+        if (item.k.length > 4) ratedAbilities.push(item); else ratedStats.push(item);
+      } else if (isFinite(Number(raw))) {
+        numPairs.push([k, Number(raw)]);
+      }
     });
   }
-  var max = 1;
-  pairs.forEach(function(p){ if(p[1]>max) max=p[1]; });
-  return pairs.map(function(p){
-    var k = p[0], v = p[1], pct = Math.max(2, Math.round(v/max*100));
-    var hi = v >= max*0.75;
-    return '<div class="st"><i>'+esc(k)+'</i>'+
-      '<div class="bar"><b class="'+(hi?'hi':'')+'" style="width:'+pct+'%"></b></div>'+
-      '<em>'+fmt(v)+'</em></div>';
-  }).join('');
+
+  var html = '';
+  if(ratedStats.length){
+    html += ratedStats.map(function(it){
+      var pct = Math.max(4, Math.round(it.score / 32 * 100));
+      var cls = rankChipCls(it.tier);
+      var hi = it.grade === '优' || it.score >= 17;
+      return '<div class="st is-rated"><i>'+esc(it.k)+'</i>'+
+        '<div class="bar"><b class="st-bar-'+cls+(hi?' hi':'')+'" style="width:'+pct+'%"></b></div>'+
+        '<em class="st-rate-wrap"><span class="st-rate '+cls+'">'+esc(it.label)+'</span></em></div>';
+    }).join('');
+  }
+  if(numPairs.length){
+    var max = 1;
+    numPairs.forEach(function(p){ if(p[1]>max) max=p[1]; });
+    html += numPairs.map(function(p){
+      var k = p[0], v = p[1], pct = Math.max(2, Math.round(v/max*100));
+      var hi = v >= max*0.75;
+      return '<div class="st"><i>'+esc(k)+'</i>'+
+        '<div class="bar"><b class="'+(hi?'hi':'')+'" style="width:'+pct+'%"></b></div>'+
+        '<em>'+fmt(v)+'</em></div>';
+    }).join('');
+  }
+  if(ratedAbilities.length){
+    html += '<div class="st-abilities">' + ratedAbilities.map(function(it){
+      var cls = rankChipCls(it.tier);
+      return '<div class="st-ab-row"><span class="st-ab-k">'+esc(it.k)+'</span><span class="st-rate '+cls+'">'+esc(it.label)+'</span></div>';
+    }).join('') + '</div>';
+  }
+  return html;
 }
 
 function bustImgUrl(url, token){
@@ -529,7 +594,7 @@ function renderFormsGalleryHtml(forms){
         + mediaHtml
         + '<div class="fm-tags">'
           + '<span class="fm-tag pr">' + fmt(f.price) + ' CR</span>'
-          + (f.power ? '<span class="fm-tag pw">' + fmt(f.power) + '</span>' : '')
+          + (f.rank ? '<span class="fm-tag rk">' + esc(f.rank) + '</span>' : '')
         + '</div>'
         + '<div class="fm-foot"><span class="fm-fn">' + esc(f.name) + '</span><i class="fm-cur-dot"></i></div>'
       + '</div>'
@@ -669,15 +734,15 @@ function fmGalleryMount(stage, forms, curIdx, onSelect){
 }
 
 function renderFormsTableHtml(forms, d){
-  return '<table class="form-tbl"><thead><tr><th>形制</th><th>类型</th><th>价格</th><th>战力</th><th></th></tr></thead><tbody>'+
+  return '<table class="form-tbl"><thead><tr><th>形制</th><th>类型</th><th>层级</th><th>价格</th><th></th></tr></thead><tbody>'+
     forms.map(function(f){
       var cur = (f.entryIndex === d.i) || (f.entryIndex == null && f.name === d.form);
       return '<tr class="'+(cur?'cur':'')+'" data-i="'+f.entryIndex+'"'+
           (cur ? '' : ' title="点一下切到这个形制"')+'>'+
         '<td class="n">'+esc(f.name)+'</td>'+
         '<td>'+esc(f.type||'—')+'</td>'+
+        '<td>'+(f.rank ? '<span class="chip '+rankChipCls(f.rank)+'">'+esc(f.rank)+'</span>' : '—')+'</td>'+
         '<td>'+fmt(f.price)+'</td>'+
-        '<td>'+fmt(f.power)+'</td>'+
         '<td>'+(cur ? '<span class="chip acc">当前</span>' : '<span class="dim">切换 ›</span>')+'</td>'+
       '</tr>';
     }).join('')+
@@ -741,17 +806,12 @@ function openDetail(target, anchor){
     var rankCls = rankChipCls(d.rank);
 
     function renderIdSection(){
-      var pTip = d.powerBreakdown ? ('进攻分 ' + d.powerBreakdown.off + ' × 生存分 ' + d.powerBreakdown.def
-        + (d.powerBreakdown.mainDpmStat ? ('（主DPM：' + d.powerBreakdown.mainDpmStat + ' ' + fmt(d.powerBreakdown.mainDpm) + '）') : '')) : '';
-      var origPow = d.origPower != null ? d.origPower : d.basePower;
-      var powBoosted = origPow != null && d.power > origPow;
       $('sh-sec-id').innerHTML = '<div class="sect"><h4>IDENTITY</h4><div class="row" style="gap:5px">'+
         '<span class="chip acc">'+esc(d.type)+'</span>'+
         (d.sub ? '<span class="chip">'+esc(d.sub)+'</span>' : '')+
-        (d.rank ? '<span class="chip '+rankCls+'" title="精英度等级">'+esc(d.rank)+'</span>' : '')+
+        (d.rank ? '<span class="chip '+rankCls+'" title="兵种层级">'+esc(d.rank)+'</span>' : '')+
         (d.unique ? '<span class="chip amber" title="唯一单位：同时仅可持有 1 个">唯一</span>' : '')+
         '<span class="chip amber">'+fmt(d.price)+' CR'+(d.refitCost > 0 ? (' (含改装 +'+fmt(d.refitCost)+')') : '')+'</span>'+
-        '<span class="chip'+(powBoosted ? ' acc' : '')+'"'+(pTip ? ' title="'+esc(pTip)+'"' : '')+'>战力 '+fmt(d.power)+(powBoosted ? (' (原 '+fmt(origPow)+')') : '')+'</span>'+
         (d.body ? '<span class="chip">'+esc(d.body)+'</span>' : '')+
       '</div></div>';
     }
@@ -803,7 +863,9 @@ function openDetail(target, anchor){
     }
 
     function renderStatsSection(){
-      if(d.stats && Object.keys(d.stats).length){
+      var hasRatings = Array.isArray(d.ratings) && d.ratings.length > 0;
+      var hasNumStats = d.stats && Object.keys(d.stats).length > 0;
+      if(hasRatings || hasNumStats){
         var rb = d.refitBonus || {};
         var rKeys = Object.keys(rb);
         var rNote = rKeys.length ? ('<div class="note" style="margin-top:4px;color:var(--cool)">改装数值联动：'
@@ -816,7 +878,7 @@ function openDetail(target, anchor){
         var wKeys = Object.keys(wb);
         var wNote = wKeys.length ? ('<div class="note" style="margin-top:4px;color:var(--acc)">神国战争赐福生效中：'
           + wKeys.map(function(k){ return esc(k) + ' +' + wb[k].pct + '%(原' + fmt(wb[k].base) + ')'; }).join(' · ') + '</div>') : '';
-        $('sh-sec-stats').innerHTML = '<div class="sect"><h4>PARAMETERS</h4><div class="stats">'+statBars(d.stats)+'</div>'+rNote+wNote+'</div>';
+        $('sh-sec-stats').innerHTML = '<div class="sect"><h4>PARAMETERS</h4><div class="stats">'+statBars(d.stats, d.ratings)+'</div>'+rNote+wNote+'</div>';
       } else {
         $('sh-sec-stats').innerHTML = '';
       }
