@@ -284,7 +284,8 @@ async function aiAnalyze(opt) {
         const lo = Math.max(0, hi - 19);
         const msgs = getChatMessages(lo + '-' + hi, { include_swipes: false }) || [];
         for (let i = msgs.length - 1; i >= 0; i--) {
-          if (msgs[i] && !msgs[i].is_user && !msgs[i].is_system) { msgId = msgs[i].message_id; break; }
+          const mm = msgs[i];
+          if (mm && mm.role !== 'user' && mm.role !== 'system' && !mm.is_user && !mm.is_system) { msgId = mm.message_id; break; }
         }
         hi = lo - 1;
       }

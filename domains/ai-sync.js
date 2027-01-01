@@ -98,10 +98,11 @@ function chatSlice(n) {
       const chunk = [];
       for (let i = 0; i < msgs.length; i += 1) {
         const m = msgs[i];
-        if (!m || m.is_system) continue;
-        const text = String(m.message || '').trim();
+        if (!m || m.is_system || m.role === 'system') continue;
+        const text = String(m.message != null ? m.message : (m.mes != null ? m.mes : '')).trim();
         if (!text) continue;
-        chunk.push({ role: m.is_user ? '用户' : '角色', text: text });
+        const isUser = m.role === 'user' || m.is_user === true;
+        chunk.push({ role: isUser ? '用户' : '角色', text: text });
       }
       if (chunk.length) {
         for (let i = chunk.length - 1; i >= 0; i -= 1) out.unshift(chunk[i]);
@@ -121,8 +122,35 @@ function chatSlice(n) {
    模型于是把同一件事按窗口顺序又结一遍：样本里 #8 只招募一次，
    之后每一层的模型都读到「支付 5380 招了两名」，就每层再 +2、再扣 5380。
    本轮 = 最近一条用户输入 + 它之后那条角色回复；更早的一律归前情，只供理解语境。 */
-const ROUND_LIMIT = 4000;    // 本轮正文的截断长度：事件细节常在正文深处，给宽一点
+const ROUND_LIMIT = 0;       // 0 = 不截断本轮正文，完整传给副模型
 const BEFORE_LIMIT = 1500;   // 前情正文的截断长度：只用来认人认地认局势
+
+/** 从大模型回复里提取 <content>...</content> 之间的纯剧情；
+ *  用户发言原样保留；若 AI 回复不含 <content> 标签，则退回剥离思考链与 style/script 后的正文。 */
+function extractStoryContent(raw, isUser) {
+  const s = String(raw == null ? '' : raw);
+  if (!s.trim()) return '';
+  if (isUser) return s.trim();
+  const blocks = [];
+  const re = /<content(?:\s[^>]*)?>([\s\S]*?)<\/content>/gi;
+  let m;
+  while ((m = re.exec(s)) !== null) {
+    const body = String(m[1] || '').trim();
+    if (body) blocks.push(body);
+  }
+  if (blocks.length) return blocks.join('\n\n');
+  const open = /<content(?:\s[^>]*)?>([\s\S]*)$/i.exec(s);
+  if (open) {
+    const tail = String(open[1] || '').trim();
+    if (tail) return tail;
+  }
+  return s
+    .replace(/<think(?:\s[^>]*)?>[\s\S]*?<\/think>/gi, '')
+    .replace(/<thinking(?:\s[^>]*)?>[\s\S]*?<\/thinking>/gi, '')
+    .replace(/<style(?:\s[^>]*)?>[\s\S]*?<\/style>/gi, '')
+    .replace(/<script(?:\s[^>]*)?>[\s\S]*?<\/script>/gi, '')
+    .trim();
+}
 
 function splitRound(msgs) {
   const list = Array.isArray(msgs) ? msgs : [];
@@ -142,9 +170,11 @@ function splitRound(msgs) {
 
 function transcriptOf(msgs, limit) {
   return (Array.isArray(msgs) ? msgs : []).map(function (m) {
+    const role = (m && m.role) ? m.role : '角色';
     const raw = String(m && m.text != null ? m.text : '');
-    const t = (limit && raw.length > limit) ? (raw.slice(0, limit) + '…（截断）') : raw;
-    return '[' + (m && m.role ? m.role : '角色') + '] ' + t;
+    const body = extractStoryContent(raw, role === '用户');
+    const t = (limit > 0 && body.length > limit) ? (body.slice(0, limit) + '…（截断）') : body;
+    return '[' + role + '] ' + t;
   }).join('\n\n');
 }
 

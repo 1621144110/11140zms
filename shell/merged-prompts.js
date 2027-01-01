@@ -22,8 +22,8 @@ function mergedSystemText(market) {
   out.push('· 每个键都必须有。账本这回合确实没有任何变动时，ledger 写 '
     + '{"money": null, "units": [], "reason": "", "confidence": 0}，不要省略这个键。');
   if (withGroup) {
-    out.push('· building 里 halt / mult / produce / learn / notes 五个键都写：没有就写空数组或空对象，'
-      + '{"halt": [], "mult": {}, "produce": [], "learn": [], "notes": ""}，不要省略。');
+    out.push('· building 里 days / halt / mult / produce / learn / lineQuota / take / realSale / notes 这些键按本轮剧情如实填写：没有就写空数组或空对象，'
+      + '{"days": 1, "halt": [], "mult": {}, "produce": [], "learn": [], "lineQuota": [], "take": [], "realSale": [], "notes": ""}，不要省略。');
   }
   out.push('· JSON 之外不要写任何字。');
   return out.join('\n');
@@ -206,9 +206,13 @@ async function turnSettle(opt) {
   if (obj.building && typeof obj.building === 'object') groupSrc = obj.building;
   else if (obj.group && typeof obj.group === 'object') groupSrc = obj.group;
   else if (obj.factory && typeof obj.factory === 'object') groupSrc = obj.factory;
-  else if (obj.halt !== undefined || obj.produce !== undefined || obj.mult !== undefined) {
-    // 摊在顶层：把这三个键摘出来当 C 段，别让它们污染账本判定
-    groupSrc = { halt: obj.halt, mult: obj.mult, produce: obj.produce, notes: obj.notes };
+  else if (obj.halt !== undefined || obj.produce !== undefined || obj.mult !== undefined
+    || obj.days !== undefined || obj.take !== undefined || obj.lineQuota !== undefined || obj.realSale !== undefined) {
+    // 摊在顶层：把集团键摘出来当 C 段，别让它们污染账本判定
+    groupSrc = {
+      days: obj.days, halt: obj.halt, mult: obj.mult, produce: obj.produce,
+      learn: obj.learn, lineQuota: obj.lineQuota, take: obj.take, realSale: obj.realSale, notes: obj.notes,
+    };
   }
 
   const problems = [];

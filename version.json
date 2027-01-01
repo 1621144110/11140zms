@@ -1,5 +1,5 @@
 {
-  "version": "6.20.6",
+  "version": "6.20.7",
   "channel": "stable",
-  "notes": "修复输入栏新增产线三大问题：1) 支持产物名含数字型号与【】括号并正确拆分数量/单位（如 ZTZ-100【瓷白金缮】1辆/天）；2) 仅剥离成对最外层包裹括号不截断内部【】；3) 改用 emitPanelRefresh 同步刷新悬浮窗并补充 USER_MESSAGE_RENDERED / GENERATION_AFTER_COMMANDS 兜底监听"
+  "notes": "修复副模型读剧情四大问题：1) 修正 chatSlice / aiAnalyze 按 role === 'user'|'system' 识别楼层身份，本轮玩家发言不再被误踢进前情；2) 大模型回复仅提取 <content>...</content> 之间的纯剧情（无标签时自动剥离思考链与 style/script 兜底）；3) 取消本轮 4000 字截断限额；4) 合并输出模板与顶层兜底补齐 days / take / lineQuota / realSale"
 }
