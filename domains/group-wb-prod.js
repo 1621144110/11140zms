@@ -152,7 +152,7 @@ function parseGroupProdFromContent(content) {
       cur += val;
       return;
     }
-    if (!matName || items.length >= GROUP_LINE_MAX) return;
+    if (!matName || (GROUP_LINE_MAX > 0 && items.length >= GROUP_LINE_MAX)) return;
     const it = { name: matName, n: val, unit: unit };
     if (cap > 0) it.cap = cap;
     if (price > 0) it.price = price;

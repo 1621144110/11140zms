@@ -298,33 +298,139 @@ function _groupLastUserMsg() {
   return { id: null, text: '' };
 }
 
+/** 从玩家输入栏文本中解析「XXX新增产线YYY（可选数量单位）」口令；仅匹配当前已部署建筑，防普通台词误触发。 */
+function parseGroupAddLineCommands(text) {
+  const out = [];
+  const raw = String(text || '').trim();
+  if (!raw) return out;
+  if (!/(?:新增|增加|添加|加|开设|增设)[^\n。！？!?]{0,16}(?:产线|生产线)/.test(raw)) return out;
+  if (typeof groupResolveBuilding !== 'function') return out;
+
+  const parseMatAndQty = function (segRaw) {
+    let seg = clean(segRaw).replace(/^[：:，,\s]+|[，,。；;！？!?.\s]+$/g, '');
+    seg = seg.replace(/^(?:一条|两条|新|的)+/, '').trim();
+    if (!seg) return null;
+    // 去掉末尾常见的「/日」「/天」「/回合」「每日」「每天」修饰
+    const body = seg.replace(/(?:每[日天昼夜]|\/[日天]|\/回合)\s*$/g, '').trim();
+    // 1) 产物在前 + 数量单位在后（如「防弹衣 5000件」「医疗兵200名」）
+    let m = /^([^\d\s，,。；;：:]{1,24}?)\s*[:：]?\s*(?:约\s*)?([0-9][0-9,，]*(?:\.[0-9]+)?)\s*(亿|万|千)?\s*([^\d\s，,。；;/／]{0,8})?$/.exec(body);
+    if (m && clean(m[1])) {
+      const n1 = _groupParseNum(m[2], m[3]);
+      if (n1 > 0) return { mat: clean(m[1]), n: n1, unit: clean(m[4] || '') };
+    }
+    // 2) 数量单位在前 + 产物在后（如「5000件防弹衣」「200名 医疗兵」）
+    m = /^(?:约\s*)?([0-9][0-9,，]*(?:\.[0-9]+)?)\s*(亿|万|千)?\s*([吨千克公斤斤克升毫升立方米方台架辆艘门挺具套箱袋包件块根支发颗枚名个人座所套轮]+)\s*([^\d\s，,。；;]{1,24})$/.exec(body);
+    if (m && clean(m[4])) {
+      const n2 = _groupParseNum(m[1], m[2]);
+      if (n2 > 0) return { mat: clean(m[4]), n: n2, unit: clean(m[3] || '') };
+    }
+    // 3) 纯产物名（未写数量，交由剧情/副模型定产）
+    const pureMat = body.replace(/^[「『【（(]+|[」』】）)]+$/g, '').trim();
+    if (!pureMat || pureMat.length > 24) return null;
+    return { mat: pureMat, n: 0, unit: '' };
+  };
+
+  const chunks = raw.split(/[\r\n。！？!?；;]+/);
+  // 句型 A：[给/为/让]建筑名 + 新增/增加/添加/开设/增设 [一条]产线/生产线 [：:] 产物[数量]
+  const patA = /^(?:请|帮我|把|给|为|让|令)?\s*([^\s，,。；;：:]{1,32}?)\s*(?:新增|增加|添加|开设|增设|加(?:一条|个)?)\s*(?:一条|新)?(?:生产)?产线\s*[：:是为]?\s*(.+)$/;
+  // 句型 B：[给/为/让]建筑名 + 新增/增加/添加 + 产物 + 产线/生产线 [数量]
+  const patB = /^(?:请|帮我|把|给|为|让|令)?\s*([^\s，,。；;：:]{1,32}?)\s*(?:新增|增加|添加|开设|增设)\s*(?:一条|新)?([^\s，,。；;：:]{1,24}?)(?:生产)?产线(?:\s*[：:]?\s*(.+))?$/;
+
+  chunks.forEach(function (rawChunk) {
+    const chunk = clean(rawChunk);
+    if (!chunk) return;
+    let bName = '';
+    let matPart = '';
+    const ma = patA.exec(chunk);
+    if (ma) {
+      bName = clean(ma[1]);
+      matPart = clean(ma[2]);
+    } else {
+      const mb = patB.exec(chunk);
+      if (mb) {
+        bName = clean(mb[1]);
+        matPart = clean(mb[2]) + (mb[3] ? (' ' + clean(mb[3])) : '');
+      }
+    }
+    if (!bName || !matPart) return;
+    const b = groupResolveBuilding(bName);
+    if (!b) return;
+    // 允许一次逗号/顿号新增多条（如「民用工业体新增产线 防弹衣、战术靴」）
+    matPart.split(/[、，,]+|(?:\s+和\s+)|(?:\s+以及\s+)/).forEach(function (part) {
+      const parsed = parseMatAndQty(part);
+      if (!parsed || !parsed.mat) return;
+      out.push({ building: b.name, mat: parsed.mat, n: parsed.n, unit: parsed.unit });
+    });
+  });
+  return out;
+}
+
 function groupHandleUserText(text, msgId) {
   const cmds = parseGroupTakeCommands(text);
-  if (!cmds.length) return null;
+  const addCmds = parseGroupAddLineCommands(text);
+  if (!cmds.length && !addCmds.length) return null;
   const key = String(msgId == null ? '' : msgId) + '|' + String(text || '').length + '|' + String(text || '').slice(-24);
   if (key && key === _groupLastUserTakeKey) return null;
   _groupLastUserTakeKey = key;
 
-  const res = groupApplyTakeList(cmds, { source: 'cmd', clampToStock: false });
-  if (res.taken.length) {
-    const msg = res.taken.map(function (t) {
-      const convTag = t.origUnit ? ('（' + _groupFmtPrecise(t.origN) + t.origUnit + '）') : '';
-      return t.mat + ' -' + _groupFmtPrecise(t.n) + t.unit + convTag + '（余 ' + _groupFmtPrecise(t.left) + t.unit + '）';
-    }).join('；');
-    try { toastr.success('仓库已提取：' + msg); } catch (e) {}
-  }
-  if (res.errors.length) {
-    // 只有写明「从仓库」或库存确实不足（have > 0）时才弹提醒，避免误伤普通剧情台词
-    const realErrs = res.errors.filter(function (er) {
-      if (er.have != null) return true;
-      const hit = cmds.find(function (c) { return c.mat === er.mat; });
-      return !!(hit && hit.explicit);
-    });
-    if (realErrs.length) {
-      try { toastr.warning(realErrs.map(function (e) { return e.msg; }).join('；')); } catch (e) {}
+  let res = null;
+  let needRefresh = false;
+
+  if (cmds.length) {
+    res = groupApplyTakeList(cmds, { source: 'cmd', clampToStock: false });
+    if (res.taken.length) {
+      needRefresh = true;
+      const msg = res.taken.map(function (t) {
+        const convTag = t.origUnit ? ('（' + _groupFmtPrecise(t.origN) + t.origUnit + '）') : '';
+        return t.mat + ' -' + _groupFmtPrecise(t.n) + t.unit + convTag + '（余 ' + _groupFmtPrecise(t.left) + t.unit + '）';
+      }).join('；');
+      try { toastr.success('仓库已提取：' + msg); } catch (e) {}
+    }
+    if (res.errors.length) {
+      // 只有写明「从仓库」或库存确实不足（have > 0）时才弹提醒，避免误伤普通剧情台词
+      const realErrs = res.errors.filter(function (er) {
+        if (er.have != null) return true;
+        const hit = cmds.find(function (c) { return c.mat === er.mat; });
+        return !!(hit && hit.explicit);
+      });
+      if (realErrs.length) {
+        try { toastr.warning(realErrs.map(function (e) { return e.msg; }).join('；')); } catch (e) {}
+      }
     }
   }
-  return res;
+
+  const addedLines = [];
+  const skippedLines = [];
+  if (addCmds.length && typeof groupAddLine === 'function') {
+    addCmds.forEach(function (c) {
+      const r = groupAddLine(c.building, c.mat, c.n, c.unit);
+      if (!r || !r.ok) return;
+      if (r.added) {
+        needRefresh = true;
+        addedLines.push(r);
+      } else if (r.skipped) {
+        skippedLines.push(r);
+      }
+    });
+    if (addedLines.length) {
+      const msg = addedLines.map(function (a) {
+        const qTxt = a.pending ? '（待剧情/副模型定产）' : (' ' + fmtQty(a.n) + (a.unit || '') + '/日');
+        return a.name + ' +' + a.mat + qTxt;
+      }).join('；');
+      try { toastr.success('已新增产线：' + msg); } catch (e) {}
+    }
+    if (skippedLines.length) {
+      const msg = skippedLines.map(function (s) { return s.name + '·' + s.mat; }).join('、');
+      try { toastr.info('产线已存在，已跳过：' + msg); } catch (e) {}
+    }
+  }
+
+  if (needRefresh) {
+    try { if (typeof syncFab === 'function') syncFab(); } catch (e) {}
+    try { if (typeof eventEmit === 'function') eventEmit('zb:refresh'); } catch (e) {}
+  }
+
+  return { take: res, addedLines: addedLines, skippedLines: skippedLines };
 }
 
 /* ---------- 包装 parseGroupPlan：新增 days 与 take ---------- */
@@ -416,7 +522,8 @@ groupTurn = function (opt) {
     const g0 = readGroup();
     if (!g0.on) return { ok: false, off: true, msg: '集团系统已暂停：每回合不会自动入库' };
     const learnedNow = applyGroupLearn(g0, plan.learn || []);
-    if (learnedNow.length) writeGroup(g0);
+    const quotaNow = (typeof applyGroupLineQuota === 'function') ? applyGroupLineQuota(g0, plan.lineQuota || []) : [];
+    if (learnedNow.length || quotaNow.length) writeGroup(g0);
     const takeRes0 = takeList.length ? groupApplyTakeList(takeList, { source: 'ai', clampToStock: true }) : { taken: [] };
     _groupCmdTakenBuf = [];
     if (takeRes0.taken.length) {
