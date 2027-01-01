@@ -759,7 +759,7 @@
             </div>
 
             <div class="uncard">
-              <div class="uncard-hd"><b>② 题材 · 量级 · 评级 · 定位</b><span title="九维面板按评级系数与定位生成">战力 = OFF × DEF</span></div>
+              <div class="uncard-hd"><b>② 题材 · 量级 · 评级 · 定位</b><span title="九维面板按层级与定位生成">按层级与定位生成</span></div>
               <div style="font-size:10px;color:var(--dim);margin-bottom:4px" title="影响词条推荐排序">题材风味</div>
               <div class="unchips" id="un-themes"></div>
               <div class="unrow-grid" style="margin-top:8px">
@@ -789,7 +789,7 @@
               <div class="row" style="margin-top:9px;padding-top:7px;border-top:1px dashed var(--line3);flex-wrap:wrap;gap:10px">
                 <label class="dim un-link-gun-wrap" style="display:inline-flex;align-items:center;gap:6px;font-size:10.5px">
                   <span id="un-link-gun-lbl">配发枪械</span>
-                  <select class="sel" id="un-link-gun-sel" aria-label="配发定制枪械" title="选择枪械栏内已就绪的定制枪械（+15% 战力与造价）"></select>
+                  <select class="sel" id="un-link-gun-sel" aria-label="配发定制枪械" title="选择枪械栏内已就绪的定制枪械（+15% 造价）"></select>
                 </label>
                 <label class="dim" style="display:inline-flex;align-items:center;gap:5px;font-size:10.5px;cursor:pointer">
                   <input type="checkbox" id="un-link-gaia"><span id="un-link-gaia-lbl">协同亚空间星球序列</span></label>
@@ -806,12 +806,7 @@
               <div class="unbd-row"><span>评级</span><b id="un-v-tier">—</b></div>
               <div class="unbd-row"><span>定位</span><b id="un-v-role">—</b></div>
               <div class="unbd-row"><span>已入编</span><b id="un-v-owned">0</b></div>
-              <div class="unbd-stats">
-                <div class="unbd-stat">
-                  <label>单体战力 POWER</label>
-                  <div class="val" id="un-v-pow">0</div>
-                  <input class="inp" id="un-pow-man" aria-label="手动覆写单体战力" type="number" min="0" step="10" placeholder="自动 · 可手填">
-                </div>
+              <div class="unbd-stats" style="grid-template-columns:1fr">
                 <div class="unbd-stat">
                   <label>招募单价 CR</label>
                   <div class="val" id="un-v-price">0</div>
