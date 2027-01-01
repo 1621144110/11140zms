@@ -12,7 +12,7 @@ function renderRoster(){
   $('r-spent').textContent = fmt(L.spent);
   $('r-cnt').textContent = fmt(L.count);
   if($('rs-count')) $('rs-count').textContent = fmt(L.count);
-  $('r-power').textContent = fmt(L.power);
+  if($('r-kinds')) $('r-kinds').textContent = fmt((L.roster || []).length);
   $('cash').textContent = fmt(L.money);
   $('cashBox').classList.toggle('warn', L.money<=0);
 
@@ -209,7 +209,7 @@ function renderLegions(){
   catch(e){ st = { list:[], count:0, totalUnits:0, totalPower:0, max:12 }; }
   if($('lg-count')) $('lg-count').textContent = st.count;
   if($('lg-info')) $('lg-info').textContent = st.count
-    ? ('共 '+fmt(st.totalUnits)+' 个单位 · 战力 '+fmt(st.totalPower)+' · 最多 '+st.max+' 支')
+    ? ('共 '+fmt(st.totalUnits)+' 个单位 · 最多 '+st.max+' 支')
     : '把上面任意单位拖进军团即可编入，编制本身不变';
 
   var box = $('legionlist');
@@ -256,8 +256,7 @@ function renderLegions(){
     return '<div class="lgcard'+(lg.ready?' ready':'')+(lg.id===LG_TARGET?' on':'')+'" data-lgid="'+lg.id+'">'+
       '<div class="lh">'+
         '<input data-name="'+lg.id+'" value="'+esc(lg.name)+'" maxlength="24" title="点一下就能改军团名">'+
-        '<span class="cnt'+(lg.ready?' ok':'')+'">'+lg.count+' 单位'+
-          (lg.count ? ' · 战力 '+fmt(lg.power) : '')+'</span>'+
+        '<span class="cnt'+(lg.ready?' ok':'')+'">'+lg.count+' 单位</span>'+
         '<button type="button" class="prs-badge prs-'+lpst+'" data-prs-lg="'+lg.id+'" title="'+esc(lpm.hint)+'（点击切换）">'+lpm.short+'</button>'+
         '<button class="btn lgx" data-gone="'+lg.id+'" title="解散这支军团（编制不受影响）">✕</button>'+
       '</div>'+
