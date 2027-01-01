@@ -483,6 +483,32 @@ body.stk-dragging, body.stk-dragging *{cursor:grabbing !important; user-select:n
   box-shadow:0 0 14px -1px rgba(var(--pop-acc-rgb, var(--acc-rgb)),.85);
 }
 .st > em{flex:0 0 54px; text-align:right; font-style:normal; color:var(--ink); font-variant-numeric:tabular-nums}
+.st.is-rated > em.st-rate-wrap{flex:0 0 66px}
+.st-rate{
+  display:inline-flex; align-items:center; justify-content:center;
+  padding:1px 6px; border-radius:4px; font-size:10px; font-weight:600;
+  letter-spacing:.03em; line-height:1.45; white-space:nowrap;
+  border:1px solid var(--line2); background:var(--bg3); color:var(--ink);
+}
+.st-rate.sec{border-color:rgba(148,163,184,.35); background:rgba(148,163,184,.12); color:var(--ink2)}
+.st-rate.ok{border-color:rgba(74,222,128,.40); background:rgba(74,222,128,.12); color:#4ade80}
+.st-rate.amber{border-color:rgba(251,191,36,.45); background:rgba(251,191,36,.14); color:#fbbf24}
+.st-rate.vio{border-color:rgba(192,132,252,.48); background:rgba(192,132,252,.15); color:#c084fc}
+.st-rate.red{border-color:rgba(248,113,113,.52); background:rgba(248,113,113,.16); color:#f87171}
+.st .bar b.st-bar-sec{background:linear-gradient(90deg, rgba(148,163,184,.30), rgba(148,163,184,.78)); box-shadow:none}
+.st .bar b.st-bar-ok{background:linear-gradient(90deg, rgba(74,222,128,.32), #4ade80); box-shadow:0 0 8px -1px rgba(74,222,128,.45)}
+.st .bar b.st-bar-amber{background:linear-gradient(90deg, rgba(251,191,36,.35), #fbbf24); box-shadow:0 0 9px -1px rgba(251,191,36,.55)}
+.st .bar b.st-bar-vio{background:linear-gradient(90deg, rgba(192,132,252,.38), #c084fc); box-shadow:0 0 10px -1px rgba(192,132,252,.60)}
+.st .bar b.st-bar-red{background:linear-gradient(90deg, rgba(248,113,113,.42), #f87171); box-shadow:0 0 12px -1px rgba(248,113,113,.70)}
+.st-abilities{
+  display:flex; flex-direction:column; gap:4px;
+  margin-top:6px; padding-top:7px; border-top:1px dashed var(--line2);
+}
+.st-ab-row{
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  font-size:11px; padding:2px 0;
+}
+.st-ab-k{color:var(--ink2); letter-spacing:.03em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 
 /* 表 */
 table{width:100%; border-collapse:collapse; font-size:11px}
